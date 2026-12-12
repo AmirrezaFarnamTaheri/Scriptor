@@ -79,6 +79,7 @@ export interface GoogleTaskSyncMutationResult {
 
 /** Begin the OAuth2 PKCE flow. Returns the authenticated account email. */
 export async function googleCalendarStartAuth(args: {
+  workspace?: boolean
   clientId: string
   calendarId: string
   taskListId: string
@@ -88,7 +89,12 @@ export async function googleCalendarStartAuth(args: {
   validateGoogleResourceId(args.calendarId)
   validateGoogleResourceId(args.taskListId)
   const authorizationToken = await authorizeSensitiveOperation('google_calendar_auth', 'google-calendar-auth')
+  const workspaceTokens = args.workspace ? [
+    await authorizeSensitiveOperation('google_drive_auth', 'google-drive-collaboration'),
+    await authorizeSensitiveOperation('google_gmail_auth', 'google-gmail-auth'),
+  ] : undefined
   return parseGoogleAccountEmail(await invoke<unknown>('google_calendar_start_auth', {
+    workspaceTokens,
     clientId: args.clientId,
     calendarId: args.calendarId,
     taskListId: args.taskListId,

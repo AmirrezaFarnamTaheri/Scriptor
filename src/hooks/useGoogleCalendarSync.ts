@@ -106,7 +106,7 @@ export interface GoogleCalendarSyncResult {
   discoveringResources: boolean
   discoveryError: string | null
   discoverResources: () => Promise<void>
-  startAuth: () => Promise<boolean>
+  startAuth: (workspace?: boolean) => Promise<boolean>
   disconnect: () => Promise<void>
   refresh: () => Promise<void>
   pushTask: (task: { title: string; notes?: string; due?: string }) => Promise<GoogleTask | null>
@@ -250,7 +250,7 @@ export function useGoogleCalendarSync({
     }
   }, [enabled])
 
-  const startAuth = useCallback(async (): Promise<boolean> => {
+  const startAuth = useCallback(async (workspace = false): Promise<boolean> => {
     if (!clientId) {
       setError('Google sign-in is not configured in this build. Ask the Scriptor maintainer to provide an app-owned Desktop OAuth client.')
       return false
@@ -264,10 +264,16 @@ export function useGoogleCalendarSync({
     setError(null)
     try {
       const email = await googleCalendarStartAuth({
+        workspace,
         clientId,
         calendarId,
         taskListId,
       })
+      if (workspace) {
+        for (const service of ['drive', 'gmail']) {
+          window.dispatchEvent(new CustomEvent('scriptor:google-account-changed', { detail: { service, origin: 'workspace' } }))
+        }
+      }
       // Credentials are global to the app: notify other consumers even if this
       // settings instance closed while the native OAuth flow was finishing.
       const stillCurrent = currentLifecycle === lifecycleGenerationRef.current && currentRefreshGen === refreshGenerationRef.current

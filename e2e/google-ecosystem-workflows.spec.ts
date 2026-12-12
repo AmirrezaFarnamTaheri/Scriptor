@@ -489,3 +489,26 @@ test('vault settings save failure remains visible beside retryable changes in In
   await expect(settings.locator('.settings-save-confirmation')).toContainText('Vault settings saved')
   expect((await calls(page)).filter(call => call.cmd === 'vault_save_config_cmd')).toHaveLength(2)
 })
+
+test('one workspace sign-in authorizes all three integrations with one browser launch', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('e2e:enable-gmail-plugin', '1')
+    localStorage.setItem('scriptor:plugins:consent', JSON.stringify({ schemaVersion: 1, savedAt: '2026-10-08T00:00:00Z', data: {
+      'scriptor.gmail-manager': { grantedPermissions: ['read', 'write-approved'], allowedVaultIds: ['screenshot-vault'], networkAccess: 'blocked', allowlistedHosts: [], reviewedAt: '2026-10-08T00:00:00Z' },
+    } }))
+  })
+  await launchGoogle(page)
+  const { google } = await openGoogleSettings(page)
+  const connect = google.getByRole('button', { name: 'Continue with Google' })
+  await page.evaluate(() => sessionStorage.setItem('e2e:google-cancel-operation', 'google_gmail_auth'))
+  await connect.click()
+  await expect(google.getByText(/Authorization cancelled/).first()).toBeVisible()
+  expect((await calls(page)).some(({ cmd }) => cmd === 'google_calendar_start_auth')).toBe(false)
+  await page.evaluate(() => sessionStorage.removeItem('e2e:google-cancel-operation'))
+  await connect.click()
+  await expect(google.locator('.google-account-state').filter({ hasText: 'workspace@example.com' })).toHaveCount(3)
+  const history = await calls(page)
+  expect(history.filter(({ cmd }) => /^(google_calendar_start_auth|google_gmail_start_auth|collaboration_connect)$/.test(cmd))).toHaveLength(1)
+  expect(history.filter(({ cmd }) => cmd === 'authorize_sensitive_operation').map(({ payload }) => payload.operation))
+    .toEqual(expect.arrayContaining(['google_drive_auth', 'google_gmail_auth', 'google_calendar_auth']))
+})

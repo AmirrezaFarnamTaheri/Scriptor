@@ -152,8 +152,11 @@ vault switch; superseded decisions cannot leave a switch waiting indefinitely.
 Google collaboration uses a persisted public folder/transport binding in
 `calendar_sync`. That section also retains the shared public OAuth desktop
 client ID; old vaults need
-no configuration migration. Drive/Docs, Calendar/Tasks and Gmail credentials
-remain three independent OS-keychain records with service-specific grants.
+no configuration migration. Unified sign-in consumes a broker grant for each service
+and saves one refreshable OS-keychain record for Drive/Docs, Calendar/Tasks
+and Gmail. Individual sign-ins override only their own link. Disconnect removes
+that link and any previous individual credential. The last unlink deletes the
+shared record. A partial scope grant leaves existing accounts unchanged.
 Resource discovery validates bounded provider pages, rejects partial results
 and pagination cycles, and preserves calendar write roles. Account-change
 notifications invalidate other mounted consumers and their prepared reviews;

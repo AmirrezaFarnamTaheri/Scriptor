@@ -12,13 +12,17 @@ copy. You can reopen it from the revision list. **Share saved version** sends
 the saved text, so save your current draft first.
 
 Google grants broad Drive access. Scriptor limits revision transfers to the
-folder you select. Calendar, Gmail and Drive sign-ins are independent.
+folder you select.
 If your browser blocks local storage, automatic transfers stay off.
 
 ## Set up and connect
 
-Open **Settings → Integrations** and choose **Connect Google** for the service
-you need. In releases configured by the Scriptor publisher, the sign-in opens
+Enable **Gmail Manager** in Plugins, then open **Settings → Integrations**
+and choose **Continue with Google**. One browser flow connects Drive, Docs,
+Calendar, Tasks and Gmail to the same account and enables calendar sync.
+It replaces the active identities for all three groups. Declining a required
+permission leaves the current accounts unchanged. For narrower access,
+use the individual service buttons instead. In releases configured by the Scriptor publisher, the sign-in opens
 in your system browser and asks you to choose your Google account and approve
 its requested permissions. **You do not need to create an OAuth client ID,
 paste a password into Scriptor, or configure Google Cloud yourself.**
@@ -27,13 +31,17 @@ Scriptor installs and runs without a publisher Google Desktop OAuth client ID;
 its local writing and organization features remain available. **Google account
 connection is unavailable in unconfigured release builds.** To enable one-click
 Google connection, the publisher registers an OAuth Desktop client and supplies
-its public ID at build time. Unconfigured development builds expose an
+its public ID at build time. The installer workflow checks Actions secrets
+`SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID`, `VITE_GOOGLE_OAUTH_CLIENT_ID`,
+`GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_CLIENT_ID` in order, then the
+`SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID` variable. Use a public desktop client ID only. Unconfigured development builds expose an
 **Advanced: use your own Google OAuth client** option. Never enter a client
 secret or access token in vault settings. [Google's installed-app guide](https://developers.google.com/identity/protocols/oauth2/native-app)
 describes the developer-only registration.
 
-Drive/Docs, Calendar/Tasks and Gmail have independent permissions and OS-keychain
-tokens. Connect only the services you want, check the displayed account, and
+Unified sign-in stores one session in the OS keychain. Switching an
+individual service separates it from that session. Disconnecting a service
+removes its local link. Revoke the grant at Google to withdraw permissions. Connect only the services you want, check the displayed account, and
 enable the Gmail Manager plugin before using mail. Calendar sync can remain
 disabled if you only use Drive or Gmail. A connection does **not** automatically
 synchronize the entire vault.

@@ -42,6 +42,12 @@ export function createGoogleEcosystemHarness() {
     }
     if (cmd === 'vault_save_note' && sessionStorage.getItem('e2e:google-stale-note') === '1') throw new Error('content hash mismatch: note changed since preview')
     if (cmd === 'vault_save_note' || cmd === 'vault_read_note') return { handled: false }
+    if (cmd === 'google_calendar_start_auth' && Array.isArray(body.workspaceTokens) && body.workspaceTokens.length === 2) {
+      sessionStorage.setItem('e2e:workspace-grant', '1')
+      for (const service of ['google-calendar', 'google-drive', 'gmail']) sessionStorage.setItem('e2e:' + service + '-connected', '1')
+      return reply('workspace@example.com')
+    }
+    if (sessionStorage.getItem('e2e:workspace-grant') && ['google_calendar_get_authed_email', 'google_gmail_get_authed_email', 'collaboration_get_account'].includes(cmd)) return reply('workspace@example.com')
     if (cmd.startsWith('google_gmail_')) return { handled: false }
     if (cmd === 'collaboration_get_account') {
       if (sessionStorage.getItem('e2e:google-drive-auth-expired') === '1') throw new Error('GOOGLE_AUTH_REQUIRED: Google authorization expired. Reconnect the account.')
