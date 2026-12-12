@@ -59,7 +59,7 @@ test('the CLI runs when its install path needs percent-encoding', async () => {
     cpSync(join(packageDir, 'src'), join(installed, 'src'), { recursive: true })
     const bootstrapFile = join(dir, 'bootstrap.json')
     writeFileSync(bootstrapFile, JSON.stringify(bootstrap), { mode: 0o600 })
-    const result = spawnSync(process.execPath, ['--experimental-sqlite', '--no-warnings', join(installed, 'src', 'cli.mjs'), 'bootstrap'], {
+    const result = spawnSync(process.execPath, ['--experimental-sqlite', '--experimental-strip-types', '--no-warnings', join(installed, 'src', 'cli.mjs'), 'bootstrap'], {
       env: { ...process.env, SCRIPTOR_RELAY_DATA_DIR: join(dir, 'store'), SCRIPTOR_RELAY_BOOTSTRAP_FILE: bootstrapFile },
       encoding: 'utf8',
       timeout: 30_000,
