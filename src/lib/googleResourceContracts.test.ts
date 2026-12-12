@@ -53,3 +53,11 @@ describe('Google resource boundaries', () => {
     assert.throws(() => parseGmailMessageContent({ ...message, plainText: 'x'.repeat(5 * 1024 * 1024 + 1) }, 'abc'))
   })
 })
+
+it('Google services share one account identity boundary', async () => {
+  const { parseGoogleAccountEmail } = await import('./googleResourceContracts.ts')
+  assert.equal(parseGoogleAccountEmail(' a@example.org '), 'a@example.org')
+  for (const value of ['not-email', 'a@@b', 'a@b\n', 'x <a@b>', null, {}, 'a@b\u202e']) {
+    assert.throws(() => parseGoogleAccountEmail(value), /account identity/)
+  }
+})

@@ -36,9 +36,9 @@ Root owns composition (`src/App.tsx`, shell orchestration), contracts, shared tr
 
 Work is staged: characterize existing seams; implement tested vertical workflows; compose and exercise each surface; run cross-cutting gates; update the assessment and evidence. Placeholder interfaces and future-design documents are not completion evidence.
 
-The [2026-10-01 complete reread](docs/validation/REVIEW-REREAD-2026-10-01.md) expands the remaining acceptance checklist, including health repair cards, broader media previews, original-source capture preview, workspace docking, vocabulary evolution, persistent runtimes, Drive polling/Docs translation and in-process PDF export. These remain in the accepted scope.
+The [2026-10-01 complete reread](../../validation/REVIEW-REREAD-2026-10-01.md) expands the remaining acceptance checklist, including health repair cards, broader media previews, original-source capture preview, workspace docking, vocabulary evolution, persistent runtimes, Drive polling/Docs translation and in-process PDF export. These remain in the accepted scope.
 
-The [2026-10-02 checkpoint](docs/validation/REVIEW-CHECKPOINT-2026-10-02.md) records completed Database/Reference/Capture workflows, raster/audio previews, Help localization, deployment snapshots and verification. The initial-status table above is historical; the checkpoint and reread acceptance gaps govern current remaining work. Health repair helpers alone do not complete repair workflows.
+The [2026-10-02 checkpoint](../../validation/REVIEW-CHECKPOINT-2026-10-02.md) records completed Database/Reference/Capture workflows, raster/audio previews, Help localization, deployment snapshots and verification. The initial-status table above is historical; the checkpoint and reread acceptance gaps govern current remaining work. Health repair helpers alone do not complete repair workflows.
 
 ## Additional scope confirmed on 2026-10-02
 

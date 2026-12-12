@@ -106,3 +106,12 @@ export function parseGmailMessageContent(value: unknown, expectedId: string): Gm
   if (!preview || preview.id !== expectedId) throw new Error('Gmail detail did not match the requested message')
   return { ...preview, plainText: text(content.plainText, 5 * 1024 * 1024, true) }
 }
+
+/** Treat account identity as untrusted IPC input in every Google surface. */
+export function parseGoogleAccountEmail(value: unknown): string {
+  if (typeof value === 'string' && value.length <= 254 && !/[\p{Cc}\p{Cf}\\]/u.test(value)) {
+    const email = value.trim()
+    if (/^[^\s@<>]+@[^\s@<>]+$/.test(email)) return email
+  }
+  throw new Error('Google account identity cannot be verified. Refresh or reconnect before continuing.')
+}

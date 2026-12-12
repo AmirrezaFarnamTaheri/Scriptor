@@ -5,7 +5,7 @@ import { overleafRead, overleafPush } from '../bridge/commands/overleaf'
 import { sourceFileRead, sourceFileSave } from '../bridge/commands/source_files'
 import { type SourceDocument } from '../lib/sourceFile'
 import { type OverleafSnapshot, overleafProjectId, overleafFilePath } from '../lib/overleaf'
-import { autoSyncPreferenceKey, readAutoSyncEnabled, writeAutoSyncEnabled, decideAutoSync } from '../lib/autoSyncPreference'
+import { autoSyncPreferenceKey, browserAutoSyncEnabled, writeAutoSyncEnabled, decideAutoSync } from '../lib/autoSyncPreference'
 import { overleafBindingKey, readOverleafBinding, saveOverleafBinding, forgetOverleafBinding } from '../lib/overleafBinding'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
@@ -49,7 +49,7 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
       return { projectId, key: autoSyncPreferenceKey('overleaf', document.vault_id, projectId, remotePath) }
     } catch { return null }
   }, [project, remotePath, document.vault_id])
-  const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : readAutoSyncEnabled(localStorage, autoTarget.key)))
+  const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : browserAutoSyncEnabled(autoTarget.key)))
   const autoEnabledRef = useRef(autoEnabled)
   useEffect(() => { autoEnabledRef.current = autoEnabled }, [autoEnabled])
   useFocusTrap(dialog, { active: true }); useEscapeToClose(true, onClose)
@@ -205,8 +205,12 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
       setStatus('Saved Overleaf project link cleared. Select a project to connect again.')
     }}>Forget saved Overleaf link</button>}
     {autoTarget && <label className="overleaf-auto-sync-toggle"><input type="checkbox" checked={autoEnabled} onChange={event => {
+      const enabled = event.target.checked
+      if (!enabled) {
+        autoEnabledRef.current = false
+        setAutoChoice({ key: autoTarget.key, enabled: false })
+      }
       try {
-        const enabled = event.target.checked
         writeAutoSyncEnabled(localStorage, autoTarget.key, enabled)
         autoEnabledRef.current = enabled
         setAutoChoice({ key: autoTarget.key, enabled })

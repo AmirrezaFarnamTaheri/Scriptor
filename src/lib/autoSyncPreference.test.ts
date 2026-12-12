@@ -47,3 +47,9 @@ test('incoming peer text is never auto-applied without a trusted matching local 
   assert.equal(safeIncomingDecision('trusted', 'trusted', 'locally changed', 'remote'), 'review')
   assert.equal(safeIncomingDecision('trusted', 'trusted', 'same', 'same'), 'equal')
 })
+
+test('blocked browser storage cannot start an automatic transfer', async () => {
+  const { browserAutoSyncEnabled } = await import('./autoSyncPreference.ts')
+  const blocked = { get localStorage(): Storage { throw new Error('Access denied') } }
+  assert.equal(browserAutoSyncEnabled('scope', blocked), false)
+})

@@ -1,3 +1,4 @@
+import { parseGoogleAccountEmail } from '../../lib/googleResourceContracts.ts'
 import { invoke } from '@tauri-apps/api/core'
 
 import { requireNative } from '../native.ts'
@@ -41,12 +42,12 @@ export async function googleGmailStartAuth(clientId: string): Promise<string> {
   requireNative()
   validateGoogleClientId(clientId)
   const authorizationToken = await authorizeSensitiveOperation('google_gmail_auth', 'google-gmail-auth')
-  return invoke<string>('google_gmail_start_auth', { clientId, authorizationToken })
+  return parseGoogleAccountEmail(await invoke<unknown>('google_gmail_start_auth', { clientId, authorizationToken }))
 }
 
 export async function googleGmailGetAuthedEmail(): Promise<string> {
   requireNative()
-  return invoke<string>('google_gmail_get_authed_email')
+  return parseGoogleAccountEmail(await invoke<unknown>('google_gmail_get_authed_email'))
 }
 
 export async function googleGmailDisconnect(): Promise<void> {

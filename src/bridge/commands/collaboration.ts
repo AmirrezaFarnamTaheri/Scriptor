@@ -1,3 +1,4 @@
+import { parseGoogleAccountEmail } from '../../lib/googleResourceContracts.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { requireNative } from '../native.ts'
 import { authorizeSensitiveOperation } from './authorization.ts'
@@ -36,8 +37,7 @@ export async function collaborationGetAccount(): Promise<string | null> {
   requireNative()
   const result: unknown = await invoke('collaboration_get_account')
   if (result === null) return null
-  if (typeof result !== 'string' || !result.trim() || result.length > 320 || /[\r\n\0]/.test(result)) throw new Error('Invalid saved Google account')
-  return result
+  return parseGoogleAccountEmail(result)
 }
 
 export async function collaborationListFolders(expectedVaultId: string, pageToken?: string) {
@@ -68,7 +68,7 @@ function parseCreatedResource(value: unknown): { id: string; name: string } {
 export async function collaborationConnect(clientId: string): Promise<string> {
   requireNative()
   const authorizationToken = await authorizeSensitiveOperation('google_drive_auth', 'google-drive-collaboration')
-  return invoke<string>('collaboration_connect', { clientId, authorizationToken })
+  return parseGoogleAccountEmail(await invoke<unknown>('collaboration_connect', { clientId, authorizationToken }))
 }
 export async function collaborationDisconnect(): Promise<void> {
   requireNative()

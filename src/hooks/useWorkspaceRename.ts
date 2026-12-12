@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import {
   indexerRebuild,
@@ -15,6 +15,7 @@ import type { LinkRewritePreview, RenameNoteDryRunOutput } from '../types/vault'
 import type { ActivityEntry } from './useActivityLog'
 
 interface UseWorkspaceRenameOptions {
+  vaultId: string | null
   activePath: string | null
   setError: React.Dispatch<React.SetStateAction<string | null>>
   logActivity: (kind: ActivityEntry['kind'], message: string, detail?: string) => void
@@ -26,6 +27,7 @@ interface UseWorkspaceRenameOptions {
 }
 
 export function useWorkspaceRename({
+  vaultId,
   activePath,
   setError,
   logActivity,
@@ -93,13 +95,35 @@ export function useWorkspaceRename({
     [activePath, loadGraph, logActivity, openNote, refreshVault, runRenameMutation, setError],
   )
 
-  const previewTagRename = useCallback(async (oldTag: string, newTag: string) => {
-    const preview = await vaultRenameTagDryRun(oldTag, newTag)
-    setLinkRewritePreview(preview)
+  const review = useRef({ generation: 0, key: '' })
+  const clearLinkRewritePreview = useCallback(() => {
+    review.current = { generation: review.current.generation + 1, key: '' }
+    setLinkRewritePreview(null)
   }, [])
+
+  const previewRewrite = useCallback(async (args: unknown[], request: () => Promise<LinkRewritePreview>) => {
+    clearLinkRewritePreview()
+    const ticket = review.current
+    const preview = await request()
+    if (ticket !== review.current) return
+    ticket.key = JSON.stringify([vaultId, ...args])
+    setLinkRewritePreview(preview)
+  }, [clearLinkRewritePreview, vaultId])
+
+  const consumePreview = useCallback((...args: unknown[]) => {
+    if (!vaultId || review.current.key !== JSON.stringify([vaultId, ...args])) {
+      throw new Error('Preview the current rewrite before applying it.')
+    }
+    clearLinkRewritePreview()
+  }, [clearLinkRewritePreview, vaultId])
+
+  const previewTagRename = useCallback(async (oldTag: string, newTag: string) => {
+    await previewRewrite(['tag', oldTag, newTag], () => vaultRenameTagDryRun(oldTag, newTag))
+  }, [previewRewrite])
 
   const applyTagRename = useCallback(
     async (oldTag: string, newTag: string) => {
+      consumePreview('tag', oldTag, newTag)
       setIsLinkRewriting(true)
       setError(null)
       try {
@@ -107,7 +131,6 @@ export function useWorkspaceRename({
         await runRenameMutation(async () => { edits = (await vaultRenameTagApply(oldTag, newTag)).edits })
         await indexerRebuild()
         await refreshVault()
-        setLinkRewritePreview(null)
         logActivity('success', 'Tag renamed', `#${oldTag} -> #${newTag} (${edits} edits)`)
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : String(caught)
@@ -118,19 +141,19 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [logActivity, refreshVault, runRenameMutation, setError],
+    [consumePreview, logActivity, refreshVault, runRenameMutation, setError],
   )
 
   const previewSectionRename = useCallback(
     async (notePath: string, oldSection: string, newSection: string, updateHeading: boolean) => {
-      const preview = await vaultRenameSectionDryRun(notePath, oldSection, newSection, updateHeading)
-      setLinkRewritePreview(preview)
+      await previewRewrite(['section', notePath, oldSection, newSection, updateHeading], () => vaultRenameSectionDryRun(notePath, oldSection, newSection, updateHeading))
     },
-    [],
+    [previewRewrite],
   )
 
   const applySectionRename = useCallback(
     async (notePath: string, oldSection: string, newSection: string, updateHeading: boolean) => {
+      consumePreview('section', notePath, oldSection, newSection, updateHeading)
       setIsLinkRewriting(true)
       setError(null)
       try {
@@ -138,7 +161,6 @@ export function useWorkspaceRename({
         await runRenameMutation(async () => { edits = (await vaultRenameSectionApply(notePath, oldSection, newSection, updateHeading)).edits })
         await indexerRebuild()
         await refreshVault()
-        setLinkRewritePreview(null)
         logActivity(
           'success',
           'Section renamed',
@@ -153,19 +175,19 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [logActivity, refreshVault, runRenameMutation, setError],
+    [consumePreview, logActivity, refreshVault, runRenameMutation, setError],
   )
 
   const previewBlockRename = useCallback(
     async (notePath: string, oldBlock: string, newBlock: string, updateAnchor: boolean) => {
-      const preview = await vaultRenameBlockDryRun(notePath, oldBlock, newBlock, updateAnchor)
-      setLinkRewritePreview(preview)
+      await previewRewrite(['block', notePath, oldBlock, newBlock, updateAnchor], () => vaultRenameBlockDryRun(notePath, oldBlock, newBlock, updateAnchor))
     },
-    [],
+    [previewRewrite],
   )
 
   const applyBlockRename = useCallback(
     async (notePath: string, oldBlock: string, newBlock: string, updateAnchor: boolean) => {
+      consumePreview('block', notePath, oldBlock, newBlock, updateAnchor)
       setIsLinkRewriting(true)
       setError(null)
       try {
@@ -173,7 +195,6 @@ export function useWorkspaceRename({
         await runRenameMutation(async () => { edits = (await vaultRenameBlockApply(notePath, oldBlock, newBlock, updateAnchor)).edits })
         await indexerRebuild()
         await refreshVault()
-        setLinkRewritePreview(null)
         logActivity('success', 'Block renamed', `${oldBlock} -> ${newBlock} (${edits} edits)`)
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : String(caught)
@@ -184,7 +205,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [logActivity, refreshVault, runRenameMutation, setError],
+    [consumePreview, logActivity, refreshVault, runRenameMutation, setError],
   )
 
   return {
@@ -201,6 +222,6 @@ export function useWorkspaceRename({
     previewBlockRename,
     applyBlockRename,
     clearRenamePreview: () => setRenamePreview(null),
-    clearLinkRewritePreview: () => setLinkRewritePreview(null),
+    clearLinkRewritePreview,
   }
 }

@@ -5,7 +5,7 @@ import { useLatexCompiler, type LatexCompilerConfig } from '../hooks/useLatexCom
 import { OverleafPanel } from './OverleafPanel'
 import { OverleafBackgroundSync } from './OverleafBackgroundSync'
 import { overleafBindingKey, readOverleafBinding } from '../lib/overleafBinding'
-import { autoSyncPreferenceKey, readAutoSyncEnabled, writeAutoSyncEnabled } from '../lib/autoSyncPreference'
+import { autoSyncPreferenceKey, browserAutoSyncEnabled, writeAutoSyncEnabled } from '../lib/autoSyncPreference'
 import { useWorkspaceLeafCloseGuard, useWorkspaceLeafReveal } from '../context/WorkspaceLeafLifecycle'
 import { useWorkspaceEmbeddedPanel } from '../context/WorkspacePanelContext'
 import type { VaultSwitchDetail } from '../lib/vaultSwitchGuard'
@@ -48,7 +48,7 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
       const binding = readOverleafBinding(localStorage, overleafBindingKey(document.vault_id, document.path))
       if (!binding) return null
       const key = autoSyncPreferenceKey('overleaf', document.vault_id, binding.projectId, binding.remotePath)
-      return { key, enabled: readAutoSyncEnabled(localStorage, key) }
+      return { key, enabled: browserAutoSyncEnabled(key) }
     } catch { return null }
   }, [document, overleafOpen, overleafPreferenceVersion])
   const generation = useRef(0)

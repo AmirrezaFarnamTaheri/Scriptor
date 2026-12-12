@@ -1,6 +1,6 @@
 # Review implementation PR status
 
-PR #151 is a draft checkpoint of the expanded review remediation request. It includes the initial feature implementations and the subsequently completed vertical workflows. It does not claim every proposed feature or release gate is complete. `review-completion-plan.md` retains the accepted scope.
+PR #151 was a draft checkpoint of the expanded review remediation request. It includes the initial feature implementations and the subsequently completed vertical workflows. It does not claim every proposed feature or release gate is complete. [the original review plan](../_archived/plans/review-completion-plan.md) retains the accepted scope.
 
 ## Included behavior
 

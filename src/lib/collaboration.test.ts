@@ -1,6 +1,7 @@
+import { googleCollaborationMappingKey } from './googleCollaborationSetup.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hasPossibleMergeMarkers, mergeSharedRevision, parseSharedRevision, sharedRevisionBase, parseCollaborationMapping, collaborationMappingKey, preparePendingSharedRevision, pendingSharedRevisionKey } from './collaboration.ts'
+import { hasPossibleMergeMarkers, mergeSharedRevision, parseSharedRevision, sharedRevisionBase, parseCollaborationMapping, preparePendingSharedRevision, pendingSharedRevisionKey } from './collaboration.ts'
 
 test('first share preserves incoming content when no common ancestor is known', () => {
   const base = sharedRevisionBase(null, 'notes/a.md')
@@ -43,7 +44,7 @@ test('durable collaboration mappings validate scope and retain the exact shared 
   for (const value of [{ ...mapping, vaultId: 'vault-b' }, { ...mapping, path: '../outside.md' }, { ...mapping, peerId: '<script>' }, { ...mapping, markdown: 'x'.repeat(1_572_865) }]) {
     assert.throws(() => parseCollaborationMapping(JSON.stringify(value), 'vault-a', 'folder-1', 'notes/a.md'))
   }
-  assert.notEqual(collaborationMappingKey('vault-a', 'folder-1', 'notes/a.md'), collaborationMappingKey('vault-b', 'folder-1', 'notes/a.md'))
+  assert.notEqual(googleCollaborationMappingKey('owner@example.org', 'vault-a', 'folder-1', 'notes/a.md'), googleCollaborationMappingKey('owner@example.org', 'vault-b', 'folder-1', 'notes/a.md'))
 })
 
 test('first shares treat authored whitespace as content rather than an empty side', () => {
@@ -113,4 +114,17 @@ test('conflict warning distinguishes actual merge boundaries from legitimate Mar
   assert.equal(hasPossibleMergeMarkers('<<<<<<< Local\n'), true)
   assert.equal(hasPossibleMergeMarkers('||||||| Shared base\n'), true)
   assert.equal(hasPossibleMergeMarkers('>>>>>>> Shared revision\n'), true)
+})
+
+test('a late share receipt cannot erase a newer pending revision', async () => {
+  const { finishPendingSharedRevision } = await import('./collaboration.ts')
+  const record = { schema: 'scriptor.collaboration.v1' as const, id: 'one', document: 'a.md', peer_id: 'p', created_at: '2026-01-01T00:00:00Z', markdown: 'old', base_markdown: '' }
+  const newer = JSON.stringify({ ...record, id: 'two', markdown: 'new' })
+  let raw: string | null = newer
+  const storage = { getItem: () => raw, removeItem: () => { raw = null } }
+  assert.equal(finishPendingSharedRevision(storage, 'key', record), false)
+  assert.equal(raw, newer)
+  raw = JSON.stringify(record)
+  assert.equal(finishPendingSharedRevision(storage, 'key', record), true)
+  assert.equal(raw, null)
 })

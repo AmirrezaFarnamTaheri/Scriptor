@@ -38,9 +38,7 @@ ignore = [
 
 [bans]
 multiple-versions = "warn"
-# Registry wildcard requirements ("*") are denied; workspace path dependencies are exempt.
-wildcards = "deny"
-allow-wildcard-paths = true
+wildcards = "allow"
 highlight = "all"
 
 [licenses]

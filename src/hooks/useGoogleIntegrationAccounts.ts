@@ -1,3 +1,4 @@
+import { parseGoogleAccountEmail } from '../lib/googleResourceContracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { collaborationConnect, collaborationDisconnect, collaborationGetAccount } from '../bridge/commands/collaboration'
 import { googleGmailDisconnect, googleGmailGetAuthedEmail, googleGmailStartAuth } from '../bridge/commands/google_gmail'
@@ -11,13 +12,6 @@ interface AccountState {
   busy: boolean
 }
 const disconnected: AccountState = { status: 'disconnected', email: null, error: null, busy: false }
-
-/** IPC account identity is runtime evidence, not trusted from TypeScript types. */
-function verifiedGoogleAccountEmail(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > 254 || /[\u0000-\u001F\u007F]/.test(value) || value.includes('\\')) return null
-  const email = value.trim()
-  return /^[^\s@<>]+@[^\s@<>]+$/.test(email) ? email : null
-}
 
 /** Independent credential lanes; configuration stores only the shared public client ID. */
 export function useGoogleIntegrationAccounts({ vaultId, clientId, persistClientId, gmailEnabled = true }: {
@@ -41,10 +35,7 @@ export function useGoogleIntegrationAccounts({ vaultId, clientId, persistClientI
     try {
       const rawEmail = service === 'drive' ? await collaborationGetAccount() : await googleGmailGetAuthedEmail()
       if (sequence !== generation.current[service]) return
-      const email = rawEmail === null ? null : verifiedGoogleAccountEmail(rawEmail)
-      if (rawEmail !== null && email === null) {
-        throw new Error('Google account identity cannot be verified. Refresh or reconnect before trusting this connection.')
-      }
+      const email = rawEmail === null ? null : parseGoogleAccountEmail(rawEmail)
       update(service, { ...disconnected, status: email ? 'connected' : 'disconnected', email })
     } catch (error) {
       if (sequence !== generation.current[service]) return
@@ -102,11 +93,9 @@ export function useGoogleIntegrationAccounts({ vaultId, clientId, persistClientI
         // an unverified account or an old vault's public client ID.
         notifyCredentialChange()
         if (sequence !== generation.current[service]) return
-        email = verifiedGoogleAccountEmail(rawEmail)
-        if (!email) {
-          invalidIdentity = true
-          throw new Error('Google account identity cannot be verified. Refresh or reconnect before trusting this connection.')
-        }
+        invalidIdentity = true
+        email = parseGoogleAccountEmail(rawEmail)
+        invalidIdentity = false
         await persistClientId(clientId)
       } else {
         if (service === 'drive') await collaborationDisconnect()

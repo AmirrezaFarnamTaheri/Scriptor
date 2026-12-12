@@ -16,9 +16,10 @@ Jede gefundene Ressource bewahrt physisches Ziel, Scope, kanonischen Pfad, Manif
 
 ## Supportstufen
 
-- **Native:** AgentStack, Claude Code, Codex und das herstellerneutrale Agent-Skills-Verzeichnis.
+- **Native:** Claude Code, Codex und das herstellerneutrale Agent-Skills-Verzeichnis.
 - **Compatible:** Ziele mit dokumentierten Skill-Verzeichnissen; aktuell Visual Studio Code und Copilot, Windsurf, Zed, Gemini CLI und OpenCode.
 - **Inventory only:** erkannte Produkte ohne ausreichend stabilen dokumentierten Schreibvertrag. Scriptor zeigt deren Evidenz, verändert ihre Dateien aber nicht.
+- AgentStack wird nur erfasst. Scriptor schreibt nicht in die private Registry.
 
 Supportstufe und Installationsstatus sind unabhängig. Ein unterstütztes Ziel ist erst nach bestätigter Anwendungsidentität beschreibbar, außer der ausdrücklich herstellerneutralen Bibliothek `~/.agents/skills`.
 

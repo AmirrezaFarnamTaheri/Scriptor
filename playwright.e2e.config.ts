@@ -5,6 +5,7 @@ const serverPort = Number(process.env.SCRIPTOR_E2E_PORT ?? 4184)
 const captureScreenshots = process.env.SCRIPTOR_CAPTURE_SCREENSHOTS === 'true'
 
 export default defineConfig({
+  forbidOnly: true,
   testDir: 'e2e',
   testIgnore: captureScreenshots ? /visual-review\.spec\.ts$/ : /(?:screenshots|visual-review)\.spec\.ts$/,
   timeout: 120_000,

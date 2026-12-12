@@ -4,6 +4,7 @@ const systemChannel = process.env.PLAYWRIGHT_CHANNEL ?? 'msedge'
 const serverPort = Number(process.env.SCRIPTOR_VISUAL_PORT ?? 4185)
 
 export default defineConfig({
+  forbidOnly: true,
   testDir: 'e2e',
   testMatch: /(?:screenshots|visual-review)\.spec\.ts$/,
   timeout: 120_000,

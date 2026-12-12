@@ -1,3 +1,4 @@
+import { parseGoogleAccountEmail } from '../../lib/googleResourceContracts.ts'
 /**
  * Google Calendar & Tasks bridge
  * -------------------------------
@@ -87,12 +88,12 @@ export async function googleCalendarStartAuth(args: {
   validateGoogleResourceId(args.calendarId)
   validateGoogleResourceId(args.taskListId)
   const authorizationToken = await authorizeSensitiveOperation('google_calendar_auth', 'google-calendar-auth')
-  return invoke<string>('google_calendar_start_auth', {
+  return parseGoogleAccountEmail(await invoke<unknown>('google_calendar_start_auth', {
     clientId: args.clientId,
     calendarId: args.calendarId,
     taskListId: args.taskListId,
     authorizationToken,
-  })
+  }))
 }
 
 /** Revoke and clear stored tokens. */
@@ -123,7 +124,7 @@ export async function googleCalendarListTasks(taskListId: string): Promise<Googl
 
 export async function googleCalendarGetAuthedEmail(): Promise<string> {
   requireNative()
-  return invoke<string>('google_calendar_get_authed_email')
+  return parseGoogleAccountEmail(await invoke<unknown>('google_calendar_get_authed_email'))
 }
 
 export async function googleCalendarApplyTaskSync(

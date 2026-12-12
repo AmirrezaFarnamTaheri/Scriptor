@@ -1,3 +1,4 @@
+import { parseGoogleAccountEmail } from '../../src/lib/googleResourceContracts.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -40,7 +41,7 @@ function harness() {
     window: { addEventListener() {}, removeEventListener() {}, dispatchEvent(event) { events.push(event) } },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail } },
     require: (id) => id === 'react' ? react : id.includes('/commands/') ? bridge
-      : { googleAuthErrorMessage: String, isGoogleAuthRequiredError: (error) => String(error).startsWith('GOOGLE_AUTH_REQUIRED:'),
+      : { parseGoogleAccountEmail, googleAuthErrorMessage: String, isGoogleAuthRequiredError: (error) => String(error).startsWith('GOOGLE_AUTH_REQUIRED:'),
         isGoogleAccountNotConnectedError: (error) => ['GOOGLE_AUTH_REQUIRED: disconnected', 'GOOGLE_AUTH_REQUIRED: Google account is not connected.', 'GOOGLE_AUTH_REQUIRED: Gmail is not connected'].includes(String(error)) },
   })
   const render = () => { cursor = 0; return module.exports.useGoogleIntegrationAccounts(options) }

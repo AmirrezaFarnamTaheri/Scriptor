@@ -6,6 +6,7 @@ interface RenameSectionDialogProps {
   oldSection: string
   preview: LinkRewritePreview | null
   isApplying: boolean
+  onInvalidate: () => void
   onClose: () => void
   onPreview: (newSection: string, updateHeading: boolean) => void
   onApply: (newSection: string, updateHeading: boolean) => void
@@ -16,6 +17,7 @@ export function RenameSectionDialog({
   oldSection,
   preview,
   isApplying,
+  onInvalidate,
   onClose,
   onPreview,
   onApply,
@@ -36,6 +38,7 @@ export function RenameSectionDialog({
       preview={preview}
       isApplying={isApplying}
       applyLabel="Rename section"
+      onInvalidate={onInvalidate}
       onClose={onClose}
       onPreview={() => {
         const { next, updateHeading } = readForm()

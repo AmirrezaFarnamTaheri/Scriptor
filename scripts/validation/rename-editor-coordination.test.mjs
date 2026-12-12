@@ -11,13 +11,14 @@ const source = ts.transpileModule(readFileSync(new URL('../../src/hooks/useWorks
 function harness({ saves = true, guarded = true, activePath = 'Linked.md' } = {}) {
   const events = []
   const commands = Object.fromEntries(['vaultRenameApply', 'vaultRenameTagApply', 'vaultRenameSectionApply', 'vaultRenameBlockApply', 'indexerRebuild'].map(name => [name, async () => { events.push(name); return { edits: 1 } }]))
+  for (const kind of ['Tag', 'Section', 'Block']) commands[`vaultRename${kind}DryRun`] = async () => ({ edits: 1 })
   const module = { exports: {} }
   vm.runInNewContext(source, {
     module, exports: module.exports,
-    require: id => id === 'react' ? { useState: value => [value, () => {}], useCallback: fn => fn } : commands,
+    require: id => id === 'react' ? { useRef: current => ({ current }), useState: value => [value, () => {}], useCallback: fn => fn } : commands,
   })
   const hook = module.exports.useWorkspaceRename({
-    activePath, setError: message => { if (message) events.push('error') }, logActivity() {},
+    vaultId: 'v', activePath, setError: message => { if (message) events.push('error') }, logActivity() {},
     flushAllPendingSaves: async () => { events.push('flush'); return saves },
     runNoteMutation: async (path, mutation) => { events.push(`guard:${path}`); if (!guarded) return false; await mutation(); events.push('refresh-active'); return true },
     refreshVault: async () => { events.push('refresh-vault') },
@@ -28,9 +29,9 @@ function harness({ saves = true, guarded = true, activePath = 'Linked.md' } = {}
 
 const operations = [
   ['note', hook => hook.applyRename('Renamed.md', true, 'Other.md'), 'vaultRenameApply'],
-  ['tag', hook => hook.applyTagRename('old', 'new'), 'vaultRenameTagApply'],
-  ['section', hook => hook.applySectionRename('Other.md', 'Old', 'New', true), 'vaultRenameSectionApply'],
-  ['block', hook => hook.applyBlockRename('Other.md', 'old', 'new', true), 'vaultRenameBlockApply'],
+  ['tag', async hook => { await hook.previewTagRename('old', 'new'); await hook.applyTagRename('old', 'new') }, 'vaultRenameTagApply'],
+  ['section', async hook => { await hook.previewSectionRename('Other.md', 'Old', 'New', true); await hook.applySectionRename('Other.md', 'Old', 'New', true) }, 'vaultRenameSectionApply'],
+  ['block', async hook => { await hook.previewBlockRename('Other.md', 'old', 'new', true); await hook.applyBlockRename('Other.md', 'old', 'new', true) }, 'vaultRenameBlockApply'],
 ]
 
 for (const [name, apply, command] of operations) {
@@ -48,6 +49,7 @@ for (const [name, apply, command] of operations) {
 
 test('a busy editor prevents a link rewrite and propagates failure', async () => {
   const { hook, events } = harness({ guarded: false })
+  await hook.previewTagRename('old', 'new')
   await assert.rejects(hook.applyTagRename('old', 'new'), /Retry the rename/)
   assert.deepEqual(events, ['flush', 'guard:Linked.md', 'error'])
 })

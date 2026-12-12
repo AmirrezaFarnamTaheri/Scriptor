@@ -1129,7 +1129,21 @@ fn validate_task_sync_mutation(mutation: &GoogleTaskSyncMutation) -> Result<(), 
 // Commands
 // ---------------------------------------------------------------------------
 
-pub(super) fn start_google_auth(
+// OAuth waits for a browser callback and performs blocking HTTP and keychain I/O.
+// Keep the command dispatcher responsive for cancellation and unrelated edits.
+pub(super) async fn start_google_auth(
+    client_id: String,
+    scopes: &'static str,
+    keychain_account: &'static str,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        run_google_auth(client_id, scopes, keychain_account)
+    })
+    .await
+    .map_err(|_| "Google sign-in stopped unexpectedly. Check the connected account.".to_string())?
+}
+
+fn run_google_auth(
     client_id: String,
     scopes: &str,
     keychain_account: &str,
@@ -1427,7 +1441,7 @@ fn gmail_preview(message: GmailMessage) -> GmailMessagePreview {
 }
 
 #[tauri::command]
-pub fn google_calendar_start_auth(
+pub async fn google_calendar_start_auth(
     state: tauri::State<AppState>,
     client_id: String,
     calendar_id: String,
@@ -1447,11 +1461,11 @@ pub fn google_calendar_start_auth(
     validate_calendar_id(&calendar_id)?;
     validate_task_list_id(&task_list_id)?;
 
-    start_google_auth(client_id, OAUTH_SCOPES, CALENDAR_TOKEN_KEYCHAIN_ACCOUNT)
+    start_google_auth(client_id, OAUTH_SCOPES, CALENDAR_TOKEN_KEYCHAIN_ACCOUNT).await
 }
 
 #[tauri::command]
-pub fn google_gmail_start_auth(
+pub async fn google_gmail_start_auth(
     state: tauri::State<AppState>,
     client_id: String,
     authorization_token: String,
@@ -1464,7 +1478,7 @@ pub fn google_gmail_start_auth(
         Some(GMAIL_AUTH_SCOPE),
         None,
     )?;
-    start_google_auth(client_id, GMAIL_OAUTH_SCOPES, GMAIL_TOKEN_KEYCHAIN_ACCOUNT)
+    start_google_auth(client_id, GMAIL_OAUTH_SCOPES, GMAIL_TOKEN_KEYCHAIN_ACCOUNT).await
 }
 
 #[tauri::command]

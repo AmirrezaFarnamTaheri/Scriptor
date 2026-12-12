@@ -306,15 +306,17 @@ fn dispatch_request(
     request: RpcRequest,
     event_hub: &Arc<EventHub>,
 ) -> RpcResponse {
+    crate::vault_binding::dispatch_with_binding(state, request, |bound| {
+        dispatch_bound_request(state, bound, event_hub)
+    })
+}
+
+fn dispatch_bound_request(
+    state: &Arc<Mutex<DaemonState>>,
+    request: RpcRequest,
+    event_hub: &Arc<EventHub>,
+) -> RpcResponse {
     let id = request.id;
-    if request.method.is_vault_scoped()
-        && let Err(error) = crate::vault_binding::check_vault_binding(state, &request)
-    {
-        return RpcResponse {
-            id,
-            result: RpcResult::Error(error),
-        };
-    }
     let runs_outside_lock = matches!(
         &request.method,
         RpcMethod::ExportRunNote { .. }

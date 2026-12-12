@@ -176,3 +176,16 @@ test('a deferred collaboration authorization keeps its originating vault in the 
   expect(request.expectedVaultId).toBe('screenshot-vault')
   expect(await calls(page, 'collaboration_write')).toHaveLength(0)
 })
+
+test('keep local closes a shared review without writing either copy', async ({ page }) => {
+  const panel = await open(page)
+  const revision = panel.getByRole('button', { name: /Shared revision [0-9]+/ }).first()
+  await revision.click()
+  await expect(panel.getByRole('button', { name: 'Share saved version' })).toBeDisabled()
+  await panel.getByRole('button', { name: 'Keep local version' }).click()
+  await expect(panel.locator('.collaboration-revision-provenance')).toHaveCount(0)
+  await expect(panel.getByText('Local note kept. You can reopen this revision from the list.')).toBeVisible()
+  expect(await calls(page, 'collaboration_write')).toHaveLength(0)
+  await revision.click()
+  await expect(panel.locator('.collaboration-revision-provenance')).toBeVisible()
+})

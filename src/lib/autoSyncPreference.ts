@@ -48,3 +48,12 @@ export function safeIncomingDecision(knownBase: string | null, claimedBase: stri
   if (knownBase === null || knownBase !== claimedBase) return 'review'
   return decideAutoSync(knownBase, local, remote) === 'pull' ? 'pull' : 'review'
 }
+
+/** The browser can reject access to the storage object itself before getItem runs. */
+export function browserAutoSyncEnabled(key: string, browser: Pick<Window, 'localStorage'> = window): boolean {
+  try {
+    return readAutoSyncEnabled(browser.localStorage, key)
+  } catch {
+    return false
+  }
+}

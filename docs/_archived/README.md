@@ -6,6 +6,8 @@ The authoritative status of every shipped, experimental, and design-only capabil
 
 ## Contents
 
+- [Historical implementation plans](plans/) cover the 2026 review, workspace composition, Google integrations and final polish. Use the capability ledger for current status.
+
 - **`research/`** — upstream-competitor research notes (Obsidian, Logseq, Affine, and related ecosystems) collected before the v1 architecture freeze. Not linked from any current document.
 
 ## How these were removed

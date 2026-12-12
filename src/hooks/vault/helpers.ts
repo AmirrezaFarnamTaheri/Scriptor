@@ -81,18 +81,22 @@ export function buildVaultSectionsFromSummaries(
 }
 
 export function extractOutline(markdown: string): OutlineHeading[] {
-  return markdown
-    .split('\n')
-    .map((line, index) => {
-      const match = line.match(/^(#+)\s+(.*)$/)
-      if (!match) return null
-      return {
-        level: match[1].length,
-        label: match[2].trim(),
-        line: index + 1,
-      }
-    })
-    .filter((entry): entry is OutlineHeading => entry !== null)
+  const headings: OutlineHeading[] = []
+  let fence: string | undefined
+  markdown.split(/\r\n?|\n/).forEach((line, index) => {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+    if (fence) {
+      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = undefined
+      return
+    }
+    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = marker[1]
+      return
+    }
+    const match = /^ {0,3}(#{1,6})[ \t]+(.*)$/.exec(line)
+    if (match) headings.push({ level: match[1].length, label: match[2].trim(), line: index + 1 })
+  })
+  return headings
 }
 
 export function extractWikilinks(markdown: string): string[] {

@@ -22,9 +22,10 @@
 
 ## سطح‌های پشتیبانی
 
-- **<bdi dir="ltr">Native:</bdi>** <bdi dir="ltr">AgentStack</bdi>، <bdi dir="ltr">Claude Code</bdi>، <bdi dir="ltr">Codex</bdi> و دایرکتوری <bdi dir="ltr">vendor-neutral</bdi> مربوط به <bdi dir="ltr">Agent Skills.</bdi>
+- **<bdi dir="ltr">Native:</bdi>** <bdi dir="ltr">Claude Code</bdi>، <bdi dir="ltr">Codex</bdi> و دایرکتوری <bdi dir="ltr">vendor-neutral</bdi> مربوط به <bdi dir="ltr">Agent Skills.</bdi>
 - **<bdi dir="ltr">Compatible:</bdi>** <bdi dir="ltr">target</bdi>هایی با دایرکتوری <bdi dir="ltr">skill</bdi> مستند؛ در حال حاضر <bdi dir="ltr">Visual Studio Code</bdi> و <bdi dir="ltr">Copilot</bdi>، <bdi dir="ltr">Windsurf</bdi>، <bdi dir="ltr">Zed</bdi>، <bdi dir="ltr">Gemini CLI</bdi> و <bdi dir="ltr">OpenCode.</bdi>
 - **<bdi dir="ltr">Inventory only:</bdi>** محصول‌های شناسایی‌شده‌ای که قرارداد <bdi dir="ltr">write</bdi> مستند و به‌اندازه کافی پایدار ندارند. <bdi dir="ltr">Scriptor</bdi> شواهدشان را نشان می‌دهد اما فایل‌هایشان را تغییر نمی‌دهد.
+- AgentStack فقط در فهرست نمایش داده می‌شود. اسکریپتور در رجیستری خصوصی آن نمی‌نویسد.
 
 سطح پشتیبانی و وضعیت نصب مستقل‌اند. یک <bdi dir="ltr">target</bdi> پشتیبانی‌شده فقط پس از تأیید هویت <bdi dir="ltr">application</bdi> قابل <bdi dir="ltr">write</bdi> است، به‌جز کتابخانه صریحاً <bdi dir="ltr">vendor-neutral</bdi> به مسیر `~/.agents/skills`.
 

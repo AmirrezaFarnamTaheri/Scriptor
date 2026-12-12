@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { overleafRead, overleafPush } from '../bridge/commands/overleaf'
 import { sourceFileRead, sourceFileSave } from '../bridge/commands/source_files'
-import { autoSyncPreferenceKey, decideAutoSync, readAutoSyncEnabled } from '../lib/autoSyncPreference'
+import { autoSyncPreferenceKey, decideAutoSync, browserAutoSyncEnabled } from '../lib/autoSyncPreference'
 import { overleafBindingKey, readOverleafBinding } from '../lib/overleafBinding'
 import type { SourceDocument } from '../lib/sourceFile'
 
@@ -35,11 +35,11 @@ export function OverleafBackgroundSync({ enabled, document, canTransfer, onAppli
   }, [document.vault_id, document.path])
 
   useEffect(() => {
-    if (!enabled || !scope || !readAutoSyncEnabled(localStorage, scope.key)) return
+    if (!enabled || !scope || !browserAutoSyncEnabled(scope.key)) return
     let live = true
     let timer: ReturnType<typeof setTimeout> | null = null
     const allowed = () => live && callbacks.current.canTransfer()
-      && readAutoSyncEnabled(localStorage, scope.key)
+      && browserAutoSyncEnabled(scope.key)
     const note = (message: string) => {
       if (live && lastNotice.current !== message) {
         lastNotice.current = message
@@ -47,10 +47,10 @@ export function OverleafBackgroundSync({ enabled, document, canTransfer, onAppli
       }
     }
     const schedule = (delay: number) => {
-      if (live && readAutoSyncEnabled(localStorage, scope.key)) timer = setTimeout(() => { void tick() }, delay)
+      if (live && browserAutoSyncEnabled(scope.key)) timer = setTimeout(() => { void tick() }, delay)
     }
     const tick = async () => {
-      if (!live || !readAutoSyncEnabled(localStorage, scope.key)) return
+      if (!live || !browserAutoSyncEnabled(scope.key)) return
       if (window.document.hidden || !callbacks.current.canTransfer()) { schedule(30_000); return }
       try {
         const local = await sourceFileRead(document.vault_id, document.path)

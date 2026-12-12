@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Collaboration
+
+- Drive now uses one upload path for automatic and manual sharing. An older response cannot clear a different pending revision already in storage.
+- Keep the local note without uploading or saving a proposed merge. Reopen the incoming revision from the list when needed.
+- Google sign-in waits for browser callbacks off the desktop dispatcher. Drive, Gmail and Calendar validate returned identities consistently.
+- Drive and Overleaf stop automatic work when the browser denies access to saved preferences.
+
+### Fixed
+
+- A daemon vault switch and an active vault-scoped request now exclude each other. A conflicting request returns a retryable `rpc.vault_busy` error before dispatch. Ping remains available.
+
+- Tag, section and block rewrites require a fresh dry run for the current inputs. Editing the form or closing the dialog invalidates outstanding previews.
+- The outline recognizes Windows line endings and skips headings inside fenced examples.
+- Collaboration replay respects the desktop frame limit after base64 encoding and continues through short pages. Slow consumers have time to drain the bounded inbox.
+- Large Git worktrees can return up to 16 MiB of status output. The indexer retains frontmatter tags and distinguishes Markdown links from tasks.
+- Editor table actions use the selected cell. Translations preserve literal replacement text, including dollar signs.
+
+
 ### Security
 - The agent (MCP) access level is now a per-user setting instead of a vault setting, so a cloned vault cannot grant AI agents access; any level stored in a vault's config is ignored and the level starts at read-only until you change it. The unused duplicate permission enum in the vault crate was removed.
 - The background daemon now rejects vault-scoped requests whose caller did not name the open vault, or named another one, so a second window or CLI opening a different vault can no longer redirect a first client's saves or index operations (F-REL-03). Bundled clients attach the vault id automatically.
@@ -37,6 +55,7 @@
 
 ### Fixed
 
+- Keep accent, link, status and focus-outline colours at 4.5:1 in every palette under both light and dark appearance. A fresh install on a light OS (default palette, system appearance) showed teal text and focus rings at 1.7:1; each palette now has per-appearance accent values with the same hue. The runtime error banner is no longer near-white text on a near-white box in dark appearance.
 - Bound process-broker output draining after a direct child exits; terminate descendants that keep inherited stdout/stderr pipes open and report a distinct output-drain failure instead of waiting for the executable deadline.
 
 ### Fixed

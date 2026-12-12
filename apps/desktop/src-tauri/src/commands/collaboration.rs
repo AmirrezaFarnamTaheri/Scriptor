@@ -479,7 +479,7 @@ pub fn collaboration_get_account() -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub fn collaboration_connect(
+pub async fn collaboration_connect(
     state: tauri::State<AppState>,
     client_id: String,
     authorization_token: String,
@@ -499,6 +499,7 @@ pub fn collaboration_connect(
         "openid email https://www.googleapis.com/auth/drive",
         ACCOUNT,
     )
+    .await
 }
 
 #[tauri::command]

@@ -4,8 +4,16 @@
 
 Scriptor's experimental desktop integrations connect Drive, Docs, Calendar,
 Tasks and Gmail to a local vault. Markdown files remain the source of truth.
-Remote changes are reviewed before they are applied; connecting an account does
-not start automatic synchronization of the whole vault.
+Drive checks the selected note while its collaboration panel is open.
+With automatic checks enabled, a revision can apply automatically when the local
+copy still matches a known shared ancestor. Concurrent changes require review.
+Choose **Keep local version** to dismiss the proposal without writing either
+copy. You can reopen it from the revision list. **Share saved version** sends
+the saved text, so save your current draft first.
+
+Google grants broad Drive access. Scriptor limits revision transfers to the
+folder you select. Calendar, Gmail and Drive sign-ins are independent.
+If your browser blocks local storage, automatic transfers stay off.
 
 ## Set up and connect
 
@@ -37,10 +45,10 @@ folders, enter a folder ID manually, or create a folder after reviewing the
 write permission request. Choose a record transport, then use **Save folder and
 transport** to retain the selection for this vault.
 
-Drive JSON and opaque Google Docs records carry immutable Markdown revisions.
-The Docs record format preserves Markdown bytes; it does not turn the document
-into a rich text editor. Review a remote revision and resolve conflicts before
-applying it locally. Sharing a revision is an explicit provider write.
+Use Drive files to publish new immutable Markdown revisions. Older Google
+Docs revision records can be read and reviewed. New revisions cannot be
+published in that legacy format. Turn off **Auto-sync this shared note** if
+you prefer to check and share saved versions manually.
 
 For ordinary Google documents, browse documents inside the selected folder.
 Text conversion is a separate workflow with an explicit loss warning and

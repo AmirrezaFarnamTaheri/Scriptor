@@ -16,9 +16,10 @@ Scriptor инвентаризирует локальные ресурсы аге
 
 ## Уровни поддержки
 
-- **Native:** AgentStack, Claude Code, Codex и vendor-neutral каталог Agent Skills.
+- **Native:** Claude Code, Codex и vendor-neutral каталог Agent Skills.
 - **Compatible:** цели с документированными каталогами skills; сейчас Visual Studio Code и Copilot, Windsurf, Zed, Gemini CLI и OpenCode.
 - **Inventory only:** найденные продукты без достаточно стабильного документированного write contract. Scriptor показывает доказательства, но не изменяет файлы.
+- AgentStack доступен только для инвентаризации. Scriptor не изменяет его частный реестр.
 
 Уровень поддержки и факт установки независимы. Поддерживаемая цель доступна для записи только после подтверждения identity приложения, кроме явно нейтральной библиотеки `~/.agents/skills`.
 

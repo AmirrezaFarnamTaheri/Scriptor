@@ -23,10 +23,10 @@ pub struct RpcRequest {
     #[serde(default)]
     #[ts(optional)]
     pub endpoint_nonce: Option<String>,
-    /// Identity of the vault the caller believes is open. The daemon holds one
-    /// vault for every client, so vault-scoped methods are rejected unless this
-    /// matches (a second client opening another vault must not redirect a
-    /// first client's writes).
+    // Identity of the vault the caller believes is open. The daemon holds one
+    // vault for every client, so vault-scoped methods are rejected unless this
+    // matches (a second client opening another vault must not redirect a
+    // first client's writes).
     #[serde(default)]
     #[ts(optional)]
     pub expected_vault_id: Option<String>,

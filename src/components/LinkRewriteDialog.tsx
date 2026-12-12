@@ -11,6 +11,7 @@ interface LinkRewriteDialogProps {
   preview: LinkRewritePreview | null
   isApplying: boolean
   applyLabel?: string
+  onInvalidate: () => void
   onClose: () => void
   onPreview: () => void
   onApply: () => void
@@ -23,6 +24,7 @@ export function LinkRewriteDialog({
   preview,
   isApplying,
   applyLabel = 'Apply rewrite',
+  onInvalidate,
   onClose,
   onPreview,
   onApply,
@@ -42,9 +44,13 @@ export function LinkRewriteDialog({
         aria-modal="true"
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
+        onChange={onInvalidate}
         onSubmit={(event) => {
           event.preventDefault()
-          onApply()
+          if (!isApplying) {
+            if (preview) onApply()
+            else onPreview()
+          }
         }}
       >
         <header>
@@ -61,10 +67,10 @@ export function LinkRewriteDialog({
         {children}
 
         <div className="rename-actions">
-          <button type="button" className="toolbar-button" onClick={onPreview}>
+          <button type="button" className="toolbar-button" disabled={isApplying} onClick={onPreview}>
             Dry run
           </button>
-          <button type="submit" className="primary-button" disabled={isApplying}>
+          <button type="submit" className="primary-button" disabled={isApplying || !preview}>
             {isApplying ? 'Applying…' : applyLabel}
           </button>
         </div>

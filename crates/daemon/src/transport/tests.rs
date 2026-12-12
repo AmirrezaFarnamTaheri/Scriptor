@@ -1181,3 +1181,32 @@ fn socket_directory_is_created_owner_only() {
         );
     }
 }
+
+#[test]
+fn vault_switch_excludes_scoped_dispatch_but_not_ping() {
+    let state = Arc::new(Mutex::new(DaemonState::default()));
+    let hub = EventHub::new();
+    let gate = lock_recover(&state).vault_dispatch.clone();
+    let invoke = |method| dispatch_request(&state, RpcRequest::new(1, method), &hub).result;
+    let busy = |result| {
+        assert!(
+            matches!(result, RpcResult::Error(RpcError::CommandFailed { code, recoverable: true, .. }) if code == "rpc.vault_busy")
+        );
+    };
+    {
+        let _switch = gate.write().unwrap();
+        busy(invoke(RpcMethod::RebuildIndex));
+        assert!(matches!(
+            invoke(RpcMethod::Ping),
+            RpcResult::Ok(RpcPayload::Pong { .. })
+        ));
+    }
+    let _active = gate.read().unwrap();
+    busy(invoke(RpcMethod::OpenVault {
+        path: String::new(),
+    }));
+    busy(invoke(RpcMethod::Invoke {
+        command: "vault_open".into(),
+        payload_json: "{}".into(),
+    }));
+}
