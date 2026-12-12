@@ -11,7 +11,7 @@ const vaultWorkspace = readFileSync(new URL('../../src/hooks/useVaultWorkspace.t
 const taskStatusGlyph = readFileSync(new URL('../../src/components/taskStatusGlyph.tsx', import.meta.url), 'utf8')
 const annotationPopover = readFileSync(new URL('../../src/components/reader/AnnotationPopover.tsx', import.meta.url), 'utf8')
 const readerStyles = readFileSync(new URL('../../src/styles/components/reader-panel.css', import.meta.url), 'utf8')
-const pdfViewer = readFileSync(new URL('../../public/reader/pdf-viewer.html', import.meta.url), 'utf8')
+const pdfViewer = readFileSync(new URL('../../public/reader/pdf-viewer.js', import.meta.url), 'utf8')
 const dockStyles = readFileSync(new URL('../../src/styles/app/dock-settings.css', import.meta.url), 'utf8')
 const corePackage = JSON.parse(
   readFileSync(new URL('../../packages/core/package.json', import.meta.url), 'utf8'),
@@ -165,4 +165,12 @@ test('reader and kanban styles cover reduced motion, 44px targets, and compact p
   assert.match(dockStyles, /\.kanban-board--paged/)
   assert.match(dockStyles, /\.kanban-board__pager/)
   assert.match(dockStyles, /\.kanban-card__move/)
+})
+
+test('the offline PDF engine and worker match the installed browser-compatible build', () => {
+  for (const asset of ['pdf.min.mjs', 'pdf.worker.min.mjs']) {
+    const shipped = readFileSync(new URL('../../public/reader/vendor/' + asset, import.meta.url))
+    const installed = readFileSync(new URL(import.meta.resolve('pdfjs-dist/legacy/build/' + asset)))
+    assert.ok(shipped.equals(installed), 'Refresh the offline reader asset ' + asset)
+  }
 })

@@ -217,6 +217,8 @@ struct AuthenticatedStream {
 }
 
 struct ClientInner {
+    #[cfg(windows)]
+    one_shot_pipe: bool,
     /// Vault this client last opened. Attached to every vault-scoped request so
     /// the daemon can reject calls once another client has swapped the vault.
     bound_vault: Mutex<Option<String>>,
@@ -243,6 +245,8 @@ impl Drop for ClientInner {
 impl ClientInner {
     fn new() -> Self {
         Self {
+            #[cfg(windows)]
+            one_shot_pipe: false,
             bound_vault: Mutex::new(None),
             stream: Mutex::new(None),
             event_handlers: Arc::new(Mutex::new(Vec::new())),
@@ -257,6 +261,10 @@ impl ClientInner {
     }
 
     fn reset(&self) {
+        #[cfg(windows)]
+        if self.one_shot_pipe {
+            crate::windows_rpc::invalidate_endpoint_cache();
+        }
         self.drop_stream();
         self.stop_event_listener();
     }
@@ -563,6 +571,13 @@ impl ClientInner {
             )));
         }
 
+        // The shared Windows client uses fresh pipes, but the same vault
+        // binding and reset path as every other shared RPC entry point.
+        #[cfg(windows)]
+        if self.one_shot_pipe {
+            return crate::windows_rpc::call_with_timeout(request, timeout);
+        }
+
         // One absolute deadline covers the initial attempt and the one allowed
         // reconnect. A short caller budget therefore cannot expand to two full
         // socket timeouts.
@@ -647,7 +662,16 @@ impl Default for DaemonRpcClient {
     }
 }
 
-static SHARED_CLIENT: LazyLock<DaemonRpcClient> = LazyLock::new(DaemonRpcClient::new);
+static SHARED_CLIENT: LazyLock<DaemonRpcClient> = LazyLock::new(|| {
+    #[cfg(windows)]
+    {
+        let mut client = DaemonRpcClient::new();
+        client.inner.one_shot_pipe = true;
+        client
+    }
+    #[cfg(not(windows))]
+    DaemonRpcClient::new()
+});
 
 pub fn shared_rpc_client() -> &'static DaemonRpcClient {
     &SHARED_CLIENT

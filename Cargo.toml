@@ -78,3 +78,8 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# Clap's generated subcommand builder uses over 1 MiB of stack without
+# optimization, exhausting the default Windows main thread before dispatch.
+[profile.dev.package.scriptor-cli]
+opt-level = 1

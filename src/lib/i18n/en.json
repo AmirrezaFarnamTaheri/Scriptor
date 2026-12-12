@@ -653,6 +653,7 @@
   "integrations": {
     "google": {
       "authorizationHeading": "Account authorization",
+      "saveHelp": "Vault configuration changes are saved separately. Connecting an account takes effect immediately on this device.",
       "connectAll": "Continue with Google",
       "authorizationHelp": "One sign-in replaces the accounts below and enables calendar sync. Google will request full Drive access, Calendar and Tasks access, and permission to read, manage and send Gmail. For fewer permissions, connect individual services below.",
       "title": "Google",

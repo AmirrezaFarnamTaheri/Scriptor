@@ -271,24 +271,24 @@ fn complete_grant(granted: &str) -> bool {
 }
 
 fn load_tokens(account: &str) -> Result<Option<StoredTokens>, String> {
-    if let Some(tokens) = read_bundle(WORKSPACE)? {
-        if tokens.linked.iter().any(|service| service == account) {
-            return Ok(Some(tokens));
-        }
+    if let Some(tokens) = read_bundle(WORKSPACE)?
+        && tokens.linked.iter().any(|service| service == account)
+    {
+        return Ok(Some(tokens));
     }
     read_bundle(account)
 }
 
 // Called under the refresh lock after deleting or replacing the individual credential.
 fn unlink_service(account: &str) -> Result<(), String> {
-    if let Some(mut tokens) = read_bundle(WORKSPACE)? {
-        if tokens.linked.iter().any(|service| service == account) {
-            tokens.linked.retain(|service| service != account);
-            if tokens.linked.is_empty() {
-                return keychain_delete(WORKSPACE).map_err(|error| error.to_string());
-            }
-            save_tokens(WORKSPACE, &tokens)?;
+    if let Some(mut tokens) = read_bundle(WORKSPACE)?
+        && tokens.linked.iter().any(|service| service == account)
+    {
+        tokens.linked.retain(|service| service != account);
+        if tokens.linked.is_empty() {
+            return keychain_delete(WORKSPACE).map_err(|error| error.to_string());
         }
+        save_tokens(WORKSPACE, &tokens)?;
     }
     Ok(())
 }

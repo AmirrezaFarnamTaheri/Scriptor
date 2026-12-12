@@ -111,6 +111,7 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
       <div className="integration-maturity-note" role="note"><strong>{t('integrations.google.experimental')}</strong> {t('integrations.google.security')}</div>
       <div className="google-account-auth-explainer" role="note">
         <strong>{t('integrations.google.authorizationHeading')}</strong>
+        <p>{t('integrations.google.saveHelp')}</p>
         <p>{t(gmailEnabled ? 'integrations.google.authorizationHelp' : 'integrations.google.gmailDisabled')}</p>
         {gmailEnabled && <button type="button" className="primary-button" disabled={setupBusy || !clientId.trim()} onClick={() => void connectCalendar(true)}>
           <ExternalLink size={14} aria-hidden="true" />{t('integrations.google.connectAll')}

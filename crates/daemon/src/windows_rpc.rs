@@ -34,7 +34,7 @@ fn cached_endpoint() -> Result<DaemonEndpoint, IpcError> {
     Ok(endpoint)
 }
 
-fn invalidate_endpoint_cache() {
+pub(crate) fn invalidate_endpoint_cache() {
     let mut guard = endpoint_cache()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());

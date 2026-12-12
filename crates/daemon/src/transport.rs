@@ -792,7 +792,7 @@ fn dispatch_rebuild_sync(state: &Arc<Mutex<DaemonState>>, id: u64) -> RpcRespons
 }
 
 pub fn rpc_call(request: RpcRequest) -> Result<RpcResponse, IpcError> {
-    crate::client::shared_rpc_client().call(request)
+    crate::rpc_call(request)
 }
 
 #[cfg(test)]

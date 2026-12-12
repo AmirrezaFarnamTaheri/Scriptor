@@ -648,3 +648,22 @@ test.describe('Frontend polish regressions', () => {
     await expect(page.getByRole('button', { name: 'Toggle MCP runtime' })).toHaveCount(0)
   })
 })
+
+for (const [file, format] of [['Research Paper.pdf', 'pdf'], ['Book Draft.epub', 'epub']]) {
+  test('native reader policy allows the local ' + format + ' viewer to load a document', async ({ page }) => {
+    const fs = await import('node:fs/promises')
+    const protocol = await fs.readFile('apps/desktop/src-tauri/src/reader_protocol.rs', 'utf8')
+    const policy = protocol.match(/const READER_CSP: &str = "([^"]+)"/)?.[1]
+    if (!policy) throw new Error('Missing native reader policy')
+    await page.route(/\/reader\/.*-viewer\.html/, async route => {
+      const response = await route.fetch()
+      await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': policy } })
+    })
+    await launchApp(page)
+    await settleLayout(page)
+    await page.getByRole('button', { name: file, exact: true }).click()
+    const frame = page.frameLocator('iframe[title*="' + file + '"]')
+    if (format === 'pdf') await expect(frame.locator('#text-layer')).toContainText('Scriptor Reader')
+    else await expect(frame.frameLocator('#epub-area iframe').first().getByRole('heading', { name: 'Scriptor Reader EPUB' })).toBeVisible()
+  })
+}
