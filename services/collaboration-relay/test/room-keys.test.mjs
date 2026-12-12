@@ -40,6 +40,8 @@ test('an owner grants a verified editor key, rotates it and revokes it atomicall
   store.grant({ ...room, actorPeerId: 'owner', targetPeerId: 'bob', role: 'revoked' })
   assert.equal(store.getRegisteredKey({ ...room, peerId: 'bob' }), null)
   assert.equal(store.getRole({ ...room, peerId: 'bob' }), null)
+  store.grant({ ...room, actorPeerId: 'owner', targetPeerId: 'bob', role: 'editor' })
+  assert.equal(store.getRegisteredKey({ ...room, peerId: 'bob' }), null)
   store.close()
 }))
 
@@ -48,6 +50,8 @@ test('invalid public keys and key rotation by nonowner do not change membership'
   store.createRoom({ ...room, ownerPeerId: 'owner', ownerPublicKey: key(), initialUpdate })
   assert.throws(() => store.grant({ ...room, actorPeerId: 'owner', targetPeerId: 'bob', role: 'editor', publicKey: 'not-a-key' }), /public key/i)
   assert.equal(store.getRole({ ...room, peerId: 'bob' }), null)
+  store.grant({ ...room, actorPeerId: 'owner', targetPeerId: 'bob', role: 'editor' })
+  assert.equal(store.getRegisteredKey({ ...room, peerId: 'bob' }), null)
   const bobKey = key()
   store.grant({ ...room, actorPeerId: 'owner', targetPeerId: 'bob', role: 'editor', publicKey: bobKey })
   assert.throws(() => store.grant({ ...room, actorPeerId: 'bob', targetPeerId: 'bob', role: 'editor', publicKey: key() }), /owner/i)

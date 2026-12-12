@@ -20,7 +20,7 @@ Status results do not prove a mutation completed. The original per-vault cache, 
 
 ## Authenticated transport test compilation correction
 - [x] Correct the versioned Pong variant match in the existing two-client native regression without changing the daemon's vault-identity contract.
-- [x] Compiler diagnostic and why it does not prove the cross-client security scenario are recorded in [the MAT-008 verification record](../../docs/VERIFICATION.md#mat-008--git-status-read-provenance-draft-pr-213).
+- [x] Compiler diagnostic and why it does not prove the cross-client security scenario are recorded in [the MAT-008 verification record](../../docs/_archived/validation/VERIFICATION-2026.md#mat-008--git-status-read-provenance-draft-pr-213).
 - [ ] Require exact-head Clippy, daemon two-client suite and installed multiprocess/restart acceptance; retain the unresolved CodeRabbit daemon thread until evidence exists.
 
 ## Hosted real-process restart regression (authored; pending CI)

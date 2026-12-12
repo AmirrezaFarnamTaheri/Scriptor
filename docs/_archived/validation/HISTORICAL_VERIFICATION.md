@@ -2,7 +2,7 @@
 
 This preserves the previous verification document, including historical source
 identities, execution results and their limitations. It is not current-head
-verification. The active evidence contract is [VERIFICATION.md](../VERIFICATION.md).
+verification. The active evidence contract is [VERIFICATION.md](../../VERIFICATION.md).
 
 # Verification record
 
@@ -11,7 +11,7 @@ This document defines proof for the current source candidate. A release record m
 ## Claim vocabulary
 
 The five-integration completion candidate is recorded in
-`validation/GOOGLE-INTEGRATIONS-2026-10-09.md`. New behavior and regression tests
+`_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md`. New behavior and regression tests
 are authored; execution and formatting belong to hosted workers. This does not
 certify real Google accounts, OAuth app approval, or packaged WebView behavior.
 
@@ -19,12 +19,12 @@ Full test/build verification for the 2026-10-04 polish checkpoint runs exclusive
 on GitHub-hosted workers, including draft PRs. No local full suites or builds are
 authorized. Interrupted local runs are not passing evidence. Current-head worker
 results supersede historical counts below. See
-`validation/FINAL-POLISH-2026-10-04.md` for the earlier checkpoint and
-`validation/CROSS-PRODUCT-REVIEW-2026-10-04.md` for the renewed review, hosted
+`_archived/validation/FINAL-POLISH-2026-10-04.md` for the earlier checkpoint and
+`_archived/validation/CROSS-PRODUCT-REVIEW-2026-10-04.md` for the renewed review, hosted
 results and remaining proof.
 
 The 2026-10-05 follow-up is documented in
-`validation/VISUAL-FOLLOWUP-2026-10-05.md`. Revision `45f521f94` passed all desktop
+`_archived/validation/VISUAL-FOLLOWUP-2026-10-05.md`. Revision `45f521f94` passed all desktop
 workers and Rust workspace/frontend smoke lanes, but failed five browser cases
 and the fast lint lane. Its subsequent source repairs require new hosted proof;
 104 visual passes plus four reference differences do not override those failures.
@@ -35,14 +35,14 @@ Rust workspace checks and tests, frontend/accessibility/TUI/daemon smoke, and
 Windows/Linux/macOS desktop checks on GitHub workers. Four historical visual
 references and the four previously documented Typst dependency maintenance
 advisories still fail their gates. See
-`validation/LEGACY-DIALOG-ZOOM-2026-10-08.md` for exact runs, current image
+`_archived/validation/LEGACY-DIALOG-ZOOM-2026-10-08.md` for exact runs, current image
 dispositions and the further legacy-dialog repairs awaiting hosted proof.
 
 Integrated revision `d198c76567f11a5c3e02347fbdb080bde3fe4114` passed all
 108 visual comparisons and Windows/Linux/macOS desktop workers. The designated
 screenshot refresh passed its 30 capture cases, four supplementary cases and
 30 repeated comparisons; all 11 changed gallery images were individually
-reinspected. `validation/SCREENSHOT-REFRESH-2026-10-08.md` records exact source,
+reinspected. `_archived/validation/SCREENSHOT-REFRESH-2026-10-08.md` records exact source,
 worker and screenshot commit identities. Revision `0df092864` passed its fresh
 108-case visual attempt, platform, Rust workspace, fast and frontend lanes.
 Functional results were 416 passes and eight failures, plus five mobile passes;
@@ -56,7 +56,7 @@ fails on four unsuppressed Rust maintenance advisories.
 Workspace shortcut customization is implemented with a compact default row,
 persisted visibility, pinning, ordering, labels and bounded dimensions. Its
 source and authored persistence, cancellation, storage-error and zoom checks
-are recorded in `validation/WORKSPACE-SHORTCUTS-2026-10-08.md`; fresh hosted
+are recorded in `_archived/validation/WORKSPACE-SHORTCUTS-2026-10-08.md`; fresh hosted
 execution is pending. Historical worker counts do not verify this addition.
 
 Localization enforcement covers maintained product/contributor documentation.
@@ -223,7 +223,7 @@ Independent audit-only checks also parsed all strict JSON/TOML manifests, syntax
 ## Local remediation evidence — 2026-08-23
 
 Executed against the working tree at commit `7981e8f` plus the local Git-panel
-remediation described in [`AUDIT-2026-08-23.md`](../_archived/AUDIT-2026-08-23.md).
+remediation described in [`AUDIT-2026-08-23.md`](../AUDIT-2026-08-23.md).
 Windows 11 x86_64 host; Node v26.1.0; Rust 1.96.0 (pinned toolchain).
 
 | Gate | Result | Evidence |
@@ -258,7 +258,7 @@ This table is retained as historical upstream evidence from the pre-improvement 
 | Release smoke and performance | Passed | `pnpm release:smoke`; `pnpm release:perf-gate` (1k-note scan mean 41 ms; 1500 ms budget) |
 | Production dependency audit | Pending external service | `pnpm audit --prod` exhausted retries after registry `ECONNRESET`; no vulnerability verdict was produced |
 
-Visual assets reviewed by this pass are catalogued in [`VISUAL-REVIEW.md`](../VISUAL-REVIEW.md) and the [canonical screenshot inventory](../assets/screenshots/README.md).
+Visual assets reviewed by this pass are catalogued in [`VISUAL-REVIEW.md`](../../VISUAL-REVIEW.md) and the [canonical screenshot inventory](../../assets/screenshots/README.md).
 
 ## 2026-08-13 experimental workspace evidence
 

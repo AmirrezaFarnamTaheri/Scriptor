@@ -30,24 +30,6 @@ import {
   vaultSaveNote,
 } from '../bridge/commands'
 
-function normalizeMcpMode(value: string | undefined, disabled?: boolean): McpMode {
-  if (disabled) return 'off'
-  if (value === 'off' || value === 'read-only' || value === 'draft' || value === 'write-approved') {
-    return value
-  }
-  return 'read-only'
-}
-
-const LEGACY_HIBERNATE_KEY = 'scriptor:hibernate-mcp'
-/** MCP "hibernation" was a second off-switch. Carry a paused state over to the
- * access level once, so removing the toggle never turns agents back on. */
-async function migrateLegacyHibernation(): Promise<void> {
-  let paused: boolean
-  try { paused = localStorage.getItem(LEGACY_HIBERNATE_KEY) === 'true' } catch { return }
-  if (paused) await saveAgentAccessMode('off')
-  try { localStorage.removeItem(LEGACY_HIBERNATE_KEY) } catch { /* storage unavailable */ }
-}
-
 export function useMcpRuntime(
   vaultOpen: boolean,
   vaultId: string | undefined,
@@ -61,65 +43,60 @@ export function useMcpRuntime(
     permission: import('@scriptor/core/contracts/plugin').PluginPermission['permission'],
   ) => boolean,
 ) {
-  // Agent access is a per-user setting. The vault's own `mcp` config is ignored
-  // so a cloned or shared vault cannot grant agents access.
-  const [storedMode, setStoredMode] = useState<McpMode>('read-only')
-  const mode = normalizeMcpMode(storedMode, !vaultOpen)
+  // Never reuse another vault's permissions during the asynchronous handoff.
+  const [access, setAccess] = useState<{ vaultId: string | undefined; mode: McpMode }>({ vaultId, mode: 'off' })
+  if (access.vaultId !== vaultId) setAccess({ vaultId, mode: 'off' })
+  const mode = vaultOpen && access.vaultId === vaultId ? access.mode : 'off'
   const [lastResult, setLastResult] = useState<CommandResult | null>(null)
   const [snapshot, setSnapshot] = useState(0)
-  const mcpMutationRevisionRef = useRef(0)
-  const storedModeRef = useRef<McpMode>('read-only')
+  const revision = useRef(0)
+  const pending = useRef(Promise.resolve())
+
+  const reportAccessFailure = useCallback((error: unknown) => {
+    setAccess({ vaultId, mode: 'off' })
+    setLastResult({
+      ok: false,
+      requestId: crypto.randomUUID(),
+      error: {
+        code: 'mcp.config_save_failed',
+        message: error instanceof Error ? error.message : 'Could not load or save agent access',
+        recoverable: true,
+      },
+    })
+    setSnapshot(value => value + 1)
+  }, [vaultId])
 
   useEffect(() => {
-    mcpMutationRevisionRef.current += 1
-    let cancelled = false
-    void migrateLegacyHibernation()
-      .then(() => loadAgentAccessMode())
-      .then((saved) => {
-        if (cancelled || !saved) return
-        storedModeRef.current = saved
-        setStoredMode(saved)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [vaultId])
+    const request = ++revision.current
+    if (!vaultOpen || !vaultId) return
+    pending.current = pending.current.then(async () => {
+      if (request !== revision.current) return
+      const saved = await loadAgentAccessMode(vaultId)
+      if (request === revision.current) setAccess({ vaultId, mode: saved })
+    }).catch(error => {
+      if (request === revision.current) reportAccessFailure(error)
+    })
+    return () => { revision.current += 1 }
+  }, [vaultId, vaultOpen, reportAccessFailure])
 
   const exportProfiles = useMemo(
     () => mergePluginExportProfiles(DEFAULT_EXPORT_PROFILES, pluginExportProfiles),
     [pluginExportProfiles],
   )
 
-  const persistMcpConfig = useCallback((nextMode: McpMode) => {
-    const previousMode = storedModeRef.current
-    const revision = ++mcpMutationRevisionRef.current
-    storedModeRef.current = nextMode
-    setStoredMode(nextMode)
-    void saveAgentAccessMode(nextMode).catch((error: unknown) => {
-      if (revision === mcpMutationRevisionRef.current) {
-        storedModeRef.current = previousMode
-        setStoredMode(previousMode)
-      }
-      setLastResult({
-        ok: false,
-        requestId: crypto.randomUUID(),
-        error: {
-          code: 'mcp.config_save_failed',
-          message: error instanceof Error ? error.message : 'Could not save agent access',
-          recoverable: true,
-        },
-      })
-      setSnapshot((value) => value + 1)
+  const setMode = useCallback((nextMode: McpMode) => {
+    if (!vaultOpen || !vaultId) return
+    const request = ++revision.current
+    // Revoke immediately. Publish a grant only after its native write succeeds.
+    setAccess({ vaultId, mode: 'off' })
+    pending.current = pending.current.then(async () => {
+      if (request !== revision.current && nextMode !== 'off') return
+      await saveAgentAccessMode(nextMode, vaultId)
+      if (request === revision.current) setAccess({ vaultId, mode: nextMode })
+    }).catch(error => {
+      if (request === revision.current) reportAccessFailure(error)
     })
-  }, [])
-
-  const setMode = useCallback(
-    (nextMode: McpMode) => {
-      persistMcpConfig(nextMode)
-    },
-    [persistMcpConfig],
-  )
+  }, [vaultId, vaultOpen, reportAccessFailure])
 
   const resetPermissions = useCallback(() => {
     setMode('off')

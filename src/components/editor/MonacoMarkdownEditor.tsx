@@ -89,6 +89,7 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
     readOnlyRef.current = Boolean(readOnly)
     const collaborationConnectionRef = useRef<CollaborativeEditorConnection | null>(null)
     const applyingRemoteRef = useRef(false)
+    const collaborationLockedRef = useRef(true)
     const collaborationRef = useRef(collaboration)
     collaborationRef.current = collaboration
     const onChangeRef = useRef(onChange)
@@ -179,30 +180,40 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
         collaborationConnectionRef.current.dispose()
         collaborationConnectionRef.current = null
       }
-      const connection = binding.connect({
-        getValue: () => model.getValue(),
-        setReadOnly: value => editor.updateOptions({ readOnly: value }),
-        applyRemoteEdit: ({ from, to, insert }) => {
-          // model.applyEdits updates tracked ranges but does not append to
-          // Monaco's local undo/redo stack as executeEdits would.
-          const range = {
-            startLineNumber: model.getPositionAt(from).lineNumber,
-            startColumn: model.getPositionAt(from).column,
-            endLineNumber: model.getPositionAt(to).lineNumber,
-            endColumn: model.getPositionAt(to).column,
-          }
-          applyingRemoteRef.current = true
-          try {
-            model.applyEdits([{ range, text: insert, forceMoveMarkers: true }])
-            lastSyncedValueRef.current = model.getValue()
-          } finally {
-            applyingRemoteRef.current = false
-          }
-        },
-      })
-      collaborationConnectionRef.current = connection
-      // Only the verified binding can unlock the native handoff freeze.
-      editor.updateOptions({ readOnly: false })
+      collaborationLockedRef.current = true
+      editor.updateOptions({ readOnly: true })
+      try {
+        const connection = binding.connect({
+          getValue: () => model.getValue(),
+          setReadOnly: value => {
+            collaborationLockedRef.current = value
+            editor.updateOptions({ readOnly: value })
+          },
+          applyRemoteEdit: ({ from, to, insert }) => {
+            // model.applyEdits updates tracked ranges but does not append to
+            // Monaco's local undo/redo stack as executeEdits would.
+            const range = {
+              startLineNumber: model.getPositionAt(from).lineNumber,
+              startColumn: model.getPositionAt(from).column,
+              endLineNumber: model.getPositionAt(to).lineNumber,
+              endColumn: model.getPositionAt(to).column,
+            }
+            applyingRemoteRef.current = true
+            try {
+              model.applyEdits([{ range, text: insert, forceMoveMarkers: true }])
+              lastSyncedValueRef.current = model.getValue()
+            } finally {
+              applyingRemoteRef.current = false
+            }
+          },
+        })
+        collaborationConnectionRef.current = connection
+        // Only the verified binding can unlock the native handoff freeze.
+        collaborationLockedRef.current = false
+        editor.updateOptions({ readOnly: false })
+      } catch (error) {
+        binding.onError(error)
+      }
     }, [])
 
     useEffect(() => {
@@ -216,30 +227,25 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
 
     const handleInsertText = useCallback((text: string) => {
       const editor = editorRef.current
-      if (!editor) return false
+      if (!editor || (collaborationRef.current ? collaborationLockedRef.current : readOnlyRef.current)) return false
       const model = editor.getModel()
       if (!model) return false
 
       const selection = editor.getSelection()
       const range = selection ?? model.getFullModelRange()
       editor.executeEdits('scriptor-insert', [{ range, text, forceMoveMarkers: true }])
-      const nextValue = model.getValue()
-      lastSyncedValueRef.current = nextValue
-      onChangeRef.current(nextValue)
       editor.focus()
       return true
     }, [])
 
     const handleTransformAction = useCallback((action: EditorTransformAction) => {
       const editor = editorRef.current
-      if (!editor) return false
+      if (!editor || (collaborationRef.current ? collaborationLockedRef.current : readOnlyRef.current)) return false
       const model = editor.getModel()
       if (!model) return false
 
       const selection = editor.getSelection()
       if (!selection) return false
-
-      const beforeValue = model.getValue()
 
       const wrapSelection = (prefix: string, suffix = prefix) => {
         let range: IRange = selection
@@ -447,18 +453,13 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
         }
       }
 
-      const nextValue = model.getValue()
-      if (nextValue !== beforeValue) {
-        lastSyncedValueRef.current = nextValue
-        onChangeRef.current(nextValue)
-      }
       editor.focus()
       return true
     }, [])
 
     const handleTypographyAction = useCallback((action: TypographyAction) => {
       const editor = editorRef.current
-      if (!editor) return false
+      if (!editor || (collaborationRef.current ? collaborationLockedRef.current : readOnlyRef.current)) return false
       const model = editor.getModel()
       if (!model) return false
 
@@ -468,9 +469,6 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
       const transformed = applyTypographyToText(text, action)
       if (transformed !== text) {
         editor.executeEdits('scriptor-typography', [{ range, text: transformed, forceMoveMarkers: true }])
-        const nextValue = model.getValue()
-        lastSyncedValueRef.current = nextValue
-        onChangeRef.current(nextValue)
       }
       editor.focus()
       return true
@@ -626,6 +624,21 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
       editor.setModel(model)
       disableBracketPairColorization(model)
 
+      editor.onDidChangeModelContent(() => {
+        if (applyingRemoteRef.current) return
+        const current = editor.getModel()
+        if (!current) return
+        const nextValue = current.getValue()
+        lastSyncedValueRef.current = nextValue
+        const connection = collaborationConnectionRef.current
+        const binding = collaborationRef.current
+        if (connection) {
+          void connection.localChange().catch(error => binding?.onError(error))
+        } else if (!collaborationRef.current) {
+          onChangeRef.current(nextValue)
+        }
+      })
+
       if (collaborationRef.current) attachCollaboration(collaborationRef.current)
 
       editor.onDidChangeCursorPosition((event) => {
@@ -681,7 +694,7 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
           beforeMount={beforeMount}
           onMount={onMount}
           options={{
-            readOnly,
+            readOnly: collaboration ? collaborationLockedRef.current : readOnly,
             wordWrap: 'on',
             minimap: { enabled: false },
             fontFamily: 'var(--editor-font-family, var(--mono))',
@@ -695,16 +708,6 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
             // "unexpected closing bracket", painting it red. Every bracket in
             // a note is prose, so the noise outweighs the feature.
             bracketPairColorization: { enabled: false },
-          }}
-          onChange={(next) => {
-            if (applyingRemoteRef.current) return
-            const nextValue = next ?? ''
-            lastSyncedValueRef.current = nextValue
-            if (collaborationConnectionRef.current) {
-              void collaborationConnectionRef.current.localChange().catch(error => collaborationRef.current?.onError(error))
-            } else {
-              onChange(nextValue)
-            }
           }}
         />
       </div>

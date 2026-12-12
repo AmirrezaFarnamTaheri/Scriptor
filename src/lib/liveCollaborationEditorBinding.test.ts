@@ -100,3 +100,22 @@ test('unsynchronized editor text is not silently replaced with a remote snapshot
   assert.throws(() => new CollaborationEditorController(session, surface('unreviewed draft')), /draft|mismatch|canonical/i)
   await session.close()
 })
+
+test('emoji sharing a high or low surrogate stay intact in either splice direction', () => {
+  assert.deepEqual(singleTextEdit('a\u{1F600}b', 'a\u{1F603}b'), { from: 1, to: 3, insert: '\u{1F603}' })
+  assert.deepEqual(singleTextEdit('a\u{1F600}b', 'a\u{1FA00}b'), { from: 1, to: 3, insert: '\u{1FA00}' })
+})
+
+test('an oversized optimistic edit can be corrected without losing the visible draft', async () => {
+  const { session, persisted } = await setup()
+  const editor = surface('start')
+  const controller = new CollaborationEditorController(session, editor)
+  editor.data.text += 'x'.repeat(130 * 1024)
+  await assert.rejects(controller.localChange(), /bounded/)
+  assert.equal(editor.data.readOnly, false)
+  assert.equal(editor.data.text.length, 5 + 130 * 1024)
+  assert.equal(persisted.length, 0)
+  editor.data.text = 'start!'
+  await controller.localChange()
+  assert.equal(session.value, 'start!')
+})

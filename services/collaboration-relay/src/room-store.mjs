@@ -287,7 +287,10 @@ export class RelayRoomStore {
       this.#db.prepare(`INSERT INTO members(room_id,document_id,epoch,peer_id,role) VALUES(?,?,?,?,?)
         ON CONFLICT(room_id,document_id,epoch,peer_id) DO UPDATE SET role=excluded.role`)
         .run(scope.roomId, scope.documentId, scope.epoch, target, role)
-      if (key) this.#db.prepare(`INSERT INTO member_keys(room_id,document_id,epoch,peer_id,public_key) VALUES(?,?,?,?,?)
+      if (role === 'revoked') {
+        this.#db.prepare('DELETE FROM member_keys WHERE room_id=? AND document_id=? AND epoch=? AND peer_id=?')
+          .run(scope.roomId, scope.documentId, scope.epoch, target)
+      } else if (key) this.#db.prepare(`INSERT INTO member_keys(room_id,document_id,epoch,peer_id,public_key) VALUES(?,?,?,?,?)
         ON CONFLICT(room_id,document_id,epoch,peer_id) DO UPDATE SET public_key=excluded.public_key`)
         .run(scope.roomId, scope.documentId, scope.epoch, target, key)
       return { peerId: target, role, durable: true }

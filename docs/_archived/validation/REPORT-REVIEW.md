@@ -1,6 +1,6 @@
 # Independent report review
 
-Completed assessment on 2026-09-30 of `Gemini-Review.md` and `Visual Review.txt` against current source, behavioral tests, and fresh browser captures. Baseline: 9b6b7859a0811f9a343242e032368aa3ea848039. Confirmed defects have working-tree corrections; existing unrelated changes were preserved. No commit, push, publication, or third-party configuration change was performed. Verification commands, results, and limitations are recorded in [VERIFICATION.md](../VERIFICATION.md#review-report-remediation-2026-09-30).
+Completed assessment on 2026-09-30 of `Gemini-Review.md` and `Visual Review.txt` against current source, behavioral tests, and fresh browser captures. Baseline: 9b6b7859a0811f9a343242e032368aa3ea848039. Confirmed defects have working-tree corrections; existing unrelated changes were preserved. No commit, push, publication, or third-party configuration change was performed. Verification commands, results, and limitations are recorded in [VERIFICATION.md](HISTORICAL_VERIFICATION.md#review-report-remediation-2026-09-30).
 
 ## Evidence basis
 
@@ -80,4 +80,4 @@ Confirmed reproducible defects were corrected and verified at their owning layer
 
 Browser fixtures cannot establish native OAuth, Reader viewer fidelity, daemon/MCP interoperability, process isolation, installer trust, or cross-platform backup recovery. Those existing release gates remain open where no exact-revision native evidence was collected. Vault library behavior was tested locally; the initial parallel run exhausted memory in encryption tests, and the sequential rerun passed all 226 tests. This is documented rather than hidden or misclassified as a product failure.
 
-Canonical command results and limits: [VERIFICATION.md](../VERIFICATION.md#review-report-remediation-2026-09-30). Local screenshots are under ignored `test-results/visual`; the final chart/triage recaptures are under `test-results/report-followup-visual`. They are reproducible development evidence, not published release assets.
+Canonical command results and limits: [VERIFICATION.md](HISTORICAL_VERIFICATION.md#review-report-remediation-2026-09-30). Local screenshots are under ignored `test-results/visual`; the final chart/triage recaptures are under `test-results/report-followup-visual`. They are reproducible development evidence, not published release assets.

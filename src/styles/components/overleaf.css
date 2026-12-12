@@ -42,7 +42,24 @@
 .overleaf-panel input:not([type='checkbox']) {direction:ltr;text-align:start;}
 .overleaf-comparison{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}
 .overleaf-comparison section{min-width:0}.overleaf-comparison pre{max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;background:var(--surface-raised);padding:10px}
-.overleaf-panel .overleaf-consent{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}.overleaf-panel .overleaf-consent input{min-height:20px;height:20px;width:20px;padding:0;margin:0;flex:0 0 20px;accent-color:var(--primary)}
+.overleaf-panel :is(.overleaf-consent, .overleaf-auto-sync-toggle),
+.source-file-auto-sync {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.overleaf-panel :is(.overleaf-consent, .overleaf-auto-sync-toggle) input,
+.source-file-auto-sync input[type='checkbox'] {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--primary);
+}
 .overleaf-panel :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:600px){.overleaf-comparison{grid-template-columns:1fr}.overleaf-panel header{align-items:flex-start;flex-wrap:wrap}}
 

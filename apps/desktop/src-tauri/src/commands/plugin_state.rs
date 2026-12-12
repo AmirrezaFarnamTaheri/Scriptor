@@ -3,8 +3,10 @@ use crate::state::{AppState, active_session};
 #[tauri::command]
 pub fn plugin_state_get(
     state: tauri::State<AppState>,
+    expected_vault_id: Option<String>,
 ) -> Result<scriptor_vault::PluginState, String> {
     let session = active_session(&state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     scriptor_vault::load_plugin_state(session.root.root()).map_err(|error| error.to_string())
 }
 
@@ -13,11 +15,13 @@ pub fn plugin_state_get(
 #[tauri::command]
 pub fn plugin_state_set_setting(
     state: tauri::State<AppState>,
+    expected_vault_id: Option<String>,
     capability_id: String,
     key: String,
     value: serde_json::Value,
 ) -> Result<scriptor_vault::PluginState, String> {
     let session = active_session(&state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     let mut plugin_state = scriptor_vault::load_plugin_state(session.root.root())
         .map_err(|error| error.to_string())?;
     if key.is_empty() || key.len() > 64 {
@@ -40,10 +44,12 @@ pub fn plugin_state_set_setting(
 #[tauri::command]
 pub fn plugin_state_set_enabled(
     state: tauri::State<AppState>,
+    expected_vault_id: Option<String>,
     capability_id: String,
     enabled: bool,
 ) -> Result<scriptor_vault::PluginState, String> {
     let session = active_session(&state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     let mut plugin_state = scriptor_vault::load_plugin_state(session.root.root())
         .map_err(|error| error.to_string())?;
     if enabled {

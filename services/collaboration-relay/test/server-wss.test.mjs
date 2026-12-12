@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -74,4 +75,18 @@ test('WSS server routes authenticated updates and persists them before ACK',
     store?.close()
     rmSync(dir, { recursive:true, force:true })
   }
+})
+
+test('shutdown closes sockets that have not completed TLS', { skip: !wsPackage, timeout: 5000 }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'scriptor-stop-wss-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const tls = writeTestTlsFixture(dir)
+  const store = new RelayRoomStore(join(dir, 'room-store'))
+  t.after(() => store.close())
+  const server = await startRelayServer({ store, port: 0, tls })
+  const socket = createConnection(server.address().port, '127.0.0.1')
+  socket.on('error', () => {})
+  t.after(() => socket.destroy())
+  await once(socket, 'connect')
+  await server.close()
 })

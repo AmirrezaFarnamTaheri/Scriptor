@@ -40,6 +40,9 @@ function validSeq(value: unknown): value is number {
 function validBase64(encoded: string, maxBytes: number): boolean {
   if (encoded.length === 0 || encoded.length > Math.ceil(maxBytes / 3) * 4) return false
   if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) return false
+  // Unused bits in the last sextet must be zero for a unique encoding.
+  if (encoded.endsWith('==') && !/[AQgw]==$/.test(encoded)) return false
+  if (encoded.endsWith('=') && !encoded.endsWith('==') && !/[AEIMQUYcgkosw048]=$/.test(encoded)) return false
   const decodedBytes = encoded.length / 4 * 3 - (encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0)
   return decodedBytes > 0 && decodedBytes <= maxBytes
 }
@@ -60,6 +63,7 @@ export function parseLiveCollaborationEnvelope(value: unknown, expected: LiveCol
   if (item.version !== LIVE_COLLABORATION_PROTOCOL_VERSION || typeof item.kind !== 'string' || !KINDS.has(item.kind) ||
     !validId(item.messageId) || !validSeq(item.clientSeq)) throw new Error('Invalid collaboration envelope')
   const kind = item.kind as LiveCollaborationKind
+  if (kind === 'LOCAL_UPDATE' && item.clientSeq === 0) throw new Error('Invalid collaboration update sequence')
   if (PAYLOAD_KINDS.has(kind)) {
     const max = kind === 'AWARENESS' ? MAX_LIVE_AWARENESS_BYTES : MAX_LIVE_UPDATE_BYTES
     if (typeof item.payload !== 'string' || !validBase64(item.payload, max)) throw new Error('Invalid collaboration payload or size limit')

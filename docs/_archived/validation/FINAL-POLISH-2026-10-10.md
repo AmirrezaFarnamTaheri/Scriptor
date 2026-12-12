@@ -103,5 +103,5 @@ The original reports and recovered scratchpad lineage remain indexed in
 [the complete reread](REVIEW-REREAD-2026-10-01.md) and
 [the scratchpad review](VISUAL-SCRATCHPAD-REVIEW-2026-10-02.md).
 The complete Rust collection screening and supported Overleaf adaptation are
-documented in [the boilerplate assessment](../architecture/RUST-BOILERPLATE-ASSESSMENT.md)
-and [the Overleaf assessment](OVERLEAF_BOILERPLATE_ASSESSMENT.md).
+documented in [the boilerplate assessment](../../architecture/RUST-BOILERPLATE-ASSESSMENT.md)
+and [the Overleaf assessment](../../validation/OVERLEAF_BOILERPLATE_ASSESSMENT.md).

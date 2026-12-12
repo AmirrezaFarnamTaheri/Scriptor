@@ -159,8 +159,19 @@ export class DurableCollaborationSession {
     return () => { this.subscribers.delete(listener) }
   }
 
+  get retryPending(): boolean {
+    return this.staged !== null && this.ready
+  }
+
   private notifySubscribers(): void {
-    for (const listener of this.subscribers) listener(this.text.value)
+    const value = this.text.value
+    for (const listener of this.subscribers) {
+      try { listener(value) } catch {
+        // A broken view must not change the durable result or starve other editors.
+        this.subscribers.delete(listener)
+        console.error('Disconnected a failed collaboration view')
+      }
+    }
   }
 
   /**
@@ -246,10 +257,15 @@ export class DurableCollaborationSession {
       }
       // The exact content identity was committed, including on an ambiguous
       // result that the native journal reported as an idempotent duplicate.
-      this.text.commitPrepared(stage.prepared)
-      this.notifySubscribers()
       this.queue.enqueue(stage.message)
+      try {
+        this.text.commitPrepared(stage.prepared)
+      } catch (error) {
+        this.queue.acknowledge(stage.message)
+        throw error
+      }
       this.staged = null
+      this.notifySubscribers()
       return { ...stage.message }
     } finally {
       this.inFlight = false
@@ -303,7 +319,10 @@ export class DurableCollaborationSession {
     if (!this.closePromise) {
       this.stop()
       this.closePromise = this.journal.stop
-        ? Promise.resolve().then(() => this.journal.stop!(this.scope, this.leaseId))
+        ? Promise.resolve().then(() => this.journal.stop!(this.scope, this.leaseId)).catch(error => {
+          this.closePromise = null
+          throw error
+        })
         : Promise.resolve()
     }
     return this.closePromise

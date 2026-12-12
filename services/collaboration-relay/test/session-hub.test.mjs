@@ -1,3 +1,4 @@
+import { PeerChallengeBroker } from '../src/challenge-auth.mjs'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { EventEmitter } from 'node:events'
@@ -147,4 +148,21 @@ test('byte-limited replay fits native frames and advances only through delivered
     afterCursor = page.nextCursor
   }
   assert.fail('expected a terminal empty page')
+}))
+
+test('disconnect releases the only pending challenge and rejected sockets handle errors', () => harness(({ store }) => {
+  const broker = new PeerChallengeBroker({ lookupRegisteredKey: scope => store.getRegisteredKey(scope), maxPending: 1 })
+  const hub = new RelaySessionHub({ store, broker, maxSessions: 1 })
+  try {
+    const first = new FakeSocket()
+    hub.accept(first)
+    first.receive({ type: 'hello', scope: { ...room, peerId: 'alice' } })
+    assert.ok(first.last('challenge'))
+    const rejected = new FakeSocket()
+    hub.accept(rejected)
+    assert.equal(rejected.closed.code, 1013)
+    assert.doesNotThrow(() => rejected.emit('error', new Error('closed')))
+    first.close()
+    login(hub, 'bob', bob)
+  } finally { hub.close() }
 }))

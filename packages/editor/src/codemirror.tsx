@@ -179,6 +179,9 @@ class CodeMirrorAdapter implements EditorAdapter {
         },
       }),
       collaborationReadOnlyCompartment.of(EditorState.readOnly.of(Boolean(options.readOnly))),
+      EditorState.changeFilter.of(tr =>
+        !tr.docChanged || this.applyingRemote || !this.collaborationReadOnly,
+      ),
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !this.applyingRemote) {
           if (this.collaborationConnection) {
@@ -259,10 +262,10 @@ class CodeMirrorAdapter implements EditorAdapter {
     const connection = binding.connect({
       getValue: () => this.getValue(),
       setReadOnly: (value) => {
+        this.collaborationReadOnly = value
         // A CodeMirror view must not dispatch during its own update listener.
         queueMicrotask(() => {
           if (!this.destroyed && this.collaborationConnection === connection) {
-            this.collaborationReadOnly = value
             this.reconfigureReadOnly()
           }
         })
@@ -434,6 +437,7 @@ class CodeMirrorAdapter implements EditorAdapter {
   }
 
   insertSnippet(text: string): void {
+    if (this.effectiveReadOnly || this.collaborationReadOnly) return
     const range = this.view.state.selection.main
     if (looksLikeSnippetTemplate(text)) {
       insertExpandedSnippet(this.view, text, range.from, range.to, this.snippetContext)
@@ -449,10 +453,12 @@ class CodeMirrorAdapter implements EditorAdapter {
   }
 
   applyTransform(action: EditorTransformAction): void {
+    if (this.effectiveReadOnly || this.collaborationReadOnly) return
     applyEditorTransform(this.view, action)
   }
 
   applyTypography(action: TypographyAction): void {
+    if (this.effectiveReadOnly || this.collaborationReadOnly) return
     applyTypographyAction(this.view, action)
   }
 

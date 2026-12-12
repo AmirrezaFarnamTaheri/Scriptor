@@ -16,12 +16,18 @@ export function singleTextEdit(before: string, after: string): CollaborationText
   let from = 0
   const max = Math.min(before.length, after.length)
   while (from < max && before.charCodeAt(from) === after.charCodeAt(from)) from++
+  // A shared high surrogate is not a complete common prefix.
+  if (from && /[\uD800-\uDBFF]/.test(before[from - 1])) from--
   let to = before.length
   let afterTo = after.length
   while (to > from && afterTo > from &&
     before.charCodeAt(to - 1) === after.charCodeAt(afterTo - 1)) {
     to--
     afterTo--
+  }
+  if (to < before.length && /[\uDC00-\uDFFF]/.test(before[to])) {
+    to++
+    afterTo++
   }
   return { from, to, insert: after.slice(from, afterTo) }
 }
@@ -37,6 +43,7 @@ export class CollaborationEditorController {
   private busy = false
   private failed = false
   private disposed = false
+  private correctingDraft = false
 
   constructor(
     session: DurableCollaborationSession,
@@ -50,7 +57,7 @@ export class CollaborationEditorController {
     }
     this.releaseOwner = session.claimEditorOwner()
     this.unsubscribe = session.subscribe(value => {
-      if (!this.busy && !this.failed && !this.disposed) this.reconcile(value)
+      if (!this.busy && !this.failed && !this.disposed && !this.correctingDraft) this.reconcile(value)
     })
   }
 
@@ -69,14 +76,16 @@ export class CollaborationEditorController {
     if (this.disposed) throw new Error('Collaboration editor is detached')
     if (this.busy || this.failed) throw new Error('Pending native write must finish or retry')
     const change = singleTextEdit(this.session.value, this.surface.getValue())
+    this.correctingDraft = false
     if (!change) return
     this.busy = true
     this.surface.setReadOnly(true)
     try {
       await this.session.edit(change.from, change.to, change.insert)
-      this.reconcile(this.session.value)
+      if (!this.disposed) this.reconcile(this.session.value)
     } catch (error) {
-      this.failed = true
+      this.failed = this.session.retryPending || !this.session.ready
+      this.correctingDraft = !this.failed
       throw error
     } finally {
       this.busy = false
@@ -92,7 +101,7 @@ export class CollaborationEditorController {
     try {
       await this.session.retry()
       this.failed = false
-      this.reconcile(this.session.value)
+      if (!this.disposed) this.reconcile(this.session.value)
       if (!this.disposed && this.session.ready) this.surface.setReadOnly(false)
     } finally {
       this.busy = false

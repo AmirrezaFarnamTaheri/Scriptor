@@ -5,8 +5,8 @@
 This review examines commit `e753f83c6ce2704bdbfaed4d6ddecca6791647b3` after it was
 synchronized with `github/main`. It is a source and repository-contract review,
 not a release certification. The product's supported claims continue to be
-bounded by [CAPABILITY-MATURITY.md](../CAPABILITY-MATURITY.md), and executable
-release evidence remains governed by [VERIFICATION.md](../VERIFICATION.md).
+bounded by [CAPABILITY-MATURITY.md](../../CAPABILITY-MATURITY.md), and executable
+release evidence remains governed by [VERIFICATION.md](../../VERIFICATION.md).
 
 The initial static inspection did not confirm a defect with a minimally
 supported remedy. A subsequent targeted review identified and addressed the
@@ -18,7 +18,7 @@ exact-head hosted verification.
 This source/architecture inspection did not certify all first-party lines or
 execute the product on every supported platform. Generated/vendored data and
 large synthetic fixtures were distinguished from application code. The
-[verification record](../VERIFICATION.md#pr-160-remediation-evidence--october-11-2026)
+[verification record](VERIFICATION-2026.md#pr-160-remediation-evidence--october-11-2026)
 owns execution outcomes, inventory statistics and environment limitations.
 
 ## Architecture and cross-layer findings
@@ -86,7 +86,7 @@ owns execution outcomes, inventory statistics and environment limitations.
 ## Verification provenance
 
 The static policy runs, unsupported local toolchain and later hosted validation
-appear in [Verification](../VERIFICATION.md#pr-160-remediation-evidence--october-11-2026).
+appear in [Verification](VERIFICATION-2026.md#pr-160-remediation-evidence--october-11-2026).
 Static review must not be presented as a native or live-provider result.
 
 ## Rejected and unverified hypotheses
@@ -121,4 +121,4 @@ The fix returns `URL.href` for canonical external values and adds
 brackets. Calendar agenda generation now uses that Markdown-specific helper.
 The regression cases cover canonicalization, Markdown delimiters, opaque `mailto:`
 paths and literal provider titles/locations. For command results and execution
-limitations, consult the [verification record](../VERIFICATION.md).
+limitations, consult the [verification record](../../VERIFICATION.md).

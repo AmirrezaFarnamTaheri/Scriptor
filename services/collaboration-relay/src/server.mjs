@@ -66,6 +66,13 @@ export async function startRelayServer({
   })
   const wss = new Impl({ noServer: true, perMessageDeflate: false, maxPayload: MAX_MESSAGE,
     clientTracking: true })
+  // Track pre-upgrade sockets too. An incomplete TLS handshake is invisible
+  // to ws and would otherwise hold shutdown open until the TLS timeout.
+  const sockets = new Set()
+  http.on('connection', socket => {
+    sockets.add(socket)
+    socket.once('close', () => sockets.delete(socket))
+  })
   http.on('upgrade', (req, socket, head) => {
     try {
       validateRelayUpgrade(req, allowedOrigins)
@@ -89,12 +96,14 @@ export async function startRelayServer({
   return {
     address: () => http.address(),
     close: async () => {
+      const stopped = new Promise(resolveClose => http.close(() => resolveClose()))
       hub.close()
       await new Promise(resolveClose => {
         wss.close(() => resolveClose())
         for (const client of wss.clients ?? []) client.terminate?.()
+        for (const socket of sockets) socket.destroy()
       })
-      await new Promise(resolveClose => http.close(() => resolveClose()))
+      await stopped
     },
   }
 }

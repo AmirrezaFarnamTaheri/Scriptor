@@ -118,4 +118,4 @@ These integrations remain experimental. Browser fixtures verify application
 behavior without accessing Google accounts. Live OAuth, shared-drive access and
 packaged desktop behavior need separate provider and device verification. See
 the [capability ledger](../CAPABILITY-MATURITY.md) for support status and the
-[verification record](../validation/GOOGLE-INTEGRATIONS-2026-10-09.md) for evidence.
+[verification record](../_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md) for evidence.

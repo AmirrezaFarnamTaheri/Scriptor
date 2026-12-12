@@ -60,7 +60,7 @@ disabled while Settings has unsaved edits; save before leaving.
   Markdown records and optional reviewed text conversion remain separate modes.
   Conversion requires loss consent and content-hash review; export creates a new
   document. Existing rich documents are never overwritten. See
-  [the transport contract](COLLABORATION_COMPLETION.md).
+  [the transport contract](../../validation/COLLABORATION_COMPLETION.md).
 - Gmail loads at most 50 metadata records per page and retains at most 250 visible
   messages. Search, pagination and detail reads reject stale replies. Text import
   escapes active Markdown/HTML and writes only to a missing destination in the

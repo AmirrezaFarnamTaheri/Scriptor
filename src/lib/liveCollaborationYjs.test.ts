@@ -148,6 +148,8 @@ test('staging a text edit is invisible until committed and remains in per-author
   const { owner, updates } = seed('original')
   const bob = join('bob', updates)
   const stage = owner.prepareChange(8, 8, ' saved')
+  assert.throws(() => owner.undo(), /pending/)
+  assert.throws(() => owner.redo(), /pending/)
   assert.ok(stage)
   assert.equal(owner.value, 'original')
   assert.equal(bob.value, 'original')

@@ -32,3 +32,11 @@ test('live ownership locks an editor until collaboration attaches successfully',
   assert.match(codeMirror, /this\.collaborationConnection = connection\s+this\.reconfigureReadOnly\(\)/)
   assert.match(monaco, /editor\.updateOptions\(\{ readOnly: false \}\)/)
 })
+
+test('editor commands respect the active collaboration writer and lock', () => {
+  assert.match(codeMirror, /EditorState\.changeFilter/)
+  assert.match(codeMirror, /insertSnippet\(text: string\): void \{\s+if \(this\.effectiveReadOnly/)
+  assert.equal(monaco.match(/onChangeRef\.current\(/g)?.length, 1)
+  assert.match(monaco, /editor\.onDidChangeModelContent/)
+  assert.match(monaco, /if \(!collaborationRef\.current\)/)
+})

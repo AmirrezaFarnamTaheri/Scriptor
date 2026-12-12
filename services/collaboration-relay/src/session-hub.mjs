@@ -76,6 +76,7 @@ export class RelaySessionHub {
 
   accept(socket) {
     if (this.#closed || this.#connections.size >= this.#maxSessions) {
+      socket.on('error', () => { socket.terminate?.() })
       socket.close(1013, 'Relay busy')
       return
     }
@@ -88,11 +89,7 @@ export class RelaySessionHub {
       if (session.phase !== 'ready') this.#reject(session, 1008)
     }, this.#handshakeTimeoutMs)
     session.handshakeTimer.unref?.()
-    const cleanup = () => {
-      clearTimeout(session.handshakeTimer)
-      session.closed = true
-      this.#connections.delete(session)
-    }
+    const cleanup = () => this.#cleanup(session)
     socket.on('close', cleanup)
     socket.on('error', cleanup)
     socket.on('message', (data, isBinary) => {
@@ -115,11 +112,17 @@ export class RelaySessionHub {
     catch { this.#reject(session, 1011); return false }
   }
 
-  #reject(session, code = 1008) {
+  #cleanup(session) {
     if (session.closed) return
     session.closed = true
     clearTimeout(session.handshakeTimer)
+    if (session.challengeId) this.#broker.cancel(session.challengeId)
     this.#connections.delete(session)
+  }
+
+  #reject(session, code = 1008) {
+    if (session.closed) return
+    this.#cleanup(session)
     try { session.socket.close(code, code === 1009 ? 'Message too large' : code === 1000 ? 'Normal closure' : 'Policy violation') }
     catch { try { session.socket.terminate?.() } catch { /* Socket is already unusable. */ } }
   }

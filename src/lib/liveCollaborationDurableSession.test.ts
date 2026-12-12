@@ -262,3 +262,31 @@ test('closing a durable session revokes its native lease without deleting pendin
   assert.deepEqual(store.stoppedLeases, ['lease_clean'], 'closing twice must be idempotent')
   await assert.rejects(session.edit(4, 4, 'unauthorized'), /recover|ready|session/i)
 })
+
+test('a failed view cannot interrupt publication or leave the session stuck', async () => {
+  const { owner } = initial()
+  const journal = new FakeJournal()
+  const session = new DurableCollaborationSession(scope(), 'lease_views', journal, owner)
+  await session.restore()
+  const values: string[] = []
+  session.subscribe(() => { throw new Error('detached view') })
+  session.subscribe(value => values.push(value))
+  await session.edit(4, 4, '!')
+  await session.edit(5, 5, '?')
+  assert.deepEqual(values, ['base!', 'base!?'])
+  assert.deepEqual(session.pendingForRelay().map(x => x.clientSeq), [1, 2])
+  await session.close()
+})
+
+test('failed native lease revocation can retry without reopening the document', async () => {
+  const { owner } = initial()
+  const journal = new FakeJournal()
+  let calls = 0
+  journal.stop = async () => { if (++calls === 1) throw new Error('stop failed') }
+  const session = new DurableCollaborationSession(scope(), 'lease_stop', journal, owner)
+  await session.restore()
+  await assert.rejects(session.close(), /stop failed/)
+  assert.equal(session.ready, false)
+  await Promise.all([session.close(), session.close()])
+  assert.equal(calls, 2)
+})

@@ -4,6 +4,9 @@
 
 ### Collaboration
 
+- Editor commands respect pending live writes. Replacing an emoji now keeps the entire character intact.
+- Revoking a relay member removes their registered keys. Shutdown also closes unfinished TLS connections.
+
 - Relay startup now rejects linked SQLite files and checks Unix mode bits only on POSIX. Windows operators must restrict access through ACLs.
 
 - Drive and Overleaf now wait for opt-in before automatic transfers. Re-enable Overleaf sync for each local file because older preferences identified only the remote file.
@@ -14,6 +17,11 @@
 - Drive and Overleaf stop automatic work when the browser denies access to saved preferences.
 
 ### Fixed
+
+- Agent access stays off during vault switches until the new vault’s permissions load.
+
+- Google Tasks recognizes ownership markers in Windows notes and stops before writing when claims conflict.
+- On small screens, Overleaf checkboxes stay beside their labels.
 
 - Settings now directs writers to plugin permissions when Gmail Manager is disabled.
 - Pandoc exports to Typst use a bundled font when the profile leaves the main font blank.
@@ -342,7 +350,7 @@
 - Canonicalize provider URLs before adding them to Markdown, wrap link destinations explicitly, and escape external calendar titles and locations to prevent injected Markdown structure.
 - Preserve readable CodeMirror wikilinks when light palette accents are used with dark editor appearance. Add browser contrast coverage for the mixed appearance.
 
-- Preserve live canvas edits against late board-list hydration, board reads, and vault transitions; keep failed new-board creations from displacing the current document and disable duplicate creation requests. Treat a failed derived-list refresh as a warning after a successful canvas write, scope selection to the active board, and replace internal save filenames in status text with clear confirmation. Add deterministic regression coverage and a canvas E2E regression for selection ownership. See [verification evidence](docs/VERIFICATION.md#pr-160-remediation-evidence--october-11-2026) and the linked Canvas design analysis.
+- Preserve live canvas edits against late board-list hydration, board reads, and vault transitions; keep failed new-board creations from displacing the current document and disable duplicate creation requests. Treat a failed derived-list refresh as a warning after a successful canvas write, scope selection to the active board, and replace internal save filenames in status text with clear confirmation. Add deterministic regression coverage and a canvas E2E regression for selection ownership. See [verification evidence](docs/_archived/validation/VERIFICATION-2026.md#pr-160-remediation-evidence--october-11-2026) and the linked Canvas design analysis.
 
 - Defer initial toolbar-menu focus until the activating key's focus-restoration microtasks finish, while preserving visible-item retries and user navigation; include dispatch-order regressions in hosted workflow review.
 - Keep Gmail and shortcut-storage errors readable in themed surfaces, retaining a red severity marker with hosted contrast checks; reject citation-like suffixes following supplementary Unicode letters.
@@ -399,7 +407,7 @@
 - Add reviewed weekly task/event planning, Google provider revision checks, and vault-content checks before applying imported task changes.
 - Add an opt-in Typst PDF export profile and bounded compiler preflight through the shared process broker.
 - Add Google Drive collaboration transport with separate read/write consent, immutable revisions, conservative three-way merge previews, and stale-checked local application. Live account verification remains pending.
-- Add the offline mobile kernel and touch-oriented mobile application; see `docs/validation/REVIEW-PR-STATUS.md` for platform verification status.
+- Add the offline mobile kernel and touch-oriented mobile application; see `docs/_archived/validation/REVIEW-PR-STATUS.md` for platform verification status.
 
 ### Fixed
 
@@ -417,7 +425,7 @@
 
 - Preserve pending editor drafts before note, tag, section, and block renames; refresh rewritten active backlinks and keep failed rename dialogs open.
 - Bound activity-history reads and compact oversized histories; keep each rename recovery backup immutable instead of overwriting earlier versions.
-- Correct report-confirmed Canvas, Kanban, snippet, graph-label, collection-state, settings, status, RTL navigation, tag-count, and inspector-metric presentation defects. Record current-source dispositions for both review reports in `docs/validation/REPORT-REVIEW.md`.
+- Correct report-confirmed Canvas, Kanban, snippet, graph-label, collection-state, settings, status, RTL navigation, tag-count, and inspector-metric presentation defects. Record current-source dispositions for both review reports in `docs/_archived/validation/REPORT-REVIEW.md`.
 - Format resolved bracket citations in rendered output while preserving missing keys and literal code examples; suppress unopened-vault health metrics and display unknown measurements honestly.
 - Keep custom theme values readable on narrow screens, improve empty-editor text contrast, align triage metrics, and draw writing-history values at their final scale from the first frame.
 

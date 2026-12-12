@@ -1,4 +1,4 @@
-/** One-time Ed25519 identity challenge; authenticated transport still pending. */
+/** One-time Ed25519 identity challenge for a single relay connection. */
 import { createPublicKey, randomBytes, verify as verifySignature } from 'node:crypto'
 
 const IDENTIFIER = /^[A-Za-z0-9_-]{1,160}$/
@@ -89,6 +89,8 @@ export class PeerChallengeBroker {
       authenticatedPeerId: attempt.scope.peerId,
     }
   }
+
+  cancel(challengeId) { this.#pending.delete(challengeId) }
 
   clear() { this.#pending.clear() }
 }

@@ -18,4 +18,4 @@ The check now requires a Scriptor repository Actions run URL, an exact 40-hex so
 This is a MAT-022 validator hardening slice, **not** an issue-level acceptance or support-graduation claim.
 
 
-The 2026-11-02 [automated MAT acceptance policy](../MAT-AUTOMATED-ACCEPTANCE.md) replaces physical installation and external human sign-off gates; native in-product user consent remains mandatory.
+The 2026-11-02 [automated MAT acceptance policy](../../MAT-AUTOMATED-ACCEPTANCE.md) replaces physical installation and external human sign-off gates; native in-product user consent remains mandatory.

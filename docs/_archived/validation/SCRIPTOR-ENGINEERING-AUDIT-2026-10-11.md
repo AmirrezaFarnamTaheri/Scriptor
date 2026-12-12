@@ -1,6 +1,6 @@
 # Canvas engineering review — 2026-10-11
 
-This is the technical analysis of the Canvas workflow at Scriptor 1.2.8, based on source derived from `e753f83c6ce2704bdbfaed4d6ddecca6791647b3`. Outcomes, test counts, commit lineage, environment constraints, open verification items, and PR consolidation status have one source of truth: [docs/VERIFICATION.md](../VERIFICATION.md#pr-160-remediation-evidence--october-11-2026). A snapshot report is not a release certificate.
+This is the technical analysis of the Canvas workflow at Scriptor 1.2.8, based on source derived from `e753f83c6ce2704bdbfaed4d6ddecca6791647b3`. Outcomes, test counts, commit lineage, environment constraints, open verification items, and PR consolidation status have one source of truth: [docs/VERIFICATION.md](VERIFICATION-2026.md#pr-160-remediation-evidence--october-11-2026). A snapshot report is not a release certificate.
 
 ## Ownership and mutation path
 
@@ -39,4 +39,4 @@ The original source-level harness controlled asynchronous native call completion
 
 Cross-process lifecycle ownership, process-budget enforcement for optional export tools, IPC reconnect/resynchronization, backup restore under abrupt power loss, live OAuth scopes, and native editor large-document fidelity merit separately scoped evaluations. Existing sanitizer, vault, process and release-policy implementations were source-inspected but this review does not claim complete exploit-fuzzing coverage.
 
-See [the authoritative verification record](../VERIFICATION.md#pr-160-remediation-evidence--october-11-2026) for exact commits, successful checks, the remaining manual matrix, and conditions for release.
+See [the authoritative verification record](VERIFICATION-2026.md#pr-160-remediation-evidence--october-11-2026) for exact commits, successful checks, the remaining manual matrix, and conditions for release.

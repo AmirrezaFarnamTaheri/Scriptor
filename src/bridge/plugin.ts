@@ -35,18 +35,28 @@ const AGENT_ACCESS_CAPABILITY = 'scriptor.mcp'
 const AGENT_ACCESS_MODES = ['off', 'read-only', 'draft', 'write-approved'] as const
 export type AgentAccessMode = (typeof AGENT_ACCESS_MODES)[number]
 
-/** Per-user agent access level; `null` when the user never chose one. A vault
- * can never supply this value, so a cloned vault cannot grant agents access. */
-export async function loadAgentAccessMode(): Promise<AgentAccessMode | null> {
-  if (!isNativeBridgeAvailable()) return null
-  const state = await invoke<NativePluginState>('plugin_state_get')
+const LEGACY_HIBERNATE_KEY = 'scriptor:hibernate-mcp'
+
+/** Access is local to this user and vault. Carry a previous pause forward
+ * only after the native vault is open and can persist it. */
+export async function loadAgentAccessMode(expectedVaultId: string): Promise<AgentAccessMode> {
+  const paused = localStorage.getItem(LEGACY_HIBERNATE_KEY) === 'true'
+  if (!isNativeBridgeAvailable()) return paused ? 'off' : 'read-only'
+  if (paused) {
+    await saveAgentAccessMode('off', expectedVaultId)
+    localStorage.removeItem(LEGACY_HIBERNATE_KEY)
+    return 'off'
+  }
+  const state = await invoke<NativePluginState>('plugin_state_get', { expectedVaultId })
+  if (state.disabledPlugins.includes(AGENT_ACCESS_CAPABILITY)) return 'off'
   const mode = state.settings?.[AGENT_ACCESS_CAPABILITY]?.mode
-  return AGENT_ACCESS_MODES.find((candidate) => candidate === mode) ?? null
+  if (mode === undefined) return 'read-only'
+  return AGENT_ACCESS_MODES.find(candidate => candidate === mode) ?? 'off'
 }
 
-export async function saveAgentAccessMode(mode: AgentAccessMode): Promise<void> {
+export async function saveAgentAccessMode(mode: AgentAccessMode, expectedVaultId: string): Promise<void> {
   if (!isNativeBridgeAvailable()) return
-  await invoke('plugin_state_set_setting', { capabilityId: AGENT_ACCESS_CAPABILITY, key: 'mode', value: mode })
-  // The access level is the one switch. Clear any disable left by the old plugin card.
-  if (mode !== 'off') await invoke('plugin_state_set_enabled', { capabilityId: AGENT_ACCESS_CAPABILITY, enabled: true })
+  const target = { capabilityId: AGENT_ACCESS_CAPABILITY, expectedVaultId }
+  await invoke('plugin_state_set_setting', { ...target, key: 'mode', value: mode })
+  if (mode !== 'off') await invoke('plugin_state_set_enabled', { ...target, enabled: true })
 }

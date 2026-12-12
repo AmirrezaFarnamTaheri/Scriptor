@@ -32,3 +32,10 @@ test('viewers cannot write and revoked peers cannot read or write', () => {
   assert.throws(() => assertLiveCollaborationPermission('viewer', 'LOCAL_UPDATE'), /not permitted/i)
   assert.throws(() => assertLiveCollaborationPermission('revoked', 'SYNC_VECTOR'), /not permitted/i)
 })
+
+test('persisted updates require positive sequences and canonical padding bits', () => {
+  for (const payload of ['YR==', 'aGl=']) {
+    assert.throws(() => parseLiveCollaborationEnvelope({ ...message, payload }, scope))
+  }
+  assert.throws(() => parseLiveCollaborationEnvelope({ ...message, clientSeq: 0 }, scope))
+})

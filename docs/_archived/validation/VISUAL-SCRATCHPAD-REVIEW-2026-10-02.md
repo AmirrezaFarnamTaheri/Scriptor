@@ -30,7 +30,7 @@ Other named helpers include comboA/B/C/D, RTL regions, zoom split/RTL details, t
 
 ### Exact trace lineage
 
-Every recovered report is preserved in [recovered-visual-reports](recovered-visual-reports/) with a provenance banner. Report bodies are preserved without editorial correction; contradictory claims remain visible.
+Every recovered report is preserved in [recovered-visual-reports](recovered-visual-reports) with a provenance banner. Report bodies are preserved without editorial correction; contradictory claims remain visible.
 
 | Saved report | Source trace basename | Source line(s) |
 |---|---|---|

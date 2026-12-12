@@ -6,7 +6,7 @@
 
 ## 证据与当前状态
 
-本轮审查的所有可执行验证都在 GitHub 托管工作机进行。本轮不授权本地应用运行、安装、测试、构建、lint、类型检查或格式化。源代码审查和编写的回归测试与实际通过的执行结果分开记录。
+本地测试有助于复现问题。GitHub Actions 会记录每个受测提交及对应平台的验证结果。
 
 | 证据 | 含义 |
 |---|---|
@@ -16,9 +16,9 @@
 | 待完成 | 所需执行或人工证据尚未取得。 |
 | 失败 | 指定命令执行但未通过。 |
 
-[Google 记录](validation/GOOGLE-INTEGRATIONS-2026-10-09.md)包含五项服务范围、工作机结果及提供商限制。[依赖限制](validation/SUPPLY-CHAIN-2026-10-04.md)不会因无关检查通过而解除。
+[Google 记录](_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md)包含五项服务范围、工作机结果及提供商限制。[依赖限制](_archived/validation/SUPPLY-CHAIN-2026-10-04.md)不会因无关检查通过而解除。
 
-当前证据保存在注明日期的记录中：[产品审查](validation/CROSS-PRODUCT-REVIEW-2026-10-04.md)、[缩放审查](validation/LEGACY-DIALOG-ZOOM-2026-10-08.md)、[截图来源](validation/SCREENSHOT-REFRESH-2026-10-08.md)、[工作区自定义](validation/WORKSPACE-SHORTCUTS-2026-10-08.md)及[历史验证](validation/HISTORICAL_VERIFICATION.md)。此前中文版[保留历史正文归档，链接目标已调整](validation/localized-verification-history/VERIFICATION.zh-CN.md)。历史数字是来源记录，不代表当前完成状态。维护中的文档必须本地化；来源敏感的审计和归档文档除外。
+当前证据保存在注明日期的记录中：[产品审查](_archived/validation/CROSS-PRODUCT-REVIEW-2026-10-04.md)、[缩放审查](_archived/validation/LEGACY-DIALOG-ZOOM-2026-10-08.md)、[截图来源](_archived/validation/SCREENSHOT-REFRESH-2026-10-08.md)、[工作区自定义](_archived/validation/WORKSPACE-SHORTCUTS-2026-10-08.md)及[历史验证](_archived/validation/HISTORICAL_VERIFICATION.md)。此前中文版[保留历史正文归档，链接目标已调整](_archived/validation/localized-verification-history/VERIFICATION.zh-CN.md)。历史数字是来源记录，不代表当前完成状态。维护中的文档必须本地化；来源敏感的审计和归档文档除外。
 
 ## 仓库检查
 

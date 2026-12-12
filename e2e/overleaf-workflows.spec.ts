@@ -85,6 +85,9 @@ test('Overleaf rejects stale sharing, contains nested dialog focus and blocks pe
   await page.setViewportSize({ width: 320, height: 720 })
   const { dialog } = await open(page)
   await page.evaluate(() => { document.documentElement.dir = 'rtl'; sessionStorage.setItem('e2e:overleaf-delay', '1') })
+  const auto = dialog.getByRole('checkbox', { name: 'Auto-sync with Overleaf' })
+  await expect(auto).toHaveCSS('height', '20px')
+  await expect(dialog.locator('.overleaf-auto-sync-toggle')).toHaveCSS('display', 'flex')
   await dialog.getByRole('button', { name: 'Fetch remote source preview', exact: true }).click()
   await expect.poll(() => page.evaluate(() => (JSON.parse(sessionStorage.getItem('e2e:overleaf-calls') ?? '[]') as Array<{command: string}>).filter(row => row.command === 'overleaf_read').length)).toBe(1)
   const decisions = await page.evaluate(async () => {

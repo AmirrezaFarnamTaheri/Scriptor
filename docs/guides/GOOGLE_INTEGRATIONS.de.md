@@ -60,4 +60,4 @@ Lokales Trennen widerruft nicht die anwendungsweite Google-Autorisierung. Diese 
 | Ungespeicherte Einstellungen | Vor dem Öffnen über einen Arbeitsbereichslink die Konfiguration speichern. |
 | Entfernte Revision geändert | Neu abrufen und vor dem Schreiben eine neue Prüfung vorbereiten. |
 
-Diese Integrationen bleiben experimentell. Browser-Testdaten prüfen das Anwendungsverhalten ohne Google-Kontozugriff. Live-OAuth, Shared-Drive-Zugriff und das Verhalten der paketierten Desktop-Anwendung benötigen eigene Anbieter- und Geräteprüfungen. Der [Reifegrad-Ledger](../CAPABILITY-MATURITY.md) dokumentiert den Supportstatus, der [Prüfnachweis](../validation/GOOGLE-INTEGRATIONS-2026-10-09.md) die Evidenz.
+Diese Integrationen bleiben experimentell. Browser-Testdaten prüfen das Anwendungsverhalten ohne Google-Kontozugriff. Live-OAuth, Shared-Drive-Zugriff und das Verhalten der paketierten Desktop-Anwendung benötigen eigene Anbieter- und Geräteprüfungen. Der [Reifegrad-Ledger](../CAPABILITY-MATURITY.md) dokumentiert den Supportstatus, der [Prüfnachweis](../_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md) die Evidenz.

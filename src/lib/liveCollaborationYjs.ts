@@ -69,11 +69,6 @@ export class CollaborativeMarkdown {
     return this.activeDoc().getText('markdown').toString()
   }
 
-  /** Mutable Y.Text is only for a future journal-aware editor binding. */
-  sharedText(): Y.Text {
-    return this.activeDoc().getText('markdown')
-  }
-
   private activeDoc(): Y.Doc {
     if (this.disposed) throw new Error('Collaboration text session has been disposed')
     if (!this.doc) throw new Error('Authenticated collaboration seed is not ready')
@@ -288,6 +283,7 @@ export class CollaborativeMarkdown {
   }
 
   undo(): Uint8Array | null {
+    if (this.staged) throw new Error('A collaboration update is pending durable retry')
     const manager = this.undoManager
     this.activeDoc()
     if (!manager) throw new Error('Local undo manager is not initialized')
@@ -296,6 +292,7 @@ export class CollaborativeMarkdown {
   }
 
   redo(): Uint8Array | null {
+    if (this.staged) throw new Error('A collaboration update is pending durable retry')
     const manager = this.undoManager
     this.activeDoc()
     if (!manager) throw new Error('Local redo manager is not initialized')
