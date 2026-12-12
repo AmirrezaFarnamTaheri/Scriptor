@@ -101,7 +101,7 @@ test('site publishing is handed off from Export & publish to the Publishing stud
   await installExportFixture(page)
   const panel = await publishCenter(page)
   await panel.getByRole('button', { name: 'Open Publishing studio', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Publishing studio', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Publishing studio', exact: true })).toBeVisible()
   expect(await calls(page, 'vault_publish_plan_starlight')).toHaveLength(0)
 })
 

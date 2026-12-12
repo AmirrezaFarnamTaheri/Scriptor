@@ -512,3 +512,12 @@ test('one workspace sign-in authorizes all three integrations with one browser l
   expect(history.filter(({ cmd }) => cmd === 'authorize_sensitive_operation').map(({ payload }) => payload.operation))
     .toEqual(expect.arrayContaining(['google_drive_auth', 'google_gmail_auth', 'google_calendar_auth']))
 })
+
+test('Settings routes disabled Gmail to plugin review without starting OAuth', async ({ page }) => {
+  await launchGoogle(page)
+  const { google } = await openGoogleSettings(page)
+  await google.getByRole('button', { name: 'Review Gmail permissions in Plugins' }).click({ timeout: 5000 })
+  await expect(page.getByRole('tab', { name: 'Manage installed' })).toBeVisible()
+  await expect(page.locator('.gmail-manager-panel')).toHaveCount(0)
+  expect((await calls(page)).filter(({ cmd }) => /start_auth|collaboration_connect/.test(cmd))).toHaveLength(0)
+})

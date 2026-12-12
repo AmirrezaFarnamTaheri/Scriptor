@@ -72,14 +72,24 @@ pub fn build_pandoc_args(
         }
         ExportFormat::Pdf => {
             args.push("-t".into());
-            args.push(
-                if extra_args.iter().any(|arg| arg == "--pdf-engine=typst") {
-                    "typst"
-                } else {
-                    "pdf"
+            if extra_args.iter().any(|arg| arg == "--pdf-engine=typst") {
+                args.push("typst".into());
+                // Older Pandoc templates emit an empty list that modern Typst
+                // rejects. Use a bundled font only when the profile has none.
+                let has_font = extra_args.iter().any(|arg| {
+                    let pair = arg
+                        .strip_prefix("--metadata=")
+                        .or_else(|| arg.strip_prefix("--variable="))
+                        .unwrap_or(arg);
+                    pair.split_once(['=', ':'])
+                        .is_some_and(|(key, _)| key.trim().eq_ignore_ascii_case("mainfont"))
+                });
+                if !has_font {
+                    args.push("--variable=mainfont=Libertinus Serif".into());
                 }
-                .into(),
-            );
+            } else {
+                args.push("pdf".into());
+            }
         }
         ExportFormat::Docx => {
             args.push("-t".into());
@@ -112,6 +122,27 @@ mod tests {
     use super::*;
     use crate::allowlist::validate_extra_args;
     use std::path::PathBuf;
+
+    #[test]
+    fn typst_has_a_default_font_without_overriding_profile_choices() {
+        let build = |args: &[String]| {
+            build_pandoc_args(
+                ExportFormat::Pdf,
+                Path::new("a.md"),
+                Path::new("a.pdf"),
+                None,
+                args,
+            )
+            .unwrap()
+        };
+        let fallback = "--variable=mainfont=Libertinus Serif".to_string();
+        let engine = "--pdf-engine=typst".to_string();
+        assert!(build(std::slice::from_ref(&engine)).contains(&fallback));
+        assert!(
+            !build(&[engine, "--variable".into(), "mainfont=Arial".into()]).contains(&fallback)
+        );
+        assert!(!build(&[]).contains(&fallback));
+    }
 
     #[test]
     fn rejects_shell_injection_in_paths() {

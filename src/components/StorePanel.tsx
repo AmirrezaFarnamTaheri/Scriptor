@@ -1,16 +1,4 @@
-/**
- * StorePanel
- * -----------
- * Unified marketplace for Plugins, MCP tools, and optional Features.
- *
- * Tabs:
- *  1. Plugins   — installed plugins, marketplace catalog, toggle/install
- *  2. MCP       — MCP server mode, tool list, audit log
- *  3. Features  — feature flags (LaTeX, Calendar, Reading List, etc.)
- *
- * This is the canonical inspector store surface for plugins, MCP, and layouts.
- */
-
+/** Inspector controls for plugins, features and layouts. MCP has its own automation panel. */
 import { memo, useState } from 'react'
 import {
   Box,

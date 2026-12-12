@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- Settings now directs writers to plugin permissions when Gmail Manager is disabled.
+- Pandoc exports to Typst use a bundled font when the profile leaves the main font blank.
+
 - A daemon vault switch and an active vault-scoped request now exclude each other. A conflicting request returns a retryable `rpc.vault_busy` error before dispatch. Ping remains available.
 
 - Tag, section and block rewrites require a fresh dry run for the current inputs. Editing the form or closing the dialog invalidates outstanding previews.

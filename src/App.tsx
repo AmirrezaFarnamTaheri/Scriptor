@@ -294,8 +294,8 @@ function App() {
     }
     patchChrome({ inspectorCollapsed: false })
     setActiveMode('plugins')
-    showToast('Gmail Manager is not active. In Plugins → Manage installed, review its vault permissions, then enable it to open Mail.')
-  }, [gmailPluginEnabled, patchChrome, setActiveMode, setGmailManagerOpen, showToast])
+    showToast(t('integrations.google.enableGmail'))
+  }, [gmailPluginEnabled, patchChrome, setActiveMode, setGmailManagerOpen, showToast, t])
   // Pulled out of the per-render registry result so memoized callbacks can depend on the
   // stable `useCallback` identity instead of the whole hook object.
   const canExecutePluginCommand = plugins.canExecutePluginCommand
@@ -319,7 +319,7 @@ function App() {
     hibernateGit,
   })
   const composition = useWorkspaceComposition(workspace, plugins, nativeReady)
-  const openGoogleWorkspace = useGoogleWorkspaceLauncher(workspace, composition, { setSettingsOpen, setTasksOpen, setGmailManagerOpen, showToast })
+  const openGoogleWorkspace = useGoogleWorkspaceLauncher(workspace, composition, { setSettingsOpen, setTasksOpen, setGmailManagerOpen: setGmailManagerOpenFromCommands, showToast })
   const { openNote } = composition
   const deleteNoteController = useDeleteNoteController({
     enabled: nativeReady,
@@ -386,7 +386,7 @@ function App() {
     googleClientId: getGoogleOAuthClientId(workspace.vaultConfig.calendar_sync?.google_client_id),
     vaultId: workspace.vault?.id,
     refreshHealth, fixVaultLint, exportWithProfile, setStatusDockTab, setHealthDashboardOpen,
-    setCanvasOpen, setBibliographyOpen, setGmailManagerOpen, showToast,
+    setCanvasOpen, setBibliographyOpen, setGmailManagerOpen: setGmailManagerOpenFromCommands, showToast,
   })
   const setEditorSurfaceMode = useCallback(
     (mode: 'source' | 'split' | 'rendered') => {
@@ -1695,7 +1695,7 @@ function App() {
         >
         <Suspense fallback={<PanelFallback />}>
           <SettingsPanel
-          gmailEnabled={plugins.activePlugins.some(plugin => plugin.manifest.id === 'scriptor.gmail-manager')}
+          gmailEnabled={gmailPluginEnabled}
           onOpenGoogleWorkspace={openGoogleWorkspace}
           vaultOpen={Boolean(workspace.vault)}
           vaultId={workspace.vault?.id ?? null} backup={workspace.backup}
