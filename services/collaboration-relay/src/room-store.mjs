@@ -6,9 +6,10 @@
  * challenge-response session, never from an untrusted WebSocket message.
  * SQLite WAL with synchronous=FULL commits before durable receipts are returned.
  */
+import { hasPublicPosixBits } from './permissions.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createPublicKey } from 'node:crypto'
-import { chmodSync, existsSync, lstatSync, mkdirSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   MAX_LIVE_UPDATE_BYTES,
@@ -79,12 +80,15 @@ export class RelayRoomStore {
     this.#maxDocumentBytes = maxDocumentBytes
     mkdirSync(directory, { recursive: true, mode: 0o700 })
     const storage = lstatSync(directory)
-    if (!storage.isDirectory() || storage.isSymbolicLink() || (storage.mode & 0o077) !== 0) {
-      throw new Error('Relay storage must be a private real directory (mode 0700)')
+    if (!storage.isDirectory() || storage.isSymbolicLink() || hasPublicPosixBits(storage.mode)) {
+      throw new Error('Relay storage must be a private real directory (0700 on POSIX)')
     }
     const dbPath = join(directory, 'rooms.sqlite')
-    if (existsSync(dbPath) && (!lstatSync(dbPath).isFile() || lstatSync(dbPath).isSymbolicLink())) {
-      throw new Error('Unsafe relay database location')
+    for (const suffix of ['', '-wal', '-shm', '-journal']) {
+      const file = lstatSync(dbPath + suffix, { throwIfNoEntry: false })
+      if (file && (!file.isFile() || file.nlink !== 1)) {
+        throw new Error('Unsafe relay database location')
+      }
     }
     this.#db = new DatabaseSync(dbPath)
     try {

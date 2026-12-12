@@ -4,6 +4,8 @@
 
 ### Collaboration
 
+- Relay startup now rejects linked SQLite files and checks Unix mode bits only on POSIX. Windows operators must restrict access through ACLs.
+
 - Drive and Overleaf now wait for opt-in before automatic transfers. Re-enable Overleaf sync for each local file because older preferences identified only the remote file.
 
 - Drive now uses one upload path for automatic and manual sharing. An older response cannot clear a different pending revision already in storage.

@@ -1,6 +1,6 @@
 # Scriptor collaboration relay — experimental WSS service
 
-**Status: incomplete experimental multi-author transport, not a released Scriptor feature.** The relay accepts signed document-scoped collaboration sessions and forwards opaque Yjs-compatible update bytes, but the Scriptor desktop native journal, actual Yjs state-vector codec, CRDT editor bindings, safe filesystem projection, and full multi-client recovery acceptance are not implemented. Do not enable this as a production feature or advertise Google Docs/Overleaf-native live editing.
+**Experimental multi-author transport.** The relay forwards opaque updates between authenticated peers. The desktop journal, Yjs codec and editor bindings have separate tests. End-to-end recovery across multiple installed clients remains unverified. This service does not provide live editing inside Google Docs or Overleaf.
 
 ## Components and security boundaries
 
@@ -14,7 +14,7 @@ The operator of this non-end-to-end-encrypted relay **can read collaboration con
 
 ## Operator bootstrap (development only)
 
-Use Node.js 22.16+ with the exact locked workspace dependency graph. The selected storage directory must be owned by the operator with mode `0700`; don't place it on a shared network filesystem. Generate an Ed25519 key pair in a trusted native client and keep the *private* key on the client. Create a `0600` bootstrap JSON file containing exactly:
+Use Node.js 22.16+ with the exact locked workspace dependency graph. Use a private local directory owned by the operator. On POSIX, set its mode to `0700`. On Windows, restrict the directory and its children, bootstrap file and TLS key to the service account and trusted administrators using ACLs before starting the relay. The relay cannot verify Windows ACLs from Node file modes. Generate an Ed25519 key pair in a trusted native client and keep the *private* key on the client. Create a `0600` bootstrap JSON file containing exactly:
 
 ```json
 {

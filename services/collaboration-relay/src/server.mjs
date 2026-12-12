@@ -1,4 +1,5 @@
 /** Production WSS listener. Never starts without explicitly configured TLS. */
+import { hasPublicPosixBits } from './permissions.mjs'
 import { lstatSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:https'
 import { resolve } from 'node:path'
@@ -30,7 +31,7 @@ function readTrustedTlsFile(filename, maxBytes, privateKey = false) {
   }
   // POSIX private keys must not be readable by group or world. On Windows the
   // operator must configure file ACLs; POSIX mode bits are not meaningful.
-  if (privateKey && process.platform !== 'win32' && (info.mode & 0o077)) {
+  if (privateKey && hasPublicPosixBits(info.mode)) {
     throw new Error('TLS private key file permissions must be 0600')
   }
   return readFileSync(full)

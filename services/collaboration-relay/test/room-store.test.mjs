@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, linkSync, lstatSync, symlinkSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -155,7 +155,25 @@ test('replay page stays under two MiB without skipping updates or changing curso
   store.close()
 }))
 
-test('unsafe world-readable storage directory is rejected without changing its permissions', () => withStore(dir => {
+test('unsafe world-readable storage directory is rejected without changing its permissions', { skip: process.platform === 'win32' }, () => withStore(dir => {
   chmodSync(dir, 0o755)
   assert.throws(() => new RelayRoomStore(dir), /private|permission|unsafe/i)
+  assert.equal(lstatSync(dir).mode & 0o777, 0o755)
+}))
+
+test('relay refuses directory links and Windows junctions before opening SQLite', () => withStore(dir => {
+  const link = join(dir, 'linked-store')
+  symlinkSync(dir, link, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.throws(() => new RelayRoomStore(link), /private|permission|unsafe/i)
+}))
+
+test('relay requires regular, unshared SQLite files before startup', () => withStore(dir => {
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const file = join(dir, 'rooms.sqlite' + suffix)
+    const other = join(dir, 'other' + suffix)
+    writeFileSync(other, 'unrelated')
+    linkSync(other, file)
+    assert.throws(() => new RelayRoomStore(dir), /unsafe relay database/i)
+    rmSync(file)
+  }
 }))

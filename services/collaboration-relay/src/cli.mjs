@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Explicit operator-only commands; never auto-started by Scriptor. */
+import { hasPublicPosixBits } from './permissions.mjs'
 import { lstatSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +18,7 @@ export async function executeRelayCommand(command, env = process.env) {
     if (!file.isFile() || file.isSymbolicLink() || file.size < 1 || file.size > 512 * 1024) {
       throw new Error('Invalid private bootstrap file')
     }
-    if (process.platform !== 'win32' && (file.mode & 0o077)) {
+    if (hasPublicPosixBits(file.mode)) {
       throw new Error('Bootstrap file must be private (0600)')
     }
     const bootstrap = JSON.parse(readFileSync(path, 'utf8'))
