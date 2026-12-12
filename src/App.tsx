@@ -573,6 +573,7 @@ function App() {
     writeVaultText: nativeReady ? writeVaultText : undefined,
   })
   usePortalShortcuts({
+    onNotice: showToast,
     items: workspaceStore.portal.items,
     enabled: workspaceStore.hydrated,
     onInsert: (body) => workspace.insertSnippet(body),

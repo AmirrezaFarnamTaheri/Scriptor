@@ -190,7 +190,7 @@ cargo test --workspace
 | 安全研究人员 | [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) 和 [`docs/ENCRYPTION-THREAT-MODEL.zh-CN.md`](docs/ENCRYPTION-THREAT-MODEL.zh-CN.md) |
 | 发布负责人 | [`docs/RELEASE-CHECKLIST.zh-CN.md`](docs/RELEASE-CHECKLIST.zh-CN.md) 和 [`docs/RELEASE-SECURITY.zh-CN.md`](docs/RELEASE-SECURITY.zh-CN.md) |
 | 架构师 | [`docs/ARCHITECTURE.zh-CN.md`](docs/ARCHITECTURE.zh-CN.md) 和 [`docs/architecture/`](docs/architecture/) |
-| 审计人员 | [`docs/_archived/AUDIT-2026-08-23.md`](docs/_archived/AUDIT-2026-08-23.md) 和 [`docs/FINAL-REMEDIATION-REPORT.zh-CN.md`](docs/FINAL-REMEDIATION-REPORT.zh-CN.md) |
+| 审计人员 | [`docs/VERIFICATION.zh-CN.md`](docs/VERIFICATION.zh-CN.md) |
 
 完整索引：[`docs/README.zh-CN.md`](docs/README.zh-CN.md)。
 

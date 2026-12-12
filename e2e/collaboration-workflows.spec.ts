@@ -122,6 +122,7 @@ test('Google Docs translation previews loss disclosures and writes only after ac
   await panel.getByLabel('I understand that comments, formatting, history, images and sharing permissions do not transfer.').check()
   await panel.getByRole('button', { name: 'Save reviewed text', exact: true }).click()
   await expect(panel.getByRole('status').filter({ hasText: 'Reviewed Google Docs translation saved.' })).toContainText('Reviewed Google Docs translation saved.')
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('scriptor:google-collaboration:')))).toEqual([])
   const notes = await page.evaluate(() => (JSON.parse(sessionStorage.getItem('e2e:research-calls') ?? '[]') as Array<{cmd: string; payload: Record<string, unknown>}>).filter(call => call.cmd === 'vault_save_note'))
   expect(notes.some(call => call.payload.path === 'Research Plan.md' && call.payload.expectedVaultId === 'screenshot-vault' && call.payload.expectedContentHash && call.payload.markdown === '# Reviewed shared text\n\nBoth edits retained.')).toBe(true)
 })

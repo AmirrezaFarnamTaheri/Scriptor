@@ -12,7 +12,7 @@ export const DEFAULT_PORTAL_ITEMS: PortalStore['items'] = [
     id: 'welcome-link',
     categoryId: 'links',
     title: 'Scriptor docs',
-    body: 'https://github.com',
+    body: 'https://github.com/AmirrezaFarnamTaheri/Scriptor/tree/main/docs',
     action: 'copy',
     shortcut: null,
     pinned: true,

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import type { CanvasBlock } from '@scriptor/core/contracts/canvas'
 import type { CanvasToolContribution, TemplatePackContribution } from '@scriptor/core/contracts/plugin'
-import { canvasPluginManifest, sceneBounds } from '@scriptor/canvas'
+import { canvasListTemplates } from '../bridge/canvas'
+import { isNativeBridgeAvailable } from '../bridge/platform'
+import { sceneBounds } from '@scriptor/canvas'
 
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
 import { useCanvasBoard } from '../hooks/useCanvasBoard'
@@ -36,13 +38,18 @@ export function CanvasPanel({
   onOpenNote,
 }: CanvasPanelProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const [catalog, setCatalog] = useState<{ vault: string; names: Map<string, string> } | null>(null)
   useEffect(() => {
-    if (import.meta.env.DEV) {
-      console.info(
-        `[Decoupling Notice] CanvasPanel rendered via strangler adapter for capability "${canvasPluginManifest.capabilityId ?? 'canvas'}" (${canvasPluginManifest.id}). Core rendering provided by @scriptor/canvas (@scriptor/plugin-canvas).`,
-      )
-    }
-  }, [])
+    if (!vaultId || !vaultOpen || !isNativeBridgeAvailable() || !templatePacks.length) return
+    let current = true
+    void canvasListTemplates().then(entries => {
+      if (current) setCatalog({ vault: vaultId, names: new Map(entries.map(entry => [entry.id, entry.name])) })
+    }).catch(() => {
+      // Plugin contributions still provide labels when the native catalog is unavailable.
+      if (current) setCatalog(null)
+    })
+    return () => { current = false }
+  }, [vaultId, vaultOpen, templatePacks.length])
   const {
     document,
     boards,
@@ -127,7 +134,9 @@ export function CanvasPanel({
   const sceneJson = useMemo(() => JSON.stringify(document), [document])
   const defaultLayerId = document.layers[0]?.id ?? 'layer-default'
 
-  const templates = templatePacks.length > 0 ? templatePacks : []
+  const templates = catalog && catalog.vault === vaultId
+    ? templatePacks.filter(pack => catalog.names.has(pack.id)).map(pack => ({ id: pack.id, label: catalog.names.get(pack.id) ?? pack.label }))
+    : templatePacks
 
   const addBlock = (block: CanvasBlock) => {
     updateDocument((current) => ({

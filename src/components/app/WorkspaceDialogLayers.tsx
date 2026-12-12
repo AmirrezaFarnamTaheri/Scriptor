@@ -301,6 +301,8 @@ function WorkspaceDialogLayersImpl({
         >
           <Suspense fallback={<PanelFallback />}>
             <PublishCenter
+              key={JSON.stringify([workspace.vault?.id, workspace.activePath])}
+              vaultId={workspace.vault?.id}
               activePath={workspace.activePath}
               draftMarkdown={deferredDraft}
               previewProps={previewBridge}

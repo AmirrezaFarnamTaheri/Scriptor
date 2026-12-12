@@ -16,10 +16,6 @@ Las pruebas locales ayudan a reproducir errores. GitHub Actions registra los res
 | Pendiente | Falta ejecución requerida o evidencia manual. |
 | Fallido | El comando se ejecutó y no pasó. |
 
-El [registro Google](_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md) recoge los cinco servicios, resultados de trabajadores y límites del proveedor. Las [limitaciones de dependencias](_archived/validation/SUPPLY-CHAIN-2026-10-04.md) no desaparecen por aprobar otra vía.
-
-La evidencia actual reside en registros fechados: [revisión del producto](_archived/validation/CROSS-PRODUCT-REVIEW-2026-10-04.md), [zoom](_archived/validation/LEGACY-DIALOG-ZOOM-2026-10-08.md), [procedencia de capturas](_archived/validation/SCREENSHOT-REFRESH-2026-10-08.md), [personalización](_archived/validation/WORKSPACE-SHORTCUTS-2026-10-08.md) e [historia](_archived/validation/HISTORICAL_VERIFICATION.md). La versión española anterior conserva el [texto histórico con los destinos de los enlaces ajustados](_archived/validation/localized-verification-history/VERIFICATION.es.md). Las cifras históricas son procedencia, no afirmaciones actuales de finalización. La localización se exige en guías activas; los archivos de auditoría sensibles a procedencia quedan exentos.
-
 ## Comprobaciones del repositorio
 
 Los trabajadores ejecutan desde la raíz:

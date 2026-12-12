@@ -76,12 +76,6 @@ pnpm test:visual
 
 <bdi dir="ltr">finding</bdi>ها را در <bdi dir="ltr">release PR</bdi> ثبت کنید. <bdi dir="ltr">keyboard trap</bdi>، نام گم‌شده برای <bdi dir="ltr">primary action</bdi>، از دست‌رفتن <bdi dir="ltr">focus</bdi>، <bdi dir="ltr">contrast</bdi> ناخوانا و <bdi dir="ltr">critical/serious axe violation release</bdi> را <bdi dir="ltr">block</bdi> می‌کنند.
 
-## محدودیت‌های شناخته‌شده (<bdi dir="ltr">v0.1</bdi>)
-
-- <bdi dir="ltr">graph</bdi> <bdi dir="ltr">panel</bdi> یک <bdi dir="ltr">keyboard focus surface</bdi> دارد با <bdi dir="ltr">arrow navigation</bdi>، <bdi dir="ltr">Enter activation</bdi>، <bdi dir="ltr">live node summary</bdi> و <bdi dir="ltr">modal focus containment. screen-reader usability pass</bdi> همچنان <bdi dir="ltr">manual release gate</bdi> است.
-- <bdi dir="ltr">command palette</bdi> از <bdi dir="ltr">arrow keys</bdi>، <bdi dir="ltr">Enter</bdi> و <bdi dir="ltr">Escape</bdi> پشتیبانی می‌کند (<bdi dir="ltr">`CommandPalette.tsx`</bdi>).
-
 </div>
-
 
 </div>

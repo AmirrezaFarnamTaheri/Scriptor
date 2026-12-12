@@ -146,6 +146,8 @@ test('Docs discovery stays in the selected folder and a conflicted preview canno
   await expect(panel.getByRole('button', { name: 'Save reviewed text', exact: true })).toBeDisabled()
   await attachVisualState(page, testInfo, 'docs-overlapping-merge-blocked', panel, preview)
   await preview.fill('# Reviewed text\n\nLocal and remote edits retained.')
+  await expect(panel.getByRole('button', { name: 'Save reviewed text', exact: true })).toBeDisabled()
+  await panel.getByLabel('I understand that comments, formatting, history, images and sharing permissions do not transfer.').check()
   await page.evaluate(() => sessionStorage.setItem('e2e:google-stale-note', '1'))
   await panel.getByRole('button', { name: 'Save reviewed text', exact: true }).click()
   await expect(panel.getByRole('alert')).toContainText('content hash mismatch')

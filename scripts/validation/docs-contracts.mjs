@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SOURCE_IDENTITY_CLAIM } from './docs-contract-utils.mjs';
 const root = path.resolve(import.meta.dirname, '../..');
-const docs = ['README.md','PRODUCT.md','DESIGN.md','SECURITY.md','CONTRIBUTING.md','MAINTAINERS.md','COMMERCIAL-LICENSING.md','docs/ARCHITECTURE.md','docs/CAPABILITY-MATURITY.md','docs/RELEASE-SECURITY.md','docs/ENCRYPTION-THREAT-MODEL.md','docs/FINAL-REMEDIATION-REPORT.md','docs/VERIFICATION.md','docs/RELEASE-CHECKLIST.md','docs/validation/FRONTEND_QUALITY.md'];
+const docs = ['README.md','PRODUCT.md','DESIGN.md','SECURITY.md','CONTRIBUTING.md','MAINTAINERS.md','COMMERCIAL-LICENSING.md','docs/ARCHITECTURE.md','docs/CAPABILITY-MATURITY.md','docs/RELEASE-SECURITY.md','docs/ENCRYPTION-THREAT-MODEL.md','docs/VERIFICATION.md','docs/RELEASE-CHECKLIST.md','docs/validation/FRONTEND_QUALITY.md'];
 const failures = [];
 for (const rel of docs) if (!fs.existsSync(path.join(root, rel))) failures.push(`missing ${rel}`);
 const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();

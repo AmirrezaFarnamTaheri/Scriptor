@@ -234,7 +234,7 @@ cargo test --workspace
 | پژوهشگر امنیت | [`SECURITY.md`](SECURITY.md) و [`docs/ENCRYPTION-THREAT-MODEL.md`](docs/ENCRYPTION-THREAT-MODEL.md) |
 | مدیر انتشار | [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) و [`docs/RELEASE-SECURITY.md`](docs/RELEASE-SECURITY.md) |
 | معمار نرم‌افزار | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) و [`docs/architecture/`](docs/architecture/) |
-| ممیز | [`docs/_archived/AUDIT-2026-08-23.md`](docs/_archived/AUDIT-2026-08-23.md) و [`docs/FINAL-REMEDIATION-REPORT.md`](docs/FINAL-REMEDIATION-REPORT.md) |
+| ممیز | [`docs/VERIFICATION.fa.md`](docs/VERIFICATION.fa.md) |
 
 فهرست کامل: [`docs/README.md`](docs/README.md).
 

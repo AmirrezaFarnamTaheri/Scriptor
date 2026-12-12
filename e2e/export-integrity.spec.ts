@@ -17,6 +17,8 @@ async function installExportFixture(page: Page) {
       calls.push({ command, args })
       sessionStorage.setItem('e2e:export-integrity-calls', JSON.stringify(calls))
       if (command === 'plugin:dialog|open') return '/e2e/next-vault'
+      if (command === 'plugin:dialog|save') return sessionStorage.getItem('e2e:textpack-target')
+      if (command === 'vault_textbundle_export') return { asset_count: 2 }
       if (command === 'vault_open') {
         selectedVault = 'next-vault'
         const value = await original(command, args, options) as { vault: Record<string, unknown> }
@@ -204,4 +206,20 @@ test('a rejected diagram asset fails export visibly without dispatching native e
     const editor = (window as Window & { __scriptorE2eEditor: { getModel(): { getValue(): string } } }).__scriptorE2eEditor
     return editor.getModel().getValue()
   })).toBe(markdown)
+})
+
+test('TextPack respects cancellation and exports the selected saved note in its original vault', async ({ page }) => {
+  await installExportFixture(page)
+  const panel = await publishCenter(page)
+  await panel.getByText('TextBundle with images').click()
+  const save = panel.getByRole('button', { name: 'Save TextPack…' })
+  await save.click()
+  await expect(save).toBeEnabled()
+  expect(await calls(page, 'vault_textbundle_export')).toHaveLength(0)
+  await page.evaluate(() => sessionStorage.setItem('e2e:textpack-target', '/e2e/notes.textpack'))
+  await save.click()
+  await expect(panel.getByText('Saved a TextPack with 2 images.')).toBeVisible()
+  expect(await calls(page, 'vault_textbundle_export')).toEqual([expect.objectContaining({
+    args: { notePath: 'Research Plan.md', expectedVaultId: 'screenshot-vault', outputPath: '/e2e/notes.textpack' },
+  })])
 })

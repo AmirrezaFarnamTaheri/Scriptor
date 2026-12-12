@@ -1,5 +1,6 @@
 /** Wire validation for opt-in collaboration; native code remains the authority. */
 export const LIVE_COLLABORATION_PROTOCOL_VERSION = 1 as const
+export const MAX_LIVE_SEED_FRAMES = 256
 export const MAX_LIVE_UPDATE_BYTES = 256 * 1024
 export const MAX_LIVE_AWARENESS_BYTES = 2 * 1024
 export const MAX_LIVE_DOCUMENT_BYTES = 2 * 1024 * 1024

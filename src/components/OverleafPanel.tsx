@@ -17,6 +17,8 @@ export interface OverleafPanelProps {
   initialTarget?: { project: string; remotePath: string } | null
   onDraftTargetChange?: (project: string, remotePath: string) => void
 }
+const previewPrompt = 'Fetch a remote preview to compare it with the saved local source.'
+
 export function OverleafPanel({ document, onClose, onApplied, initialTarget, onDraftTargetChange }: OverleafPanelProps) {
   const bindingKey = useMemo(() => {
     try { return overleafBindingKey(document.vault_id, document.path) }
@@ -27,7 +29,8 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
   const [remotePath, setRemotePath] = useState(initialTarget?.remotePath ?? linked?.remotePath ?? document.path)
   const [snapshot, setSnapshot] = useState<OverleafSnapshot | null>(null); const [reviewed, setReviewed] = useState('')
   const [busy, setBusy] = useState(false); const [accepted, setAccepted] = useState(false)
-  const [status, setStatus] = useState('Fetch a remote preview to compare it with the saved local source.'); const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState(previewPrompt)
+  const [error, setError] = useState<string | null>(null)
   const [previousShare, setPreviousShare] = useState<string | null>(null)
   const dialog = useRef<HTMLDivElement>(null); const generation = useRef(0); const pending = useRef(false)
   const baseline = useRef<{ key: string; content: string } | null>(null)
@@ -50,6 +53,7 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
     } catch { return null }
   }, [project, remotePath, document.vault_id, document.path])
   const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : browserAutoSyncEnabled(autoTarget.key)))
+  const [refreshGeneration, setRefreshGeneration] = useState(0)
   const autoEnabledRef = useRef(autoEnabled)
   useEffect(() => { autoEnabledRef.current = autoEnabled }, [autoEnabled])
   useFocusTrap(dialog, { active: true }); useEscapeToClose(true, onClose)
@@ -92,19 +96,32 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
     if (current.content_hash !== document.content_hash) throw new Error('Local source changed since this panel opened. Close and reopen to review the saved version.')
     return current
   }
-  const changeTarget = () => { generation.current++; baseline.current = null; lastSeen.current = null; reviewEdited.current = false; setSnapshot(null); setAccepted(false); setReviewed(''); setError(null); setPreviousShare(null) }
+  const changeTarget = () => {
+    generation.current++
+    baseline.current = null
+    lastSeen.current = null
+    reviewEdited.current = false
+    setSnapshot(null)
+    setAccepted(false)
+    setReviewed('')
+    setError(null)
+    setPreviousShare(null)
+    setStatus(previewPrompt)
+  }
   const fetchRemote = () => void run(async () => {
     const current = generation.current
     const local = await guard()
+    if (current !== generation.current) return
     const result = await overleafRead(document.vault_id, project, remotePath)
     if (current !== generation.current) return
     setSnapshot(result); sawSame(result, local.content)
     if (bindingKey && autoTarget) { try { saveOverleafBinding(localStorage, bindingKey, autoTarget.projectId, remotePath) } catch { /* Keep a working session even when preference storage is full. */ } }
     baseline.current = autoTarget && result.content === local.content ? { key: autoTarget.key, content: local.content } : null
-    reviewEdited.current = false
-    setReviewed(result.content ?? document.content)
+    if (!reviewEdited.current) setReviewed(result.content ?? local.content)
+    if (autoEnabled) setRefreshGeneration(value => value + 1)
     setAccepted(false)
-    setStatus(result.content === null ? 'Remote file does not exist. Sharing creates it; applying a remote copy is unavailable.' : 'Remote preview loaded. Compare both copies and explicitly review the merged source.')
+    setStatus(reviewEdited.current ? 'Your draft is preserved. Compare it with the latest remote source before sharing.' :
+      result.content === null ? 'Remote file does not exist. Sharing creates it; applying a remote copy is unavailable.' : 'Remote preview loaded. Compare both copies and explicitly review the merged source.')
   })
   useEffect(() => {
     if (!autoEnabled || !autoTarget) return
@@ -182,14 +199,14 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
       if (timer) clearTimeout(timer)
       window.document.removeEventListener('visibilitychange', resumed)
     }
-  }, [autoEnabled, autoTarget, bindingKey, document.vault_id, document.path, project, remotePath, onApplied])
-  const comparison = snapshot ? alignReviewedSource(document.content, snapshot.content ?? '') : null
-  const localEndings = sourceLineEndingStyle(document.content)
-  const remoteEndings = snapshot?.content === null || !snapshot ? null : sourceLineEndingStyle(snapshot.content)
+  }, [refreshGeneration, autoEnabled, autoTarget, bindingKey, document.vault_id, document.path, project, remotePath, onApplied])
+  const comparison = useMemo(() => snapshot ? alignReviewedSource(document.content, snapshot.content ?? '') : null, [document.content, snapshot])
+  const localEndings = useMemo(() => sourceLineEndingStyle(document.content), [document.content])
+  const remoteEndings = useMemo(() => snapshot?.content == null ? null : sourceLineEndingStyle(snapshot.content), [snapshot])
   return <div className="modal-backdrop"><section className="modal-card overleaf-panel" ref={dialog} role="dialog" aria-modal="true" aria-label="Overleaf source sync" data-help-topic="git">
     <header><h2>Overleaf source sync</h2><button type="button" aria-label="Close Overleaf sync" title="Close" onClick={onClose}><X aria-hidden="true" size={18} /></button></header>
     <div className="overleaf-panel-body" dir="auto">
-    <p>This file syncs with Overleaf on its own. The first sync, and any edit made on both sides, waits for your review. Nothing else in the project is touched.</p>
+    <p>Preview changes before sharing this file. Auto-sync is optional. The first sync, and any edit made on both sides, waits for your review. Nothing else in the project is touched.</p>
     <details className="overleaf-requirements">
       <summary>Connection requirements and limits</summary>
       <p>Needs an Overleaf plan with Git access and a Git token saved in your system credential manager under the username “git”.</p>
@@ -200,7 +217,17 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
     <label>Overleaf project ID or official URL<input value={project} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setProject(event.target.value); onDraftTargetChange?.(event.target.value, remotePath) }}/></label>
     <label>Remote project source path<input value={remotePath} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setRemotePath(event.target.value); onDraftTargetChange?.(project, event.target.value) }}/></label>
     {bindingKey && project && <button type="button" className="toolbar-button" disabled={busy} onClick={() => {
-      try { forgetOverleafBinding(localStorage, bindingKey) } catch { /* Re-entering a project is still possible. */ }
+      autoEnabledRef.current = false
+      setAutoChoice(autoTarget ? { key: autoTarget.key, enabled: false } : null)
+      try {
+        const saved = readOverleafBinding(localStorage, bindingKey)
+        if (saved) writeAutoSyncEnabled(localStorage, autoSyncPreferenceKey('overleaf', document.vault_id, saved.projectId, saved.remotePath, document.path), false)
+        if (autoTarget) writeAutoSyncEnabled(localStorage, autoTarget.key, false)
+        forgetOverleafBinding(localStorage, bindingKey)
+      } catch {
+        setError('Could not clear the saved link. Check local storage and try again.')
+        return
+      }
       changeTarget(); setProject(''); setRemotePath(document.path); onDraftTargetChange?.('', document.path)
       setStatus('Saved Overleaf project link cleared. Select a project to connect again.')
     }}>Forget saved Overleaf link</button>}
@@ -218,12 +245,13 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
       } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)) }
     }} />Auto-sync with Overleaf</label>}
     {autoTarget && <p className="health-subtitle">When enabled, checks every 30 seconds while the linked source is open. Each check may ask for approval. Saved changes can sync in either direction.</p>}
-    <button type="button" disabled={busy || !project.trim() || !remotePath.trim()} onClick={fetchRemote}>Fetch remote source preview</button>
-    {!error && <p role="status" className="overleaf-current-status">{status}</p>}
     {error && <div className="overleaf-operation-error" role="alert">
       <strong dir="auto">{error}</strong>
-      <button type="button" disabled={busy || !project.trim() || !remotePath.trim()} onClick={fetchRemote} aria-label="Fetch latest remote preview">Fetch latest remote preview</button>
     </div>}
+    <button type="button" disabled={busy || !project.trim() || !remotePath.trim()} onClick={fetchRemote}>
+      {error ? 'Fetch latest remote preview' : 'Fetch remote source preview'}
+    </button>
+    {!error && <p role="status" className="overleaf-current-status">{status}</p>}
     {error && previousShare && <details className="overleaf-previous-share">
       <summary>Previous successful share</summary>
       <p>Earlier reviewed source was shared at <time>{previousShare}</time>. This does not confirm the latest attempt.</p>
@@ -241,14 +269,21 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
       <label className="overleaf-consent"><input type="checkbox" checked={accepted} disabled={busy} onChange={event => setAccepted(event.target.checked)}/><span>I compared both copies and reviewed this source for the selected action</span></label>
       <div className="overleaf-review-actions">
       <button type="button" disabled={busy || !accepted || snapshot.content === null} onClick={() => void run(async () => {
-        const current = generation.current; const local = await guard(); const updated = await sourceFileSave(local, reviewed)
+        const current = generation.current
+        const local = await guard()
+        if (current !== generation.current) return
+        const updated = await sourceFileSave(local, reviewed)
         if (current !== generation.current) return
         setStatus('Reviewed source saved locally. Remote source remains unchanged.'); onApplied(updated)
       }, 'local')} aria-label="Apply reviewed source locally"><span className="overleaf-action-full">Apply reviewed source locally</span><span className="overleaf-action-compact" aria-hidden="true">Save locally</span></button>
       <button type="button" disabled={busy || !accepted} onClick={() => void run(async () => {
-        const current = generation.current; await guard(); const result = await overleafPush(document.vault_id, project, remotePath, reviewed, snapshot)
+        const current = generation.current
+        await guard()
+        if (current !== generation.current) return
+        const result = await overleafPush(document.vault_id, project, remotePath, reviewed, snapshot)
         if (current !== generation.current) return
         baseline.current = autoTarget && result.content === document.content ? { key: autoTarget.key, content: document.content } : null
+        reviewEdited.current = false
         setSnapshot(result); sawSame(result, document.content); setAccepted(false); setPreviousShare(new Date().toLocaleString()); setStatus('Reviewed source shared with Overleaf. Local source remains unchanged.')
       }, 'share')} aria-label="Share reviewed source with Overleaf"><span className="overleaf-action-full">Share reviewed source with Overleaf</span><span className="overleaf-action-compact" aria-hidden="true">Share with Overleaf</span></button>
       </div>

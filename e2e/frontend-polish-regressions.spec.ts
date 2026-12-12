@@ -490,6 +490,12 @@ test.describe('Frontend polish regressions', () => {
     await tasks.getByRole('button', { name: 'Refresh task list' }).click()
     await expect(task.getByRole('button', { name: 'Status: In progress. Activate to advance.' })).toBeVisible()
     await expect(task.getByRole('button', { name: 'Due date: 2026-07-15' })).toBeVisible()
+    await task.getByRole('button', { name: 'Due date: 2026-07-15' }).click()
+    await task.locator('input[type=date]').fill('')
+    await task.locator('input[type=date]').press('Enter')
+    await expect(task.locator('.task-row__due')).not.toContainText('2026-07-15')
+    await tasks.getByRole('button', { name: 'Refresh task list' }).click()
+    await expect(task.locator('.task-row__due')).not.toContainText('2026-07-15')
   })
 
   test('task mutation failure is visible and a subsequent retry writes the Markdown source', async ({ page }) => {
@@ -667,3 +673,32 @@ for (const [file, format] of [['Research Paper.pdf', 'pdf'], ['Book Draft.epub',
     else await expect(frame.frameLocator('#epub-area iframe').first().getByRole('heading', { name: 'Scriptor Reader EPUB' })).toBeVisible()
   })
 }
+
+test('Portal copies pinned text together, shows access failures and retains the items', async ({ context, page }) => {
+  await context.grantPermissions(['clipboard-write', 'clipboard-read'])
+  await launchApp(page)
+  await openCommandPalette(page)
+  await runCommand(page, 'Open portal clipboard')
+  const portal = page.locator('.portal-panel')
+  await portal.getByLabel('Title', { exact: true }).fill('Reference')
+  await portal.getByLabel('Body', { exact: true }).fill('Second entry')
+  await portal.getByLabel(/Pin for quick/).check()
+  await portal.getByRole('button', { name: 'Add item' }).click()
+  await portal.getByRole('button', { name: 'Copy pinned (2)' }).click()
+  await expect(portal.getByRole('status')).toContainText('Copied 2 pinned items')
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  expect(text).toContain('Second entry')
+  expect(text).toContain('github.com/AmirrezaFarnamTaheri/Scriptor')
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('denied') } } })
+    const api = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, ...args: unknown[]) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const invoke = api.invoke.bind(api)
+    api.invoke = async (cmd, ...args) => {
+      if (cmd === 'copy_text_to_clipboard') throw new Error('denied')
+      return invoke(cmd, ...args)
+    }
+  })
+  await portal.getByRole('button', { name: 'Copy Reference' }).first().click()
+  await expect(portal.getByRole('alert')).toContainText('Copy failed')
+  await expect(portal.getByText('Second entry')).toBeVisible()
+})

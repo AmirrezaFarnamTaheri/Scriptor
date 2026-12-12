@@ -1,5 +1,5 @@
 /**
- * Transactional persistence layer for a future authenticated collaboration relay.
+ * Transactional persistence layer for the authenticated collaboration relay.
  *
  * This module is intentionally NOT a network listener or an authentication
  * boundary. Every authenticatedPeerId argument must come from a verified
@@ -13,6 +13,8 @@ import { chmodSync, lstatSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   MAX_LIVE_UPDATE_BYTES,
+  MAX_LIVE_DOCUMENT_BYTES,
+  MAX_LIVE_SEED_FRAMES,
   parseLiveCollaborationEnvelope,
   parseLiveCollaborationScope,
 } from '../../../src/lib/liveCollaborationProtocol.ts'
@@ -142,6 +144,15 @@ export class RelayRoomStore {
         );
         CREATE INDEX IF NOT EXISTS updates_room_cursor
           ON updates(room_id, document_id, epoch, cursor);
+        CREATE TABLE IF NOT EXISTS room_seeds (
+          room_id TEXT NOT NULL,
+          document_id TEXT NOT NULL,
+          epoch INTEGER NOT NULL,
+          frame_count INTEGER NOT NULL CHECK (frame_count BETWEEN 1 AND ${MAX_LIVE_SEED_FRAMES}),
+          PRIMARY KEY(room_id, document_id, epoch),
+          FOREIGN KEY(room_id, document_id, epoch)
+            REFERENCES rooms(room_id, document_id, epoch) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS room_byte_totals (
           room_id TEXT NOT NULL,
           document_id TEXT NOT NULL,
@@ -161,6 +172,7 @@ export class RelayRoomStore {
         members: 'room_id document_id epoch peer_id role',
         member_keys: 'room_id document_id epoch peer_id public_key',
         updates: 'cursor room_id document_id epoch peer_id message_id client_seq payload payload_bytes',
+        room_seeds: 'room_id document_id epoch frame_count',
         room_byte_totals: 'room_id document_id epoch total',
       })) {
         const actual = this.#db.prepare('SELECT name FROM pragma_table_info(?) ORDER BY cid').all(table)
@@ -246,12 +258,30 @@ export class RelayRoomStore {
     return { cursor: Number(inserted.lastInsertRowid), durable: true, duplicate: false }
   }
 
-  createRoom({ ownerPeerId, ownerPublicKey, initialUpdate, ...scopeValue }) {
+  createRoom({ ownerPeerId, ownerPublicKey, initialUpdate, initialUpdates, ...scopeValue }) {
     const scope = roomIdentity(scopeValue)
     const owner = expectAuthenticatedPeer(ownerPeerId)
     const key = normalizePublicKey(ownerPublicKey)
-    const update = parseScopedUpdate(initialUpdate, scope, owner)
-    if (update.kind !== 'LOCAL_UPDATE') throw new Error('Room bootstrap requires a local CRDT update')
+    if ((initialUpdate === undefined) === (initialUpdates === undefined)) {
+      throw new Error('Room bootstrap requires exactly one seed format')
+    }
+    const frames = initialUpdates === undefined ? [initialUpdate] : initialUpdates
+    if (!Array.isArray(frames) || !frames.length || frames.length > MAX_LIVE_SEED_FRAMES) {
+      throw new Error('Invalid bootstrap frame count')
+    }
+    const ids = new Set()
+    let bytes = 0
+    const updates = Array.from(frames, (frame, index) => {
+      const update = parseScopedUpdate(frame, scope, owner)
+      if (update.kind !== 'LOCAL_UPDATE' || update.clientSeq !== index + 1 || ids.has(update.messageId) ||
+          update.vaultId !== frames[0].vaultId) {
+        throw new Error('Room bootstrap requires distinct local updates in sequence starting at one')
+      }
+      ids.add(update.messageId)
+      bytes += payloadBytes(update.payload)
+      if (bytes > 2 * MAX_LIVE_DOCUMENT_BYTES) throw new Error('Room bootstrap exceeds byte limit')
+      return update
+    })
     return this.#transaction(() => {
       const otherEpoch = this.#db.prepare(`SELECT epoch FROM rooms
         WHERE room_id=? AND document_id=? AND epoch<>?`)
@@ -263,27 +293,38 @@ export class RelayRoomStore {
         if (key && this.getRegisteredKey({ ...scope, peerId: owner }) !== key) {
           throw new Error('Existing owner key cannot change during room bootstrap')
         }
-        const duplicate = this.#appendDuplicateOnly(scope, owner, update)
+        const duplicate = this.#bootstrapReceipt(scope, owner, updates)
         if (!duplicate) throw new Error('Existing room bootstrap does not match saved history')
         return duplicate
       }
-      if (update.clientSeq !== 1) throw new Error('Room bootstrap must use sequence one')
       this.#db.prepare('INSERT INTO rooms VALUES (?,?,?,?)')
         .run(scope.roomId, scope.documentId, scope.epoch, owner)
       this.#db.prepare('INSERT INTO members VALUES (?,?,?,?,?)')
         .run(scope.roomId, scope.documentId, scope.epoch, owner, 'owner')
       if (key) this.#db.prepare('INSERT INTO member_keys VALUES (?,?,?,?,?)')
         .run(scope.roomId, scope.documentId, scope.epoch, owner, key)
-      return this.#append(scope, owner, update)
+      this.#db.prepare('INSERT INTO room_seeds VALUES (?,?,?,?)')
+        .run(scope.roomId, scope.documentId, scope.epoch, updates.length)
+      let receipt
+      for (const update of updates) receipt = this.#append(scope, owner, update)
+      return receipt
     })
   }
 
-  #appendDuplicateOnly(scope, peerId, update) {
-    const saved = this.#db.prepare(`SELECT cursor, peer_id, message_id, client_seq, payload FROM updates
-      WHERE room_id=? AND document_id=? AND epoch=? ORDER BY cursor LIMIT 1`)
-      .get(scope.roomId, scope.documentId, scope.epoch)
-    if (!saved || saved.peer_id !== peerId || saved.message_id !== update.messageId || saved.client_seq !== update.clientSeq || saved.payload !== update.payload) return null
-    return { cursor: saved.cursor, durable: true, duplicate: true }
+  #bootstrapReceipt(scope, peerId, updates) {
+    const key = [scope.roomId, scope.documentId, scope.epoch]
+    // Rooms predating multi-frame creation have exactly one seed. Never
+    // mistake a later ordinary edit for an additional bootstrap frame.
+    const seed = this.#db.prepare(`SELECT frame_count FROM room_seeds
+      WHERE room_id=? AND document_id=? AND epoch=?`).get(...key)
+    if ((seed?.frame_count ?? 1) !== updates.length) return null
+    const rows = this.#db.prepare(`SELECT cursor, peer_id, message_id, client_seq, payload FROM updates
+      WHERE room_id=? AND document_id=? AND epoch=? ORDER BY cursor LIMIT ?`)
+      .all(...key, updates.length)
+    if (rows.length !== updates.length || rows.some((row, i) =>
+      row.peer_id !== peerId || row.message_id !== updates[i].messageId ||
+      row.client_seq !== updates[i].clientSeq || row.payload !== updates[i].payload)) return null
+    return { cursor: rows.at(-1).cursor, durable: true, duplicate: true }
   }
 
   grant({ actorPeerId, targetPeerId, role, publicKey, ...scopeValue }) {

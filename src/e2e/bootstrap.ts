@@ -441,13 +441,16 @@ export function installE2eBridge(): void {
       case 'indexer_update_note':
         return true
       case 'indexer_query_tasks':
-        return e2eQueryTasks()
+        {
+          const { limit = 200, offset = 0, status } = payload as { limit?: number; offset?: number; status?: string }
+          return e2eQueryTasks().filter(row => !status || row.status === status).slice(offset, offset + limit)
+        }
       case 'indexer_update_task': {
         if (window.sessionStorage.getItem('e2e:task-update-failure') === '1') {
           throw new Error('E2E task write unavailable')
         }
-        const body = payload as { taskId?: string; status?: string; dueAt?: string | null }
-        e2eUpdateTask(String(body.taskId ?? ''), { status: body.status, dueAt: body.dueAt })
+        const body = payload as { taskId?: string; status?: string; dueAt?: string | null; clearDue?: boolean }
+        e2eUpdateTask(String(body.taskId ?? ''), { status: body.status, dueAt: body.clearDue ? null : body.dueAt ?? undefined })
         return undefined
       }
       case 'indexer_kanban_move_card': {
@@ -723,6 +726,7 @@ export function installE2eBridge(): void {
         if (cmd.startsWith('canvas_')) {
           // E2E fixture has no native on-disk checkpoint scan. Never fabricate
           // a verified empty inventory from a simulated Canvas bridge.
+          if (cmd === 'canvas_list_templates') return [{ id: 'research-board', name: 'Research Board' }, { id: 'weekly-plan', name: 'Weekly Plan' }]
           if (cmd === 'canvas_list_template_checkpoints') {
             return { vaultId: String((payload as { expectedVaultId?: string }).expectedVaultId ?? ''),
               checkpointCount: 0, invalidCount: 0, complete: false }

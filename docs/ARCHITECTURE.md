@@ -2,6 +2,12 @@
 
 **Status:** current implementation map. The authoritative product version is [`VERSION`](../VERSION); design-only proposals live in separate documents and are labeled in [`CAPABILITY-MATURITY.md`](CAPABILITY-MATURITY.md).
 
+## Ownership and release evidence
+
+Scriptor maintains one current source, API, and persisted-state schema. The vault owns notes and recovery records. Native adapters authorize operations. The renderer owns presentation and unsaved drafts. Plugin grants and agent access live in user storage scoped to the vault, so copying a vault cannot grant access.
+
+Release checks must cover the exact source head. See [verification](VERIFICATION.md) for test requirements and [release security](RELEASE-SECURITY.md) for the immutable tag, checksums, SBOM, receipts and attestations.
+
 ## Runtime topology
 
 ```text

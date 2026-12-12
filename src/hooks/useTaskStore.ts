@@ -1,20 +1,5 @@
-/**
- * useTaskStore.ts — W4-5 centralised task state store.
- *
- * ## Responsibilities
- * - Own the in-memory list of `TaskRow` objects loaded from the indexer.
- * - Expose filter state (`status`, `tag`, `dueBefore`, `dueAfter`) and the
- *   derived filtered + sorted view.
- * - Provide `load()`, `setFilter()`, `patchStatus()` — all async operations
- *   return immediately and set `isLoading` / `error` accordingly.
- *
- * ## Single-definition (I-5)
- * Markdown remains authoritative on disk. All mutations go through the native
- * bridge, which rewrites the source note, refreshes the index, and then
- * re-loads the task list. Never mutate local task rows without a round-trip.
- */
-
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+/** Reload indexed tasks after every source mutation. Markdown is authoritative. */
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 
 import {
   indexerQueryTasks,
@@ -49,6 +34,8 @@ export interface UseTaskStore {
   clearFilter: () => void
   setSortKey: (key: TaskSortKey) => void
   load: () => void
+  hasMore: boolean
+  loadMore: () => void
   patchStatus: (taskId: string, newStatus: string) => Promise<void>
   patchDue: (taskId: string, dueAt: string | null) => Promise<void>
 }
@@ -127,6 +114,8 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
   const [pendingTaskIds, setPendingTaskIds] = useState<Set<string>>(new Set())
   const [mutationError, setMutationError] = useState<string | null>(null)
 
+  const [limit, setLimit] = useState(500)
+  const [revision, refresh] = useReducer(value => value + 1, 0)
   const requestIdRef = useRef(0)
 
   const load = useCallback(() => {
@@ -146,7 +135,17 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
       dueAfter: filter.dueAfter,
     }
 
-    void indexerQueryTasks(queryFilter, 500)
+    const query = async () => {
+      const rows: TaskRow[] = []
+      while (requestId === requestIdRef.current && rows.length <= limit) {
+        const size = Math.min(500, limit + 1 - rows.length)
+        const page = await indexerQueryTasks(queryFilter, size, rows.length)
+        rows.push(...page)
+        if (page.length < size) break
+      }
+      return rows
+    }
+    void query()
       .then((rows) => {
         if (requestId !== requestIdRef.current) return
         dispatch({ type: 'load-success', tasks: rows })
@@ -158,79 +157,52 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
           message: err instanceof Error ? err.message : 'Failed to load tasks',
         })
       })
-  }, [filter])
+  }, [filter, limit])
 
   useEffect(() => {
     load()
-  }, [load])
+  }, [load, revision])
 
   useEffect(() => () => {
     requestIdRef.current += 1
   }, [])
 
   const setFilter = useCallback((partial: Partial<TaskFilter>) => {
+    setLimit(500)
     setFilterState((prev) => ({ ...prev, ...partial }))
   }, [])
 
   const clearFilter = useCallback(() => {
+    setLimit(500)
     setFilterState({})
   }, [])
 
-  const patchStatus = useCallback(
-    async (taskId: string, newStatus: string) => {
-      setMutationError(null)
-      setPendingTaskIds((prev) => new Set(prev).add(taskId))
-      try {
-        const sourcePath = loadState.tasks.find((task) => task.id === taskId)?.sourceNotePath
-        const didMutate = sourcePath && runSourceNoteMutation
-          ? await runSourceNoteMutation(sourcePath, () => indexerUpdateTask(taskId, { status: newStatus }))
-          : (await indexerUpdateTask(taskId, { status: newStatus }), true)
-        if (!didMutate) {
-          throw new Error('Save the unsaved source note before updating its task.')
-        }
-        load()
-      } catch (error) {
-        setMutationError(error instanceof Error ? error.message : 'Failed to update task status')
-        throw error
-      } finally {
-        setPendingTaskIds((prev) => {
-          const next = new Set(prev)
-          next.delete(taskId)
-          return next
-        })
-      }
-    },
-    [load, loadState.tasks, runSourceNoteMutation],
-  )
+  const inFlight = useRef(new Set<string>())
+  const patchTask = useCallback(async (taskId: string, patch: Parameters<typeof indexerUpdateTask>[1]) => {
+    if (inFlight.current.has(taskId)) return
+    const generation = requestIdRef.current
+    inFlight.current.add(taskId)
+    setMutationError(null)
+    setPendingTaskIds(new Set(inFlight.current))
+    try {
+      const row = loadState.tasks.find(task => task.id === taskId)
+      if (!row) throw new Error('Refresh the list before editing this task.')
+      const write = () => indexerUpdateTask(taskId, patch)
+      if (row.sourceNotePath && runSourceNoteMutation) {
+        if (!await runSourceNoteMutation(row.sourceNotePath, write)) throw new Error('Save the unsaved source note before updating its task.')
+      } else await write()
+      if (generation === requestIdRef.current) load()
+      else refresh()
+    } catch (error) {
+      setMutationError(error instanceof Error ? error.message : 'Failed to update task')
+      throw error
+    } finally {
+      inFlight.current.delete(taskId)
+      setPendingTaskIds(new Set(inFlight.current))
+    }
+  }, [load, loadState.tasks, runSourceNoteMutation])
 
-  const patchDue = useCallback(
-    async (taskId: string, dueAt: string | null) => {
-      setMutationError(null)
-      setPendingTaskIds((prev) => new Set(prev).add(taskId))
-      try {
-        const sourcePath = loadState.tasks.find((task) => task.id === taskId)?.sourceNotePath
-        const didMutate = sourcePath && runSourceNoteMutation
-          ? await runSourceNoteMutation(sourcePath, () => indexerUpdateTask(taskId, { dueAt }))
-          : (await indexerUpdateTask(taskId, { dueAt }), true)
-        if (!didMutate) {
-          throw new Error('Save the unsaved source note before updating its task.')
-        }
-        load()
-      } catch (error) {
-        setMutationError(error instanceof Error ? error.message : 'Failed to update task due date')
-        throw error
-      } finally {
-        setPendingTaskIds((prev) => {
-          const next = new Set(prev)
-          next.delete(taskId)
-          return next
-        })
-      }
-    },
-    [load, loadState.tasks, runSourceNoteMutation],
-  )
-
-  const sortedTasks = sortTasks(loadState.tasks, sortKey)
+  const sortedTasks = useMemo(() => sortTasks(loadState.tasks.slice(0, limit), sortKey), [loadState.tasks, limit, sortKey])
 
   return {
     tasks: sortedTasks,
@@ -244,7 +216,9 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
     clearFilter,
     setSortKey,
     load,
-    patchStatus,
-    patchDue,
+    hasMore: loadState.tasks.length > limit,
+    loadMore: () => setLimit(value => value + 500),
+    patchStatus: (id, status) => patchTask(id, { status }),
+    patchDue: (id, dueAt) => patchTask(id, { dueAt }),
   }
 }

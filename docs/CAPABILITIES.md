@@ -35,7 +35,7 @@ not establish production support.
 | Workflow | Behavior and reference |
 |---|---|
 | Standalone source files | Text-format editing and guarded saves for LaTeX, code and related source files; execution and compilation are explicit. See the [capability ledger](CAPABILITY-MATURITY.md). |
-| Google integrations | Independent account connections, reviewed Drive/Docs Markdown revisions, Calendar/Tasks planning and opt-in Gmail. See the [setup and workflow guide](guides/GOOGLE_INTEGRATIONS.md). |
+| Google integrations | One Google sign-in or individual connections, reviewed Drive revisions and Docs text copies, Calendar/Tasks planning and opt-in Gmail. See the [setup and workflow guide](guides/GOOGLE_INTEGRATIONS.md). |
 | Overleaf exchange | Reviewed source-file exchange through its fixed-host Git transport. See [architecture](ARCHITECTURE.md). |
 | Runtime sessions and semantic inspection | Permissioned code execution and provider-dependent embedding inspection. Native, provider and packaged-client evidence remain separate gates in the [verification record](VERIFICATION.md). |
 | Workspace composition | Main and side leaves, movable panels and customizable shortcuts; hidden shortcuts remain recoverable from the command palette. See [getting started](guides/GETTING_STARTED.md). |

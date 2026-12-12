@@ -266,7 +266,10 @@ test('every ignored RustSec advisory has an owned, dated exception record', () =
 
 test('v1 baseline excludes superseded audit packets', () => {
   assert.equal(fs.existsSync(path.join(root, 'docs/reports/AI_SLOP_CLEANUP.md')), false)
-  const baseline = read('docs/FINAL-REMEDIATION-REPORT.md')
+  for (const obsolete of ['docs/_archived', 'docs/FINAL-REMEDIATION-REPORT.md']) {
+    assert.equal(fs.existsSync(path.join(root, obsolete)), false)
+  }
+  const baseline = read('docs/ARCHITECTURE.md')
   assert.match(baseline, /one current source, API, and persisted-state schema/i)
   assert.match(baseline, /exact source head/i)
 })

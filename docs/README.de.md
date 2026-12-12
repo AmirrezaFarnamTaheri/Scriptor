@@ -17,7 +17,6 @@
 | [`RELEASE-SECURITY.de.md`](RELEASE-SECURITY.de.md) | Signierung, SBOM, Provenance und Verifikation durch Nutzer |
 | [`ENCRYPTION-THREAT-MODEL.de.md`](ENCRYPTION-THREAT-MODEL.de.md) | Entscheidungsgate für experimentelle Verschlüsselung |
 | [`OPERATIONS.de.md`](OPERATIONS.de.md) | Tracing, Korrelation, Zustand und Vorfälle |
-| [`FINAL-REMEDIATION-REPORT.de.md`](FINAL-REMEDIATION-REPORT.de.md) | aktuelle v1-Produkt-, Schema- und Release-Basislinie |
 | [`VERIFICATION.de.md`](VERIFICATION.de.md) | ausgeführte, statische, ausstehende, Release- und historische Nachweis-Gates |
 | [`RELEASE-CHECKLIST.de.md`](RELEASE-CHECKLIST.de.md) | Go/No-Go-Checkliste für Produktion |
 
@@ -52,10 +51,6 @@
 | [`architecture/TUI_PARITY.de.md`](architecture/TUI_PARITY.de.md) | Paritätsmodell der TTY-TUI zur Desktop-Oberfläche |
 
 Alle Funktionsaussagen in diesen Dateien müssen mit [`CAPABILITY-MATURITY.de.md`](CAPABILITY-MATURITY.de.md) übereinstimmen. Ein Designdokument ist kein Nachweis dafür, dass eine Funktion ausgeliefert wird.
-
-## Archivmaterial
-
-Forschung vor v1 und überholte Designbewertungen bleiben unter [`_archived/`](_archived/) für historische Referenz erhalten und gehören nicht zum aktuellen Produktvertrag oder aktiven Übersetzungsumfang.
 
 ## Release-Referenzen
 

@@ -195,3 +195,27 @@ test('a structurally valid but incompatible room table fails at startup', () => 
   db.close()
   assert.throws(() => new RelayRoomStore(dir), /schema/)
 }))
+
+test('multi-frame creation rolls back on quota failure and only exact seeds replay', () => withStore(dir => {
+  const seed = [update('alice', 1), update('alice', 2)]
+  let store = new RelayRoomStore(dir, { maxDocumentBytes: 1 })
+  const bootstrap = initialUpdates => store.createRoom({ ...identity, ownerPeerId: 'alice', initialUpdates })
+  assert.throws(() => bootstrap(seed), /quota/)
+  assert.throws(() => read(store, 'alice'))
+  store.close()
+  store = new RelayRoomStore(dir)
+  for (const invalid of [[], seed.slice(1), [...seed].reverse(), [seed[0], { ...seed[1], messageId: seed[0].messageId }], Array(257).fill(seed[0])]) {
+    assert.throws(() => bootstrap(invalid), /bootstrap/)
+  }
+  assert.equal(bootstrap(seed).cursor, 2)
+  const edit = update('alice', 3)
+  append(store, 'alice', edit)
+  store.close()
+  store = new RelayRoomStore(dir)
+  assert.deepEqual(bootstrap(seed), { cursor: 2, durable: true, duplicate: true })
+  assert.throws(() => create(store), /bootstrap/)
+  assert.throws(() => bootstrap([...seed, edit]), /bootstrap/)
+  assert.throws(() => bootstrap([seed[0], { ...seed[1], payload: 'Yg==' }]), /bootstrap/)
+  assert.equal(read(store, 'alice').updates.length, 3)
+  store.close()
+}))

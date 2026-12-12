@@ -190,7 +190,7 @@ Die aktuelle Laufzeittopologie, Vertrauensgrenzen und crate-Zuständigkeiten sin
 | Sicherheitsforschende | [`SECURITY.de.md`](SECURITY.de.md) und [`docs/ENCRYPTION-THREAT-MODEL.de.md`](docs/ENCRYPTION-THREAT-MODEL.de.md) |
 | Release-Verantwortliche | [`docs/RELEASE-CHECKLIST.de.md`](docs/RELEASE-CHECKLIST.de.md) und [`docs/RELEASE-SECURITY.de.md`](docs/RELEASE-SECURITY.de.md) |
 | Architekten | [`docs/ARCHITECTURE.de.md`](docs/ARCHITECTURE.de.md) und [`docs/architecture/`](docs/architecture/) |
-| Auditoren | [`docs/_archived/AUDIT-2026-08-23.md`](docs/_archived/AUDIT-2026-08-23.md) und [`docs/FINAL-REMEDIATION-REPORT.de.md`](docs/FINAL-REMEDIATION-REPORT.de.md) |
+| Auditoren | [`docs/VERIFICATION.de.md`](docs/VERIFICATION.de.md) |
 
 Vollständiger Index: [`docs/README.de.md`](docs/README.de.md).
 

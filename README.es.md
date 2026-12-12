@@ -190,7 +190,7 @@ La topología actual de runtime, los límites de confianza y la propiedad de los
 | Investigador de seguridad | [`SECURITY.es.md`](SECURITY.es.md) y [`docs/ENCRYPTION-THREAT-MODEL.es.md`](docs/ENCRYPTION-THREAT-MODEL.es.md) |
 | Responsable de release | [`docs/RELEASE-CHECKLIST.es.md`](docs/RELEASE-CHECKLIST.es.md) y [`docs/RELEASE-SECURITY.es.md`](docs/RELEASE-SECURITY.es.md) |
 | Arquitecto | [`docs/ARCHITECTURE.es.md`](docs/ARCHITECTURE.es.md) y [`docs/architecture/`](docs/architecture/) |
-| Auditor | [`docs/_archived/AUDIT-2026-08-23.md`](docs/_archived/AUDIT-2026-08-23.md) y [`docs/FINAL-REMEDIATION-REPORT.es.md`](docs/FINAL-REMEDIATION-REPORT.es.md) |
+| Auditor | [`docs/VERIFICATION.es.md`](docs/VERIFICATION.es.md) |
 
 Índice completo: [`docs/README.es.md`](docs/README.es.md).
 

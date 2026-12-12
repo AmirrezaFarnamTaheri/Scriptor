@@ -33,7 +33,7 @@ La auditoría persistente de cambios MCP está en `crates/vault/src/mcp_audit.rs
 | Flujo | Comportamiento y referencia |
 |---|---|
 | Archivos fuente independientes | Edición de LaTeX, código y formatos de texto relacionados con guardado protegido; ejecución y compilación explícitas. Consulte la [madurez](CAPABILITY-MATURITY.md). |
-| Integraciones Google | Cuentas independientes, revisiones Drive/Docs revisadas, planificación Calendar/Tasks y Gmail opcional. Consulte la [guía Google](guides/GOOGLE_INTEGRATIONS.es.md). |
+| Integraciones Google | Inicio de sesión conjunto o conexiones individuales, revisiones de Drive y copias de texto de Docs, planificación Calendar/Tasks y Gmail opcional. Consulte la [guía Google](guides/GOOGLE_INTEGRATIONS.es.md). |
 | Intercambio Overleaf | Intercambio revisado de fuentes mediante Git con servidor fijo. Consulte la [arquitectura](ARCHITECTURE.es.md). |
 | Sesiones de ejecución e inspección semántica | Ejecución autorizada e inspección de embeddings dependiente del proveedor. Las pruebas nativas, del proveedor y del cliente empaquetado son [requisitos independientes](VERIFICATION.es.md). |
 | Composición del espacio | Paneles principales y laterales, pestañas móviles y accesos personalizables; los ocultos se recuperan desde la paleta. Consulte [Primeros pasos](guides/GETTING_STARTED.es.md). |

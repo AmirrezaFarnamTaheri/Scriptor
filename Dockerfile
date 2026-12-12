@@ -32,7 +32,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY VERSION .env.e2e ./
 COPY .github/workflows ./.github/workflows
 COPY e2e/*.spec.ts ./e2e/
-COPY docs/FINAL-REMEDIATION-REPORT.md docs/RELEASE-SECURITY.md ./docs/
+COPY docs/ARCHITECTURE.md docs/RELEASE-SECURITY.md ./docs/
 
 COPY apps ./apps
 COPY crates ./crates

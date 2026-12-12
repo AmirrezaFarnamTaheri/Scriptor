@@ -365,8 +365,16 @@ pub fn indexer_update_task(
     state: tauri::State<AppState>,
     task_id: String,
     status: Option<String>,
-    due_at: Option<Option<String>>,
+    due_at: Option<String>,
+    clear_due: Option<bool>,
 ) -> Result<(), String> {
+    // JSON null and an absent optional argument both deserialize to None.
+    // Carry explicit removal separately so status edits never erase a date.
+    let due_at = match (clear_due.unwrap_or(false), due_at) {
+        (true, Some(_)) => return Err("cannot set and clear a due date together".to_string()),
+        (true, None) => Some(None),
+        (false, value) => value.map(Some),
+    };
     if status.is_none() && due_at.is_none() {
         return Err("task update requires a status and/or due-date patch".to_string());
     }

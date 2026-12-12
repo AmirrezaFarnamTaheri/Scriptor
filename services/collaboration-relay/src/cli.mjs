@@ -15,7 +15,7 @@ export async function executeRelayCommand(command, env = process.env) {
     const path = env.SCRIPTOR_RELAY_BOOTSTRAP_FILE
     if (!path) throw new Error('SCRIPTOR_RELAY_BOOTSTRAP_FILE is required')
     const file = lstatSync(path)
-    if (!file.isFile() || file.isSymbolicLink() || file.size < 1 || file.size > 512 * 1024) {
+    if (!file.isFile() || file.isSymbolicLink() || file.size < 1 || file.size > 4 * 1024 * 1024) {
       throw new Error('Invalid private bootstrap file')
     }
     if (hasPublicPosixBits(file.mode)) {
@@ -23,7 +23,7 @@ export async function executeRelayCommand(command, env = process.env) {
     }
     const bootstrap = JSON.parse(readFileSync(path, 'utf8'))
     if (!bootstrap || typeof bootstrap !== 'object' || Array.isArray(bootstrap) ||
-      Object.keys(bootstrap).some(key => !['roomId','documentId','epoch','ownerPeerId','ownerPublicKey','initialUpdate'].includes(key))) {
+      Object.keys(bootstrap).some(key => !['roomId','documentId','epoch','ownerPeerId','ownerPublicKey','initialUpdate','initialUpdates'].includes(key))) {
       throw new Error('Invalid bootstrap document')
     }
     if (!bootstrap.ownerPublicKey) throw new Error('Bootstrap requires an Ed25519 owner public key')

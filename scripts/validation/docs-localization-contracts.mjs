@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '../..')
 const docsRoot = join(root, 'docs')
@@ -13,12 +13,9 @@ function walk(directory) {
   const files = []
   for (const entry of readdirSync(directory)) {
     const absolute = join(directory, entry)
-    const rel = relative(root, absolute).replaceAll('\\', '/') 
+    const rel = relative(root, absolute).replaceAll('\\', '/')
     if (statSync(absolute).isDirectory()) {
-      // Audit records retain original evidence and are not localized product
-      // guides. Translating recovered reports would alter their provenance.
-      if (rel === 'docs/_archived' || rel.startsWith('docs/_archived/')
-          || rel === 'docs/validation' || rel.startsWith('docs/validation/')) continue
+      if (rel === 'docs/validation') continue
       files.push(...walk(absolute))
       continue
     }
@@ -84,6 +81,22 @@ function checkPersianDirection(file) {
     if (new RegExp(`^\\s*${fence}{3,}\\s*$`, 'u').test(line)) fence = null
   }
   if (fence) fail(file, 'contains an unclosed fenced code block')
+}
+
+function checkLocalLinks(file) {
+  const prose = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/gu, '')
+  for (const [, target] of prose.matchAll(/\]\(([^ )#\n]+)/gu)) {
+    if (/^(?:[a-z]+:|\/\/)/iu.test(target)) continue
+    try {
+      if (!existsSync(resolve(dirname(file), decodeURIComponent(target)))) fail(file, 'missing local link target ' + target)
+    } catch {
+      fail(file, 'invalid local link target ' + target)
+    }
+  }
+}
+
+for (const file of [...walk(docsRoot), ...walk(join(docsRoot, 'validation')), ...readdirSync(root).filter(name => /^README(?:\..+)?\.md$/u.test(name)).map(name => join(root, name))]) {
+  checkLocalLinks(file)
 }
 
 const englishDocs = [join(root, 'README.md'), ...walk(docsRoot)]

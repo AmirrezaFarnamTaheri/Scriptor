@@ -55,12 +55,13 @@ transport** to retain the selection for this vault.
 
 Use Drive files to publish new immutable Markdown revisions. Older Google
 Docs revision records can be read and reviewed. New revisions cannot be
-published in that legacy format. Automatic sync starts off. Enable **Auto-sync this shared note** to exchange saved changes while the panel is open. Changing accounts, folders or notes uses the preference for that specific combination.
+published in that legacy format. Automatic sync starts off. Enable **Auto-sync this shared note** to exchange saved changes while the panel is open. Changing accounts, folders, transports or notes uses the preference for that specific combination.
 
 For ordinary Google documents, browse documents inside the selected folder.
 Text conversion is a separate workflow with an explicit loss warning and
-content review. Export creates a new document rather than replacing an existing
-rich document. Media files are not replicated with these Markdown records.
+content review. Editing the proposal clears approval. Choose **Discard import
+preview** to select another document. Importing text keeps the Drive revision
+history separate. Export creates a new document and leaves the original intact. Media files are not replicated with these Markdown records.
 
 For transport formats, conflict handling and polling limits, see the
 [collaboration contract](../validation/COLLABORATION_COMPLETION.md).
@@ -118,4 +119,4 @@ These integrations remain experimental. Browser fixtures verify application
 behavior without accessing Google accounts. Live OAuth, shared-drive access and
 packaged desktop behavior need separate provider and device verification. See
 the [capability ledger](../CAPABILITY-MATURITY.md) for support status and the
-[verification record](../_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md) for evidence.
+[verification record](../VERIFICATION.md) for evidence.

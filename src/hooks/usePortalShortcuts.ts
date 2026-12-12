@@ -7,6 +7,7 @@ import { writeClipboardText } from '../lib/clipboardText'
 interface UsePortalShortcutsOptions {
   items: PortalItem[]
   enabled?: boolean
+  onNotice: (message: string) => void
   onInsert?: (body: string) => void
   onOpenNote?: (path: string) => void
 }
@@ -14,6 +15,7 @@ interface UsePortalShortcutsOptions {
 export function usePortalShortcuts({
   items,
   enabled = true,
+  onNotice,
   onInsert,
   onOpenNote,
 }: UsePortalShortcutsOptions): void {
@@ -27,9 +29,10 @@ export function usePortalShortcuts({
       )
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return
+      if (event.defaultPrevented || event.isComposing || event.repeat || document.querySelector('[aria-modal=true]')) return
       const target = event.target
       if (
+        target instanceof HTMLSelectElement ||
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         (target instanceof HTMLElement && target.isContentEditable)
@@ -41,7 +44,10 @@ export function usePortalShortcuts({
         if (!shortcutMatches(event, parsed)) continue
         event.preventDefault()
         if (item.action === 'copy') {
-          void writeClipboardText(item.body)
+          void writeClipboardText(item.body).then(
+            () => onNotice('Copied ' + item.title),
+            () => onNotice('Copy failed. Check clipboard access and try again.'),
+          )
         } else if (item.action === 'insert') {
           onInsert?.(item.body)
         } else if (item.action === 'open-note') {
@@ -53,5 +59,5 @@ export function usePortalShortcuts({
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [enabled, items, onInsert, onOpenNote])
+  }, [enabled, items, onInsert, onOpenNote, onNotice])
 }

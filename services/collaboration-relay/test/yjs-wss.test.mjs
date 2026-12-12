@@ -78,13 +78,13 @@ test('three authenticated WSS clients converge through durable Yjs replay and re
   let store, server
   try {
     const { keyPath, certPath } = writeTestTlsFixture(dir)
-    const initial = 'start سلام 👩🏽‍💻'
+    const initial = 'x'.repeat(150_000) + 'start سلام 👩🏽‍💻'
     const seeds = texts.alice.initializeOwner(initial)
-    assert.equal(seeds.length, 1, 'small source should have one immutable room seed')
+    assert.ok(seeds.length > 1)
     store = new RelayRoomStore(join(dir, 'database'))
     store.createRoom({
       ...room, ownerPeerId: 'alice', ownerPublicKey: publicKey(keys.alice),
-      initialUpdate: frame('alice', 1, seeds[0]),
+      initialUpdates: seeds.map((seed, index) => frame('alice', index + 1, seed)),
     })
     for (const name of ['bob', 'carol']) {
       store.grant({
@@ -105,7 +105,7 @@ test('three authenticated WSS clients converge through durable Yjs replay and re
       const waiting = peers[name].received.take('updates')
       peers[name].socket.send(JSON.stringify({ type: 'sync', afterCursor: 0 }))
       const page = await waiting
-      assert.equal(page.updates.length, 1)
+      assert.equal(page.updates.length, seeds.length)
       assert.equal(page.updates[0].messageId, 'alice_crdt_1')
       assert.equal('vaultId' in page.updates[0], false)
       texts[name].hydrate(page.updates.map(item => Buffer.from(item.payload, 'base64')))
@@ -127,7 +127,7 @@ test('three authenticated WSS clients converge through durable Yjs replay and re
     ]))
     for (const name of ['alice', 'bob', 'carol']) {
       peers[name].socket.send(JSON.stringify({
-        type: 'update', update: frame(name, name === 'alice' ? 2 : 1, edits[name]),
+        type: 'update', update: frame(name, name === 'alice' ? seeds.length + 1 : 1, edits[name]),
       }))
     }
     const cursors = []
@@ -161,7 +161,7 @@ test('three authenticated WSS clients converge through durable Yjs replay and re
     const extra = texts.alice.change(texts.alice.value.length, texts.alice.value.length, ' offline')
     const ackPending = peers.alice.received.take('ack')
     const bobPending = peers.bob.received.take('update')
-    peers.alice.socket.send(JSON.stringify({ type: 'update', update: frame('alice', 3, extra) }))
+    peers.alice.socket.send(JSON.stringify({ type: 'update', update: frame('alice', seeds.length + 2, extra) }))
     assert.equal((await ackPending).durable, true)
     const next = await bobPending
     texts.bob.applyRemote(Buffer.from(next.payload, 'base64'), peer(next.peerId))

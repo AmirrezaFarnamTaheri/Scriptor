@@ -91,9 +91,8 @@ export class DurableCollaborationSession {
   private readonly text: CollaborativeMarkdown
   private readonly queue: PendingCollaborationQueue
   private phase: 'unrecovered' | 'recovering' | 'ready' | 'blocked' | 'stopped' = 'unrecovered'
-  // Sequence 1 is reserved for the room seed. A native journal may already
-  // contain that record, so recovery still starts at cursor zero.
-  private nextSequence = 1
+  // Reserve every seed sequence, even if the native journal is still empty.
+  private nextSequence: number
   private staged: InFlightChange | null = null
   private inFlight = false
   private closePromise: Promise<void> | null = null
@@ -128,6 +127,7 @@ export class DurableCollaborationSession {
     this.leaseId = leaseId
     this.journal = journal
     this.text = model
+    this.nextSequence = model.seedFrameCount
     this.queue = new PendingCollaborationQueue(accepted)
   }
 
@@ -229,7 +229,7 @@ export class DurableCollaborationSession {
           })
           this.queue.enqueue(envelope)
           cursor = record.clientSeq
-          this.nextSequence = cursor
+          this.nextSequence = Math.max(this.nextSequence, cursor)
         }
         // The native journal may stop a page early due to its byte budget.
         // Only an empty page proves recovery reached the end.

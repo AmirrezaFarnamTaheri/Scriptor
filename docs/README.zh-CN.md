@@ -17,7 +17,6 @@
 | [`RELEASE-SECURITY.zh-CN.md`](RELEASE-SECURITY.zh-CN.md) | 签名、SBOM、provenance 和用户验证 |
 | [`ENCRYPTION-THREAT-MODEL.zh-CN.md`](ENCRYPTION-THREAT-MODEL.zh-CN.md) | 实验性加密能力的决策门槛 |
 | [`OPERATIONS.zh-CN.md`](OPERATIONS.zh-CN.md) | tracing、关联、健康状态与事件处理 |
-| [`FINAL-REMEDIATION-REPORT.zh-CN.md`](FINAL-REMEDIATION-REPORT.zh-CN.md) | 当前 v1 产品、schema 与发布基线 |
 | [`VERIFICATION.zh-CN.md`](VERIFICATION.zh-CN.md) | 已执行、静态、待执行、发布与历史证据门禁 |
 | [`RELEASE-CHECKLIST.zh-CN.md`](RELEASE-CHECKLIST.zh-CN.md) | 生产发布 go/no-go 清单 |
 
@@ -52,10 +51,6 @@
 | [`architecture/TUI_PARITY.zh-CN.md`](architecture/TUI_PARITY.zh-CN.md) | TTY TUI 与桌面界面的功能对等模型 |
 
 这些文档中的所有能力声明都必须与 [`CAPABILITY-MATURITY.zh-CN.md`](CAPABILITY-MATURITY.zh-CN.md) 一致。设计文档本身不能证明某项能力已经发布。
-
-## 归档资料
-
-v1 之前的研究资料和已被取代的设计评估保存在 [`_archived/`](_archived/) 中，仅用于历史参考，不属于当前本地化和产品契约范围。
 
 ## 发布参考
 

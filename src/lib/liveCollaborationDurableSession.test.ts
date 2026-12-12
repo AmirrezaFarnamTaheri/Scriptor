@@ -305,3 +305,13 @@ test('a recovered projection source must match the entire native lease', async (
   await session.close()
   assert.equal(session.ownsLease(scope(), 'lease_1'), false)
 })
+
+test('the first edit reserves the whole multi-frame owner seed', async () => {
+  const owner = new CollaborativeMarkdown(scope())
+  const seed = owner.initializeOwner('x'.repeat(150_000))
+  assert.ok(seed.length > 1)
+  const session = new DurableCollaborationSession(scope(), 'lease_multi', new FakeJournal(), owner)
+  await session.restore()
+  await session.edit(0, 0, 'start')
+  assert.equal(session.pendingForRelay()[0].clientSeq, seed.length + 1)
+})

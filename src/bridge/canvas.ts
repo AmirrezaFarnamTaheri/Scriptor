@@ -128,3 +128,11 @@ export async function canvasSaveDocument(sceneJson: string, expectedVaultId?: st
     expectedVaultId: expectedVaultId ?? null,
   })
 }
+
+export async function canvasListTemplates(): Promise<Array<{ id: string; name: string }>> {
+  const entries = await nativeInvoke<Array<{ id: string; name: string }>>('canvas_list_templates')
+  if (!Array.isArray(entries) || entries.some(entry => typeof entry?.id !== 'string' || typeof entry.name !== 'string')) {
+    throw new Error('Canvas templates could not be loaded.')
+  }
+  return entries
+}

@@ -33,7 +33,7 @@ MCP 写入的持久审计位于 `crates/vault/src/mcp_audit.rs` 和 `crates/daem
 | 工作流 | 行为与参考 |
 |---|---|
 | 独立源文件 | 编辑 LaTeX、代码和相关文本格式，保存受保护；执行和编译需明确触发。见[成熟度记录](CAPABILITY-MATURITY.md)。 |
-| Google 集成 | 独立账户连接、审核后的 Drive/Docs 修订、Calendar/Tasks 规划以及可选 Gmail。见[Google 指南](guides/GOOGLE_INTEGRATIONS.zh-CN.md)。 |
+| Google 集成 | 统一登录或单独连接、Drive 版本审核和 Docs 文本副本、Calendar/Tasks 规划以及可选 Gmail。见[Google 指南](guides/GOOGLE_INTEGRATIONS.zh-CN.md)。 |
 | Overleaf 交换 | 通过固定主机 Git 传输审核后的源文件。见[架构](ARCHITECTURE.zh-CN.md)。 |
 | 运行会话与语义检查 | 明确授权的代码执行和依赖服务商的嵌入检查。原生层、服务商和打包客户端的证据是[独立验证要求](VERIFICATION.zh-CN.md)。 |
 | 工作区组合 | 主侧工作区、可移动面板和自定义快捷入口；隐藏入口仍可从命令面板恢复。见[入门指南](guides/GETTING_STARTED.zh-CN.md)。 |

@@ -110,10 +110,8 @@
 }
 
 /* VIS-023/027: the current operation is authoritative; older shares are history. */
-.overleaf-operation-error { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--danger); border-inline-start: 4px solid var(--danger); border-radius: 8px; background: color-mix(in srgb, var(--danger) 9%, var(--surface)); overflow-wrap: anywhere; }
+.overleaf-operation-error { padding: 12px; border: 1px solid var(--danger); border-inline-start: 4px solid var(--danger); border-radius: 8px; background: color-mix(in srgb, var(--danger) 9%, var(--surface)); overflow-wrap: anywhere; }
 .overleaf-operation-error strong { line-height: 1.5; }
-.overleaf-operation-error button { justify-self: start; }
-.overleaf-current-status.is-error { font-weight: 700; }
 .overleaf-previous-share { color: var(--ink-muted, var(--muted)); }
 .overleaf-previous-share summary { cursor: pointer; }
 .overleaf-diff-legend { padding: 7px 10px; border-inline-start: 3px solid var(--primary); background: var(--surface-raised); overflow-wrap: anywhere; }
