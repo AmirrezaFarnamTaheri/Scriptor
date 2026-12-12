@@ -6,8 +6,9 @@ Las integraciones experimentales de escritorio conectan Drive, Docs, Calendar, T
 
 ## Configurar y conectar
 
-Abra **Settings → Integrations** y elija **Connect Google** para el servicio
-que necesite. En las versiones que el editor haya configurado correctamente,
+Active Gmail Manager en Plugins y seleccione **Continue with Google** en **Settings → Integrations**. Un solo inicio de sesión conecta Drive, Docs, Calendar, Tasks y Gmail con la misma cuenta y activa la sincronización del calendario. Para limitar los permisos, conecte cada servicio por separado.
+
+En las versiones que el editor haya configurado correctamente,
 Scriptor abre el inicio de sesión de Google en el navegador del sistema. Allí
 elige su cuenta y autoriza los permisos solicitados. **No necesita crear un ID
 de cliente OAuth, configurar Google Cloud ni introducir su contraseña en Scriptor.**
@@ -17,12 +18,11 @@ su ID público durante la compilación. Solo las versiones de desarrollo sin
 configurar muestran una opción **Avanzada** para usar un cliente propio.
 Nunca guarde secretos ni tokens en el vault. Consulte la [guía de Google](https://developers.google.com/identity/protocols/oauth2/native-app).
 
-Drive/Docs, Calendar/Tasks y Gmail mantienen permisos y credenciales separados
-en el llavero del sistema. Para usar el correo, active el plugin Gmail Manager.
-La conexión no sincroniza automáticamente todo el vault y Calendar puede
-permanecer desactivado si solo utiliza Drive o Gmail.
+El llavero del sistema guarda una sesión común. Si cambia la cuenta de un servicio, ese servicio se separa de la sesión. Desconectarlo elimina el vínculo local. Para revocar los permisos, use su cuenta de Google.
 
 ## Compartir Markdown mediante Drive o Docs
+
+La sincronización automática está desactivada inicialmente para cada nota. Si la activa, los cambios guardados pueden transferirse en ambas direcciones. Usted revisa los conflictos.
 
 Abra **Drive collaboration** desde la paleta de comandos. Explore carpetas accesibles, escriba un ID de carpeta o cree una carpeta tras revisar la solicitud de permiso de escritura. Elija el transporte y use **Save folder and transport** para conservar la selección en este vault.
 

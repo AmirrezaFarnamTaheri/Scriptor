@@ -4,7 +4,7 @@
 
 Scriptor's experimental desktop integrations connect Drive, Docs, Calendar,
 Tasks and Gmail to a local vault. Markdown files remain the source of truth.
-Drive checks the selected note while its collaboration panel is open.
+Drive checks the selected note only when you enable automatic checks or request a manual check.
 With automatic checks enabled, a revision can apply automatically when the local
 copy still matches a known shared ancestor. Concurrent changes require review.
 Choose **Keep local version** to dismiss the proposal without writing either
@@ -55,8 +55,7 @@ transport** to retain the selection for this vault.
 
 Use Drive files to publish new immutable Markdown revisions. Older Google
 Docs revision records can be read and reviewed. New revisions cannot be
-published in that legacy format. Turn off **Auto-sync this shared note** if
-you prefer to check and share saved versions manually.
+published in that legacy format. Automatic sync starts off. Enable **Auto-sync this shared note** to exchange saved changes while the panel is open. Changing accounts, folders or notes uses the preference for that specific combination.
 
 For ordinary Google documents, browse documents inside the selected folder.
 Text conversion is a separate workflow with an explicit loss warning and

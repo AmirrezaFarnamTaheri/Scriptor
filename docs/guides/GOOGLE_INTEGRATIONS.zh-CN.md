@@ -6,7 +6,8 @@ Scriptor 的实验性桌面集成将 Drive、Docs、Calendar、Tasks 和 Gmail �
 
 ## 设置与连接
 
-打开 **Settings → Integrations**，针对需要的服务点击 **Connect Google**。
+在插件中启用 Gmail Manager，然后在 **Settings → Integrations** 中选择 **Continue with Google**。一次登录即可将 Drive、Docs、Calendar、Tasks 和 Gmail 连接到同一账户，并启用日历同步。如需限制权限，可单独连接所需服务。
+
 在发布者正确配置的发行版中，Scriptor 将通过系统浏览器打开 Google
 登录页，供您选择账户并批准请求的权限。**普通用户不必创建 OAuth 客户端
 ID、设置 Google Cloud，也不应在 Scriptor 中输入 Google 密码。**
@@ -15,11 +16,11 @@ ID、设置 Google Cloud，也不应在 Scriptor 中输入 Google 密码。**
 未配置的开发版才会显示供开发者自行填写客户端的**高级**选项。不要把
 客户端密钥或访问令牌写入笔记库。参见 [Google 安装应用指南](https://developers.google.com/identity/protocols/oauth2/native-app)。
 
-Drive/Docs、Calendar/Tasks 和 Gmail 分别请求权限，并在操作系统钥匙串中
-独立保存令牌。使用邮件前须启用 Gmail Manager 插件。连接账户不会自动
-同步整个笔记库；仅使用 Drive 或 Gmail 时可关闭 Calendar 同步。
+系统钥匙串保存共享会话。切换某项服务的账户后，该服务将脱离共享会话。断开连接只会删除本地关联。如需撤销权限，请前往 Google 账户设置。
 
 ## 通过 Drive 或 Docs 共享 Markdown
+
+每篇笔记的自动同步默认关闭。启用后，已保存的更改可以双向同步。发生冲突时需要您审核。
 
 从命令面板打开 **Drive collaboration**。浏览可访问的文件夹、手动输入文件夹 ID，或审核写入权限请求后创建文件夹。选择记录传输方式，然后点击 **Save folder and transport**，为当前笔记库保存选择。
 

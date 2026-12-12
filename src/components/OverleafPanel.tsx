@@ -46,9 +46,9 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
     try {
       const projectId = overleafProjectId(project)
       overleafFilePath(remotePath)
-      return { projectId, key: autoSyncPreferenceKey('overleaf', document.vault_id, projectId, remotePath) }
+      return { projectId, key: autoSyncPreferenceKey('overleaf', document.vault_id, projectId, remotePath, document.path) }
     } catch { return null }
-  }, [project, remotePath, document.vault_id])
+  }, [project, remotePath, document.vault_id, document.path])
   const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : browserAutoSyncEnabled(autoTarget.key)))
   const autoEnabledRef = useRef(autoEnabled)
   useEffect(() => { autoEnabledRef.current = autoEnabled }, [autoEnabled])
@@ -217,7 +217,7 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
         if (!enabled) setStatus('Overleaf auto-sync is off for this project file. Manual review and sharing remain available.')
       } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)) }
     }} />Auto-sync with Overleaf</label>}
-    {autoTarget && <p className="health-subtitle">Checks for changes while this panel is open. Turning it off is remembered for this project.</p>}
+    {autoTarget && <p className="health-subtitle">When enabled, checks every 30 seconds while the linked source is open. Each check may ask for approval. Saved changes can sync in either direction.</p>}
     <button type="button" disabled={busy || !project.trim() || !remotePath.trim()} onClick={fetchRemote}>Fetch remote source preview</button>
     {!error && <p role="status" className="overleaf-current-status">{status}</p>}
     {error && <div className="overleaf-operation-error" role="alert">

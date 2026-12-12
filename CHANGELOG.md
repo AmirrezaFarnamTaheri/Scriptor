@@ -4,6 +4,8 @@
 
 ### Collaboration
 
+- Drive and Overleaf now wait for opt-in before automatic transfers. Re-enable Overleaf sync for each local file because older preferences identified only the remote file.
+
 - Drive now uses one upload path for automatic and manual sharing. An older response cannot clear a different pending revision already in storage.
 - Keep the local note without uploading or saving a proposed merge. Reopen the incoming revision from the list when needed.
 - Google sign-in waits for browser callbacks off the desktop dispatcher. Drive, Gmail and Calendar validate returned identities consistently.

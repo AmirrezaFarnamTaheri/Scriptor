@@ -47,7 +47,7 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
     try {
       const binding = readOverleafBinding(localStorage, overleafBindingKey(document.vault_id, document.path))
       if (!binding) return null
-      const key = autoSyncPreferenceKey('overleaf', document.vault_id, binding.projectId, binding.remotePath)
+      const key = autoSyncPreferenceKey('overleaf', document.vault_id, binding.projectId, binding.remotePath, document.path)
       return { key, enabled: browserAutoSyncEnabled(key) }
     } catch { return null }
   }, [document, overleafOpen, overleafPreferenceVersion])

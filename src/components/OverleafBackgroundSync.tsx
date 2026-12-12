@@ -29,7 +29,7 @@ export function OverleafBackgroundSync({ enabled, document, canTransfer, onAppli
       if (!binding) return null
       return {
         ...binding,
-        key: autoSyncPreferenceKey('overleaf', document.vault_id, binding.projectId, binding.remotePath),
+        key: autoSyncPreferenceKey('overleaf', document.vault_id, binding.projectId, binding.remotePath, document.path),
       }
     } catch { return null }
   }, [document.vault_id, document.path])
