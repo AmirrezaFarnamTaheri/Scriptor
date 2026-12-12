@@ -266,16 +266,7 @@ fn check_missing_heading(path: &str, markdown: &str) -> Vec<LintIssue> {
         return Vec::new();
     }
 
-    let (frontmatter, _body) = split_frontmatter(markdown);
-    let line = if frontmatter.is_some() {
-        frontmatter
-            .as_ref()
-            .map(|fm| crate::text::split_lines(fm).count())
-            .unwrap_or(0)
-            + 3
-    } else {
-        1
-    };
+    let line = first_body_line(markdown);
 
     vec![LintIssue {
         code: RULE_MISSING_HEADING.into(),
@@ -286,6 +277,12 @@ fn check_missing_heading(path: &str, markdown: &str) -> Vec<LintIssue> {
     }]
 }
 
+fn first_body_line(markdown: &str) -> usize {
+    crate::link_rewrite::frontmatter_bounds(markdown).map_or(1, |(_, close, _)| {
+        markdown[..close].matches('\n').count() + 2
+    })
+}
+
 fn missing_heading_edit(path: &str, markdown: &str) -> Option<TextEdit> {
     let (frontmatter, body) = split_frontmatter(markdown);
     if has_h1(&body) {
@@ -293,12 +290,7 @@ fn missing_heading_edit(path: &str, markdown: &str) -> Option<TextEdit> {
     }
 
     let title = title_from_path(path);
-    let insert_line = if let Some(fm) = &frontmatter {
-        crate::text::split_lines(fm).count() + 3
-    } else {
-        1
-    };
-
+    let insert_line = first_body_line(markdown);
     let body_lines: Vec<&str> = body.lines().collect();
     let blank_after_frontmatter = body_lines.first().is_some_and(|line| line.is_empty());
     let padding_start = if frontmatter.is_some() { "\n" } else { "" };

@@ -1524,7 +1524,7 @@ fn gmail_preview(message: GmailMessage) -> GmailMessagePreview {
 
 #[tauri::command]
 pub async fn google_calendar_start_auth(
-    state: tauri::State<AppState>,
+    state: tauri::State<'_, AppState>,
     client_id: String,
     calendar_id: String,
     task_list_id: String,
@@ -1571,7 +1571,7 @@ pub async fn google_calendar_start_auth(
 
 #[tauri::command]
 pub async fn google_gmail_start_auth(
-    state: tauri::State<AppState>,
+    state: tauri::State<'_, AppState>,
     client_id: String,
     authorization_token: String,
 ) -> Result<String, String> {

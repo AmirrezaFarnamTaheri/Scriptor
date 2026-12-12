@@ -91,6 +91,7 @@ import { useI18n } from './lib/i18n'
 import { cacheStatusLabel, vaultHealthStatus } from './lib/vaultHealth'
 import { useStoreSurfaceController } from './hooks/useStoreSurfaceController'
 import { CapabilityWorkflowOverlays } from './components/app/CapabilityWorkflowOverlays'
+import { getGoogleOAuthClientId } from './lib/googleOAuthClient'
 import { usePluginCommandRuntime } from './hooks/usePluginCommandRuntime'
 import './styles/tokens/primitives.css'
 import './styles/tokens/semantic.css'
@@ -382,6 +383,7 @@ function App() {
     logActivity: workspaceLogActivity,
   } = workspace
   const pluginCommandRuntime = usePluginCommandRuntime({
+    googleClientId: getGoogleOAuthClientId(workspace.vaultConfig.calendar_sync?.google_client_id),
     vaultId: workspace.vault?.id,
     refreshHealth, fixVaultLint, exportWithProfile, setStatusDockTab, setHealthDashboardOpen,
     setCanvasOpen, setBibliographyOpen, setGmailManagerOpen, showToast,

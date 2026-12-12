@@ -8,7 +8,7 @@ import {
   type TableBlock,
 } from './transform-logic.ts'
 
-function docLines(view: EditorView): string[] {
+export function docLines(view: EditorView): string[] {
   const lines: string[] = []
   for (let line = 1; line <= view.state.doc.lines; line += 1) {
     lines.push(view.state.doc.line(line).text)

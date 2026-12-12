@@ -1046,7 +1046,7 @@ fn status_to_checkbox_char(status: &str) -> Result<char, IndexerError> {
     }
 }
 
-fn patch_checkbox_char(line: &str, new_char: char) -> Option<String> {
+pub(crate) fn patch_checkbox_char(line: &str, new_char: char) -> Option<String> {
     let trimmed = line.trim_start();
     let rest = trimmed
         .strip_prefix("- ")

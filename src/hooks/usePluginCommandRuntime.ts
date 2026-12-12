@@ -13,6 +13,7 @@ import { buildGmailMarkdown, buildRfc5322Message, gmailImportedNoteTitle } from 
 import { defaultNotePath } from './vault/helpers'
 
 interface PluginCommandRuntimeOptions {
+  googleClientId?: string
   vaultId?: string | null
   refreshHealth: () => Promise<void>
   fixVaultLint: () => Promise<unknown>
@@ -74,6 +75,7 @@ export function usePluginCommandRuntime(options: PluginCommandRuntimeOptions) {
     createNote,
     showToast,
     vaultId,
+    googleClientId,
   } = options
   const currentVaultId = useRef(vaultId)
   const gmailGeneration = useRef(0)
@@ -105,7 +107,7 @@ export function usePluginCommandRuntime(options: PluginCommandRuntimeOptions) {
       openGmailManager,
       gmailConnect: async (input: unknown) => {
         const record = asRecord(input)
-        const clientId = optionalString(record, 'clientId')
+        const clientId = googleClientId || optionalString(record, 'clientId')
         if (!clientId) return inputRequired(openGmailManager, ['clientId'])
         const result = await googleGmailStartAuth(clientId)
         window.dispatchEvent(new CustomEvent('scriptor:google-account-changed', { detail: { service: 'gmail', origin: 'plugin' } }))
@@ -195,6 +197,7 @@ export function usePluginCommandRuntime(options: PluginCommandRuntimeOptions) {
       showToast,
     }
   }, [
+    googleClientId,
     createNote,
     exportWithProfile,
     fixVaultLint,

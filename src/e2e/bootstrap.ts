@@ -1,3 +1,4 @@
+import { BASE_VAULT_CONFIG } from '../lib/settingsDefaults'
 import { mockIPC } from '@tauri-apps/api/mocks'
 
 import {
@@ -27,28 +28,6 @@ import { createCollaborationHarness } from './collaboration.harness'
 import { createPublishingAuditHarness } from './publishingAudit.harness'
 import { createGoogleGmailHarness } from './google.harness'
 import { createGoogleEcosystemHarness } from './googleEcosystem.harness'
-
-const DEFAULT_CONFIG = {
-  daily_note: {
-    directory: 'daily',
-    filename_format: '{iso}',
-    title_format: '{iso}',
-    template_path: null,
-  },
-  templates_directory: '.scriptor/templates',
-  inbox: { enabled: true, period: 'all', new_note_directory: null },
-  workflow: { auto_advance_inbox_after_organize: false },
-  note_types: { directory: 'type' },
-  export: {
-    bibliography_path: 'references.bib',
-    csl_style_path: 'apa-lite.csl',
-    export_on_save: { enabled: false, profile_id: null },
-  },
-  writing_targets: { daily_words: 500, history_path: '.scriptor/stats-history.json' },
-  graph_groups: [],
-  extra_roots: [],
-  mcp: { mode: 'read-only', disabled: false },
-}
 
 declare global {
   interface Window {
@@ -365,7 +344,7 @@ export function installE2eBridge(): void {
         return e2eRenameApply(fromPath, toPath, updateLinks)
       }
       case 'vault_load_config':
-        return DEFAULT_CONFIG
+        return structuredClone(BASE_VAULT_CONFIG)
       case 'vault_load_snippets':
         if (window.sessionStorage.getItem('e2e:snippets-populated') === '1') {
           return [

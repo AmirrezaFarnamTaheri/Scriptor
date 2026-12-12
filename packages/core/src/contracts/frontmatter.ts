@@ -9,16 +9,27 @@ export interface FrontmatterAnalysis {
  * Checks if markdown begins with a valid YAML frontmatter block delimiter.
  */
 export function hasFrontmatter(markdown: string): boolean {
-  const source = markdown.replace(/^\uFEFF/, '')
-  return source.startsWith('---\n') || source.startsWith('---\r\n')
+  return /^\uFEFF?---[ \t]*\r?\n/.test(markdown)
 }
 
-/**
- * Extracts raw YAML text between frontmatter delimiters `---` if present.
- */
+/** Match a whole, unindented delimiter. Indented rules can belong to block scalars. */
+export function isFrontmatterEnd(line: string): boolean {
+  return /^(?:---|\.\.\.)[ \t]*\r?$/.test(line)
+}
+
 export function extractFrontmatterYaml(markdown: string): string | null {
-  const match = markdown.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/)
-  return match ? match[1] : null
+  if (!hasFrontmatter(markdown)) return null
+  const start = markdown.indexOf('\n') + 1
+  let offset = start
+  while (offset < markdown.length) {
+    const next = markdown.indexOf('\n', offset)
+    if (isFrontmatterEnd(markdown.slice(offset, next < 0 ? undefined : next))) {
+      return markdown.slice(start, offset).replace(/\r?\n$/, '')
+    }
+    if (next < 0) break
+    offset = next + 1
+  }
+  return null
 }
 
 /**
@@ -29,7 +40,7 @@ export function parseSimpleFrontmatter(markdown: string): Record<string, string>
   if (!yaml) return {}
   const fields: Record<string, string> = {}
   for (const line of yaml.split('\n')) {
-    const keyValue = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/)
+    const keyValue = line.replace(/\r$/, '').match(/^([\p{L}\p{N}_-]+):[ \t]*(.*)$/u)
     if (keyValue) {
       fields[keyValue[1]] = keyValue[2].trim()
     }
@@ -43,7 +54,7 @@ export function parseSimpleFrontmatter(markdown: string): Record<string, string>
  */
 export function analyzeFrontmatter(markdown: string): FrontmatterAnalysis {
   const source = markdown.replace(/^\uFEFF/, '')
-  if (!source.startsWith('---\n') && !source.startsWith('---\r\n')) {
+  if (!hasFrontmatter(markdown)) {
     return { valid: true, warningLines: [] }
   }
 
@@ -54,7 +65,7 @@ export function analyzeFrontmatter(markdown: string): FrontmatterAnalysis {
 
   let endIndex = -1
   for (let index = 1; index < lines.length; index += 1) {
-    if (lines[index].trim() === '---') {
+    if (isFrontmatterEnd(lines[index])) {
       endIndex = index
       break
     }

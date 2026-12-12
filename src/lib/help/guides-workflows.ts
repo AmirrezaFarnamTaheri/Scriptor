@@ -56,9 +56,14 @@ export const workflowGuides: readonly HelpGuide[] = [
     questions: [['Can I enable mobile or a public marketplace here?', 'No. Design-only proposals are not shipped features.'], ['Does disabling a flag undo prior file changes?', 'No. Use note history, Git, or backups for content recovery.']], related: ['plugins', 'recovery', 'diagnostics'],
   },
   {
-    id: 'google', title: 'Connect Google Calendar and Tasks', category: 'Integrations', policy: 'manual', experimental: true, entry: 'Settings > Integrations > Google.', prerequisite: 'Desktop app, network access, and a configured Google OAuth Desktop-app client ID.',
+    id: 'google', title: 'Connect Google services', category: 'Integrations', policy: 'manual', experimental: true, entry: 'Settings > Integrations > Google.', prerequisite: 'A desktop build with Google sign-in configured and an internet connection.',
     safety: 'OAuth opens the system browser and requests scopes. Tokens use the OS keychain. Help never asks for or stores your credentials.', source: 'src/components/GoogleIntegrationSettingsSection.tsx', roots: ['.google-integration-settings', '.settings-integrations'],
-    steps: [['Prepare the correct credential', 'Use a Desktop-app client ID, not a web-app redirect setup or client secret. Check the integration setup instructions and configured account.'], ['Save and connect', 'Review the locally persisted configuration and approve Google consent only for the account/scopes you intend. Cancellation is not a successful connection.'], ['Refresh provider data', 'Connection and synchronization are different states. Sync now and inspect Calendar/Tasks before assuming the account is ready.'], ['Disconnect honestly', 'Use Disconnect and read cleanup failures. A network or keychain error must not be treated as verified credential removal.']],
+    steps: [
+      ['Choose what to connect', 'Enable Gmail Manager in Plugins to use Continue with Google for Drive, Docs, Calendar, Tasks and Gmail together. For fewer permissions, connect just the services you need.'],
+      ['Check the account', 'Choose your account in the browser. Review the requested access before accepting. A combined sign-in replaces the active accounts and enables calendar sync.'],
+      ['Verify the connection', 'Check the email shown for each service. Choose a Drive folder for sharing, then use Sync now to check your calendar and tasks.'],
+      ['Disconnect one service', 'Disconnect removes the local link for that service. Manage app access in your Google account to revoke the entire grant.'],
+    ],
     questions: [['Why does login fail before browser consent?', 'Read the exact error: native authorization scope, disabled capability, invalid client setup, and browser launch are separate failure points.'], ['Why do Google tasks look duplicated?', 'Inspect the source identifiers and remote tasks before retrying mirroring. Avoid repeated creation while a prior synchronization is unresolved.']], related: ['gmail', 'tasks', 'permissions', 'diagnostics'],
   },
   {

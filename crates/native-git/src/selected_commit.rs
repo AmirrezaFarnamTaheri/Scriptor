@@ -41,7 +41,7 @@ pub fn git_commit_selected(
     }
 
     let selected_paths = expand_selected_paths(&status, files);
-    let old_head = git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)?;
+    let old_head = crate::status::git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)?;
     let is_merging = git_path(repo_root, "MERGE_HEAD")?.exists();
 
     let new_commit = if is_merging {
@@ -105,7 +105,7 @@ fn commit_merge_index(
     // provides transactional merge-state cleanup instead of hand-deleting
     // state files before the ref update.
     run_git(repo_root, &["commit", "-m", message])?;
-    git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)
+    crate::status::git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)
 }
 
 fn commit_selected_with_temporary_index(
@@ -133,7 +133,7 @@ fn commit_selected_with_temporary_index(
     // prepare-commit-msg, commit-msg, post-commit and configured commit signing.
     // The temporary index contains only the reviewed selection.
     run_git_with_index(repo_root, &temp_index, &["commit", "-m", message])?;
-    let new_commit = git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)?;
+    let new_commit = crate::status::git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)?;
 
     if let Err(error) = reset_committed_paths_in_real_index(repo_root, selected_paths) {
         let rollback_result = run_git(repo_root, &["update-ref", "HEAD", old_head, &new_commit]);
@@ -208,7 +208,7 @@ fn is_sequencer_in_progress(repo_root: &Path) -> Result<bool, GitError> {
 }
 
 fn git_path(repo_root: &Path, name: &str) -> Result<PathBuf, GitError> {
-    let raw = git_metadata(run_git(repo_root, &["rev-parse", "--git-path", name])?)?;
+    let raw = crate::status::git_metadata(run_git(repo_root, &["rev-parse", "--git-path", name])?)?;
     let path = PathBuf::from(raw);
     Ok(if path.is_absolute() {
         path
@@ -222,7 +222,8 @@ fn repository_index_path(repo_root: &Path) -> Result<PathBuf, GitError> {
 }
 
 fn temporary_index_path(repo_root: &Path) -> Result<PathBuf, GitError> {
-    let git_dir = git_metadata(run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?)?;
+    let git_dir =
+        crate::status::git_metadata(run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?)?;
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -284,14 +285,6 @@ fn format_result<T>(result: &Result<T, GitError>) -> String {
         Ok(_) => "ok".to_string(),
         Err(error) => error.to_string(),
     }
-}
-
-fn git_metadata(output: String) -> Result<String, GitError> {
-    let value = output.trim_end_matches(['\r', '\n']).to_string();
-    if value.is_empty() {
-        return Err(GitError::Command("git returned empty metadata".into()));
-    }
-    Ok(value)
 }
 
 fn run_git_with_index(repo_root: &Path, index: &Path, args: &[&str]) -> Result<String, GitError> {

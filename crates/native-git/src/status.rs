@@ -124,7 +124,7 @@ fn run_git_command(
 /// rejecting unexpected empty metadata before it is used as an argument.
 /// Leading or trailing spaces can be meaningful in a repository path, so this
 /// deliberately does not use `str::trim`.
-fn git_metadata(output: String) -> Result<String, GitError> {
+pub(crate) fn git_metadata(output: String) -> Result<String, GitError> {
     let value = output.trim_end_matches(['\r', '\n']).to_string();
     if value.is_empty() {
         return Err(GitError::Command("git returned empty metadata".into()));

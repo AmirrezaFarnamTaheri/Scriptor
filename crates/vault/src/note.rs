@@ -61,12 +61,11 @@ pub fn metadata_from_markdown(
 ) -> NoteMetadata {
     let (frontmatter, body) = split_frontmatter(markdown);
     let body_for_metrics = body.as_str();
-    let note_type = frontmatter
-        .as_deref()
-        .and_then(|_| crate::frontmatter_ops::get_frontmatter_field(markdown, "type"));
-    let organized = frontmatter_bool(markdown, &["_organized", "organized"]);
-    let archived = frontmatter_bool(markdown, &["_archived", "archived"]);
-    let tags = parse_frontmatter_tags(markdown);
+    let yaml = frontmatter.as_deref().unwrap_or_default();
+    let note_type = crate::frontmatter_ops::parse_field(yaml, "type");
+    let organized = frontmatter_bool(yaml, &["_organized", "organized"]);
+    let archived = frontmatter_bool(yaml, &["_archived", "archived"]);
+    let tags = parse_frontmatter_tags(yaml);
     let words = word_count(body_for_metrics);
     let reading_time = if words == 0 {
         0
@@ -90,10 +89,10 @@ pub fn metadata_from_markdown(
     }
 }
 
-fn frontmatter_bool(markdown: &str, keys: &[&str]) -> bool {
+fn frontmatter_bool(yaml: &str, keys: &[&str]) -> bool {
     keys.iter()
         .find_map(|key| {
-            crate::frontmatter_ops::get_frontmatter_field(markdown, key).map(|value| {
+            crate::frontmatter_ops::parse_field(yaml, key).map(|value| {
                 matches!(
                     value.trim().to_ascii_lowercase().as_str(),
                     "true" | "yes" | "1"
@@ -103,8 +102,8 @@ fn frontmatter_bool(markdown: &str, keys: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
-fn parse_frontmatter_tags(markdown: &str) -> Vec<String> {
-    let Some(value) = crate::frontmatter_ops::get_frontmatter_field(markdown, "tags") else {
+fn parse_frontmatter_tags(yaml: &str) -> Vec<String> {
+    let Some(value) = crate::frontmatter_ops::parse_field(yaml, "tags") else {
         return Vec::new();
     };
     let value = value.trim();

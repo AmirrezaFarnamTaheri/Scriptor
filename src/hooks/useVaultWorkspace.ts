@@ -1,3 +1,4 @@
+import { BASE_VAULT_CONFIG, mergeLoadedVaultConfig } from '../lib/settingsDefaults'
 import type { ExportProfileContribution } from '@scriptor/core/contracts/plugin'
 import type { ExportProfile } from '@scriptor/core/contracts/export'
 import type { SnippetCatalogEntry } from '@scriptor/editor'
@@ -54,60 +55,6 @@ interface VaultLifecycleEventDetail {
 
 export type { OutlineHeading } from './vault/helpers'
 
-const DEFAULT_VAULT_CONFIG: VaultConfig = {
-  daily_note: {
-    directory: 'daily',
-    filename_format: '{iso}',
-    title_format: '{iso}',
-    template_path: null,
-  },
-  templates_directory: '.scriptor/templates',
-  inbox: { enabled: true, period: 'all', new_note_directory: null },
-  workflow: { auto_advance_inbox_after_organize: false },
-  note_types: { directory: 'type' },
-  export: {
-    bibliography_path: 'references.bib',
-    csl_style_path: 'apa-lite.csl',
-    export_on_save: { enabled: false, profile_id: null },
-  },
-  writing_targets: { daily_words: 500, history_path: '.scriptor/stats-history.json' },
-  graph_groups: [],
-  extra_roots: [],
-  mcp: { mode: 'read-only', disabled: false },
-}
-
-/** Applies persisted vault settings over complete defaults for nested sections. */
-function mergeLoadedVaultConfig(loaded: VaultConfig): VaultConfig {
-  return {
-    ...DEFAULT_VAULT_CONFIG,
-    ...loaded,
-    daily_note: { ...DEFAULT_VAULT_CONFIG.daily_note, ...loaded.daily_note },
-    export: { ...DEFAULT_VAULT_CONFIG.export, ...loaded.export },
-    writing_targets: {
-      daily_words: loaded.writing_targets?.daily_words ?? DEFAULT_VAULT_CONFIG.writing_targets!.daily_words,
-      history_path: loaded.writing_targets?.history_path ?? DEFAULT_VAULT_CONFIG.writing_targets!.history_path,
-    },
-    graph_groups: loaded.graph_groups ?? DEFAULT_VAULT_CONFIG.graph_groups,
-    extra_roots: loaded.extra_roots ?? DEFAULT_VAULT_CONFIG.extra_roots,
-    mcp: {
-      mode: loaded.mcp?.mode ?? DEFAULT_VAULT_CONFIG.mcp!.mode,
-      disabled: loaded.mcp?.disabled ?? DEFAULT_VAULT_CONFIG.mcp!.disabled,
-    },
-    inbox: {
-      enabled: loaded.inbox?.enabled ?? DEFAULT_VAULT_CONFIG.inbox!.enabled,
-      period: loaded.inbox?.period ?? DEFAULT_VAULT_CONFIG.inbox!.period,
-      new_note_directory: loaded.inbox?.new_note_directory ?? null,
-    },
-    workflow: {
-      auto_advance_inbox_after_organize:
-        loaded.workflow?.auto_advance_inbox_after_organize ?? DEFAULT_VAULT_CONFIG.workflow!.auto_advance_inbox_after_organize,
-    },
-    note_types: {
-      directory: loaded.note_types?.directory ?? DEFAULT_VAULT_CONFIG.note_types!.directory,
-    },
-  }
-}
-
 /** Registers asynchronous lifecycle work with a coordinated vault event. */
 function waitOnLifecycleEvent(event: Event, work: () => Promise<unknown> | unknown) {
   const detail = (event as CustomEvent<VaultLifecycleEventDetail>).detail
@@ -145,7 +92,7 @@ export function useVaultWorkspace(options?: {
   const [sections, setSections] = useState<VaultSection[]>([])
   const [entries, setEntries] = useState<ScannedEntry[]>([])
   const [isFixingVaultLint, setIsFixingVaultLint] = useState(false)
-  const [vaultConfig, setVaultConfig] = useState<VaultConfig>(DEFAULT_VAULT_CONFIG)
+  const [vaultConfig, setVaultConfig] = useState<VaultConfig>(BASE_VAULT_CONFIG)
   const [snippetCatalog, setSnippetCatalog] = useState<SnippetCatalogEntry[]>([])
   const [noteSummaries, setNoteSummaries] = useState<NoteIndexSummary[]>([])
   const [sidebarView, setSidebarView] = useState<'vault' | 'inbox'>('vault')
@@ -196,7 +143,7 @@ export function useVaultWorkspace(options?: {
     const sequence = ++configRefreshSequence.current
     const requestId = vaultOpenRequestIdRef.current
     if (!targetVault) {
-      setVaultConfig(DEFAULT_VAULT_CONFIG)
+      setVaultConfig(BASE_VAULT_CONFIG)
       return false
     }
     try {

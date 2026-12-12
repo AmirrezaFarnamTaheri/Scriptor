@@ -480,7 +480,7 @@ pub fn collaboration_get_account() -> Result<Option<String>, String> {
 
 #[tauri::command]
 pub async fn collaboration_connect(
-    state: tauri::State<AppState>,
+    state: tauri::State<'_, AppState>,
     client_id: String,
     authorization_token: String,
 ) -> Result<String, String> {

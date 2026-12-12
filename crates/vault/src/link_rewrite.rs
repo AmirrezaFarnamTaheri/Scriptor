@@ -382,36 +382,73 @@ fn rewrite_outside_inline_code(line: &str, rewrite: &dyn Fn(&str) -> String) -> 
     out
 }
 
-pub(crate) fn split_frontmatter(markdown: &str) -> (Option<String>, String) {
-    if !markdown.starts_with("---\n") && !markdown.starts_with("---\r\n") {
-        return (None, markdown.to_string());
+/// Return the byte offsets after the opening line, at the closing delimiter
+/// and at the body. Preserve the actual delimiter text across edits.
+pub(crate) fn frontmatter_bounds(markdown: &str) -> Option<(usize, usize, usize)> {
+    use crate::frontmatter_ops::{is_frontmatter_closing_delimiter, is_frontmatter_delimiter};
+    let mut lines = markdown.split_inclusive('\n');
+    let first = lines.next()?;
+    if !is_frontmatter_delimiter(first.trim_end_matches('\n')) {
+        return None;
     }
-
-    // `split('\n')` rather than `lines()`: the latter silently drops the
-    // document's trailing newline and any trailing blank lines, so a rejoin
-    // would rewrite the end of every note it touches.
-    let lines: Vec<&str> = crate::text::split_lines(markdown).collect();
-    if lines.len() < 2 {
-        return (None, markdown.to_string());
-    }
-
-    for (index, line) in lines.iter().enumerate().skip(1) {
-        if line.trim_end_matches('\r') == "---" {
-            let frontmatter = lines[1..index].join("\n");
-            let body = lines[(index + 1)..].join("\n");
-            return (Some(frontmatter), body);
+    let mut offset = first.len();
+    for line in lines {
+        if is_frontmatter_closing_delimiter(line.trim_end_matches('\n')) {
+            return Some((first.len(), offset, offset + line.len()));
         }
+        offset += line.len();
     }
-
-    (None, markdown.to_string())
+    None
 }
 
-pub(crate) fn join_frontmatter(frontmatter: Option<&str>, body: &str) -> String {
-    match frontmatter {
-        Some(fm) if !fm.is_empty() => format!("---\n{fm}\n---\n{body}"),
-        Some(_) => format!("---\n---\n{body}"),
-        None => body.to_string(),
+pub(crate) fn split_frontmatter(markdown: &str) -> (Option<String>, String) {
+    let Some((start, close, body)) = frontmatter_bounds(markdown) else {
+        return (None, markdown.to_owned());
+    };
+    let yaml = &markdown[start..close];
+    let yaml = yaml
+        .strip_suffix("\r\n")
+        .or_else(|| yaml.strip_suffix('\n'))
+        .unwrap_or(yaml);
+    (Some(yaml.to_owned()), markdown[body..].to_owned())
+}
+
+pub(crate) fn join_frontmatter(original: &str, frontmatter: Option<&str>, body: &str) -> String {
+    let bom = original.starts_with('\u{feff}');
+    let Some(yaml) = frontmatter else {
+        return if bom && frontmatter_bounds(original).is_some() {
+            format!("\u{feff}{body}")
+        } else {
+            body.to_owned()
+        };
+    };
+    let eol = if original
+        .split_once('\n')
+        .is_some_and(|(first, _)| first.ends_with('\r'))
+    {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    if let Some((start, close, end)) = frontmatter_bounds(original) {
+        let previous = &original[start..close];
+        let content = if previous.strip_suffix(eol) == Some(yaml)
+            || (previous.is_empty() && yaml.is_empty())
+        {
+            previous.to_owned()
+        } else {
+            format!("{}{eol}", crate::text::to_lf(yaml).replace('\n', eol))
+        };
+        return format!(
+            "{}{}{}{body}",
+            &original[..start],
+            content,
+            &original[close..end]
+        );
     }
+    let prefix = if bom { "\u{feff}" } else { "" };
+    let body = body.strip_prefix('\u{feff}').unwrap_or(body);
+    format!("{prefix}---{eol}{yaml}{eol}---{eol}{body}")
 }
 
 #[cfg(test)]

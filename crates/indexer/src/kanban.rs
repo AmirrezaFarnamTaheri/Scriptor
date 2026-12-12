@@ -182,11 +182,12 @@ pub fn move_card_in_markdown(
     let original_line = lines
         .get(line)
         .ok_or_else(|| IndexerError::InvalidQuery(format!("kanban line {line} is out of range")))?;
-    let patched_line = patch_checkbox_char(original_line, new_status).ok_or_else(|| {
-        IndexerError::InvalidQuery(format!(
-            "kanban card at line {line} no longer contains a checkbox"
-        ))
-    })?;
+    let patched_line =
+        crate::tasks::patch_checkbox_char(original_line, new_status).ok_or_else(|| {
+            IndexerError::InvalidQuery(format!(
+                "kanban card at line {line} no longer contains a checkbox"
+            ))
+        })?;
     let card_block_end = find_card_block_end(&lines, line);
     let block_len = card_block_end - line;
     let mut card_block: Vec<String> = lines.drain(line..card_block_end).collect();
@@ -294,26 +295,6 @@ fn column_ranges(markdown: &str) -> Vec<ColumnRange> {
                 .unwrap_or(lines.len()),
         })
         .collect()
-}
-
-fn patch_checkbox_char(line: &str, new_char: char) -> Option<String> {
-    let trimmed = line.trim_start();
-    let rest = trimmed
-        .strip_prefix("- ")
-        .or_else(|| trimmed.strip_prefix("* "))
-        .or_else(|| trimmed.strip_prefix("+ "))?;
-    if !rest.starts_with('[') {
-        return None;
-    }
-    let close = rest.find(']')?;
-    if close < 2 {
-        return None;
-    }
-    let indent_len = line.len() - trimmed.len();
-    let indent = &line[..indent_len];
-    let marker = &trimmed[..2];
-    let after_close = &rest[close + 1..];
-    Some(format!("{indent}{marker}[{new_char}]{after_close}"))
 }
 
 fn find_card_block_end(lines: &[String], start_line: usize) -> usize {

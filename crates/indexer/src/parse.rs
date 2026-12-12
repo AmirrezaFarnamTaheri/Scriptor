@@ -91,16 +91,7 @@ pub fn parse_note_markdown(path: &str, markdown: &str) -> ParsedNote {
     }
 }
 
-fn is_frontmatter_delimiter(line: &str) -> bool {
-    matches!(
-        line.trim_matches(|ch| ch == '\u{feff}' || ch == ' ' || ch == '\t'),
-        "---"
-    )
-}
-
-fn is_frontmatter_closing_delimiter(line: &str) -> bool {
-    matches!(line.trim(), "---" | "...")
-}
+use scriptor_vault::frontmatter_ops::{is_frontmatter_closing_delimiter, is_frontmatter_delimiter};
 
 fn split_frontmatter(markdown: &str) -> (String, String, bool, Option<String>) {
     let lines: Vec<&str> = markdown.lines().collect();
