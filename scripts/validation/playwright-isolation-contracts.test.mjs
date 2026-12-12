@@ -12,8 +12,10 @@ test('functional and visual Playwright suites use isolated ports and build direc
 
   assert.match(e2e, /SCRIPTOR_E2E_PORT \?\? 4184/)
   assert.match(visual, /SCRIPTOR_VISUAL_PORT \?\? 4185/)
-  assert.match(e2e, /--outDir dist-e2e/)
-  assert.match(visual, /--outDir dist-visual-e2e/)
+  for (const [config, directory] of [[e2e, 'dist-e2e'], [visual, 'dist-visual-e2e']]) {
+    const target = '--outDir ' + directory + '/${serverPort}'
+    assert.equal(config.split(target).length - 1, 2, 'build and preview must share a port-specific directory')
+  }
   assert.match(e2e, /reuseExistingServer: false/)
   assert.match(visual, /reuseExistingServer: false/)
 })
