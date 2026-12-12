@@ -186,3 +186,26 @@ test('forged or modified prepared payloads cannot be committed', () => {
   assert.throws(() => owner.commitPrepared(stage), /prepared|identity|payload/i)
   assert.equal(owner.value, 'safe')
 })
+
+test('an oversized undo is rejected before the active text changes', () => {
+  const { owner } = seed('x'.repeat(300_000))
+  owner.change(0, 300_000, '')
+  assert.throws(() => owner.undo(), /update|size/i)
+  assert.equal(owner.value, '')
+  owner.change(0, 0, 'next')
+  assert.ok(owner.undo())
+  assert.equal(owner.value, '')
+  owner.close()
+})
+
+test('a concurrent remote edit cannot strand a staged change beyond the document limit', () => {
+  const { owner, updates } = seed('x'.repeat(2 * 1024 * 1024 - 1))
+  const bob = join('bob', updates)
+  const staged = owner.prepareChange(0, 0, 'a')
+  assert.ok(staged)
+  assert.throws(() => owner.applyRemote(bob.change(0, 0, 'b'), sender('bob')), /document|size|limit/i)
+  owner.commitPrepared(staged)
+  assert.equal(owner.value.length, 2 * 1024 * 1024)
+  owner.close()
+  bob.close()
+})

@@ -177,3 +177,21 @@ test('relay requires regular, unshared SQLite files before startup', () => withS
     rmSync(file)
   }
 }))
+
+test('only the original bootstrap can be replayed as room creation', () => withStore(dir => {
+  const store = new RelayRoomStore(dir)
+  try {
+    create(store)
+    const later = update('alice', 2)
+    append(store, 'alice', later)
+    assert.throws(() => create(store, later), /bootstrap/)
+    assert.equal(create(store).duplicate, true)
+  } finally { store.close() }
+}))
+
+test('a structurally valid but incompatible room table fails at startup', () => withStore(dir => {
+  const db = new DatabaseSync(join(dir, 'rooms.sqlite'))
+  db.exec('CREATE TABLE rooms (room_id TEXT PRIMARY KEY)')
+  db.close()
+  assert.throws(() => new RelayRoomStore(dir), /schema/)
+}))

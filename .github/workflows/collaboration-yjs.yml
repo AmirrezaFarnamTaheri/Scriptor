@@ -2,24 +2,17 @@ name: Collaboration Yjs convergence tests
 
 on:
   push:
-    branches:
-      - feat/collaboration-yjs-convergence-2026-11-14
-    paths:
-      - 'src/lib/liveCollaborationYjs*'
-      - 'src/lib/liveCollaborationDurableSession*'
+    branches: [main]
+    paths: &watched
       - 'src/bridge/commands/liveCollaboration.ts'
-      - 'services/collaboration-relay/test/yjs-wss.test.mjs'
+      - 'services/collaboration-relay/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - '.github/workflows/collaboration-yjs.yml'
+      - 'src/lib/liveCollaboration*.ts'
+      - 'pnpm-workspace.yaml'
   pull_request:
-    paths:
-      - 'src/lib/liveCollaborationYjs*'
-      - 'src/lib/liveCollaborationDurableSession*'
-      - 'services/collaboration-relay/test/yjs-wss.test.mjs'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/collaboration-yjs.yml'
+    paths: *watched
 
 permissions:
   contents: read
@@ -35,6 +28,9 @@ jobs:
     steps:
       - name: Checkout exact ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Configure pinned pnpm
         run: |
           corepack enable

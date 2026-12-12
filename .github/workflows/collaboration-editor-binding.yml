@@ -2,10 +2,8 @@ name: Collaboration editor binding verification
 
 on:
   push:
-    branches:
-      - feat/collaboration-editor-native-2026-11-15
-    paths:
-      - 'src/lib/liveCollaboration*'
+    branches: [main]
+    paths: &watched
       - 'src/hooks/useWorkspaceEditor.ts'
       - 'scripts/validation/note-persistence-race.test.mjs'
       - 'scripts/validation/collaboration-editor-history.test.mjs'
@@ -15,18 +13,13 @@ on:
       - 'packages/editor/src/collaboration-port.ts'
       - 'packages/editor/package.json'
       - '.github/workflows/collaboration-editor-binding.yml'
+      - 'src/lib/liveCollaboration*.ts'
+      - 'src/bridge/commands/liveCollaboration.ts'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
   pull_request:
-    paths:
-      - 'src/lib/liveCollaboration*'
-      - 'src/hooks/useWorkspaceEditor.ts'
-      - 'scripts/validation/note-persistence-race.test.mjs'
-      - 'scripts/validation/collaboration-editor-history.test.mjs'
-      - 'src/components/editor/MonacoMarkdownEditor.tsx'
-      - 'src/components/shell/EditorWorkspace.tsx'
-      - 'packages/editor/src/codemirror.tsx'
-      - 'packages/editor/src/collaboration-port.ts'
-      - 'packages/editor/package.json'
-      - '.github/workflows/collaboration-editor-binding.yml'
+    paths: *watched
 
 permissions:
   contents: read
@@ -42,6 +35,9 @@ jobs:
     steps:
       - name: Checkout exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Configure pinned pnpm
         run: |
           corepack enable

@@ -291,11 +291,18 @@ fn acknowledge(
 }
 
 async fn read_auth_frame(socket: &mut WebSocket) -> Result<Value, String> {
-    let next = tokio::time::timeout(Duration::from_secs(15), socket.try_next())
-        .await
-        .map_err(|_| "Timed out authenticating collaboration relay")?
-        .map_err(|_| "Relay connection ended during authentication")?
-        .ok_or("Relay disconnected before authentication")?;
+    let next = tokio::time::timeout(Duration::from_secs(15), async {
+        loop {
+            match socket.try_next().await {
+                Ok(Some(Message::Ping(_) | Message::Pong(_))) => continue,
+                other => return other,
+            }
+        }
+    })
+    .await
+    .map_err(|_| "Timed out authenticating collaboration relay")?
+    .map_err(|_| "Relay connection ended during authentication")?
+    .ok_or("Relay disconnected before authentication")?;
     parse_frame(next)
 }
 
@@ -318,10 +325,39 @@ async fn send_json(socket: &mut WebSocket, value: Value) -> Result<(), String> {
     if encoded.len() > MAX_RELAY_FRAME_BYTES {
         return Err("Outbound collaboration relay frame too large".into());
     }
-    socket
-        .send(Message::Text(encoded))
+    tokio::time::timeout(Duration::from_secs(15), socket.send(Message::Text(encoded)))
         .await
+        .map_err(|_| "Relay write timed out")?
         .map_err(|_| "Unable to transmit collaboration relay data".into())
+}
+
+// Drop the entire socket future on cancellation, including a stalled upgrade,
+// authentication read or write. The journal and note lock then release together.
+async fn while_connected<T>(
+    lease: &LiveSessionLease,
+    generation: u64,
+    operation: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+    tokio::pin!(operation);
+    loop {
+        if !still_live(lease, generation) {
+            return Err("Collaboration relay stopped".into());
+        }
+        tokio::select! {
+            result = &mut operation => return result,
+            _ = tokio::time::sleep(Duration::from_millis(100)) => {}
+        }
+    }
+}
+
+fn retire_generation(lease: &LiveSessionLease, generation: u64) -> bool {
+    let mut inbox = lock_recover(&lease.relay_inbox, "collaboration verified inbox");
+    if !still_live(lease, generation) {
+        return false;
+    }
+    lease.relay_active.store(false, Ordering::Release);
+    inbox.clear();
+    true
 }
 
 fn still_live(lease: &LiveSessionLease, generation: u64) -> bool {
@@ -395,7 +431,7 @@ async fn relay_background(
     lease: LiveSessionLease,
     session_id: String,
     generation: u64,
-    role: String,
+    mut role: String,
 ) -> Result<(), String> {
     let mut active = event(&session_id, &lease.scope, "connected");
     active.role = Some(role.clone());
@@ -404,6 +440,7 @@ async fn relay_background(
     let mut cursor = 0u64;
     let mut sent_through = 0u64;
     let mut in_flight = BTreeMap::<u64, String>::new();
+    let mut last_ack_progress = tokio::time::Instant::now();
     let mut ticker = tokio::time::interval(Duration::from_millis(250));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     send_json(
@@ -420,6 +457,9 @@ async fn relay_background(
             _ = ticker.tick() => {
                 if !still_live(&lease, generation) {
                     break;
+                }
+                if !in_flight.is_empty() && last_ack_progress.elapsed() >= Duration::from_secs(60) {
+                    return Err("Relay acknowledgements stalled. Reconnect to retry pending edits.".into());
                 }
                 if role != "viewer" && in_flight.len() < MAX_IN_FLIGHT {
                     let pending = {
@@ -442,6 +482,7 @@ async fn relay_background(
                         });
                         send_json(&mut socket, json!({"type":"update","update":update})).await?;
                         sent_through = client_seq;
+                        if in_flight.is_empty() { last_ack_progress = tokio::time::Instant::now(); }
                         in_flight.insert(client_seq, record.message_id);
                     }
                 }
@@ -450,8 +491,18 @@ async fn relay_background(
                 let received = incoming
                     .map_err(|_| "Authenticated relay connection failed")?
                     .ok_or("Authenticated relay disconnected")?;
+                // Tungstenite queues the automatic pong when polling the stream.
+                if matches!(received, Message::Ping(_) | Message::Pong(_)) {
+                    continue;
+                }
                 let frame = parse_frame(received)?;
                 match frame.get("type").and_then(Value::as_str) {
+                    Some("ready") => {
+                        role = role_from_ready(&frame, &lease.scope)?;
+                        let mut changed = event(&session_id, &lease.scope, "connected");
+                        changed.role = Some(role.clone());
+                        let _ = app.emit(WIRE_EVENT, changed);
+                    }
                     Some("update") => {
                         let verified = take_authenticated_update(&frame, &lease.scope, &session_id)?;
                         publish_authenticated_update(&app, &lease, &session_id, generation, verified).await?;
@@ -463,6 +514,7 @@ async fn relay_background(
                             return Err("Relay synchronization page exceeds the bound".into());
                         }
                         let mut page_end = cursor;
+                        let mut verified_page = Vec::with_capacity(list.len());
                         for item in list {
                             let verified = take_authenticated_update(item, &lease.scope, &session_id)?;
                             let next = verified.cursor.ok_or("Missing remote cursor")?;
@@ -470,12 +522,15 @@ async fn relay_background(
                                 return Err("Relay returned an out-of-order synchronization cursor".into());
                             }
                             page_end = next;
-                            publish_authenticated_update(&app, &lease, &session_id, generation, verified).await?;
+                            verified_page.push(verified);
                         }
                         let next_cursor = frame.get("nextCursor").and_then(Value::as_u64)
                             .ok_or("Relay synchronization page omitted its cursor")?;
                         if next_cursor != page_end {
                             return Err("Relay synchronization page cursor mismatch".into());
+                        }
+                        for verified in verified_page {
+                            publish_authenticated_update(&app, &lease, &session_id, generation, verified).await?;
                         }
                         cursor = page_end;
                         // Encoded frame limits can cut a page short before the row limit.
@@ -487,6 +542,7 @@ async fn relay_background(
                     }
                     Some("ack") => {
                         let receipt = acknowledge(&frame, &mut in_flight, &lease.scope, &session_id)?;
+                        last_ack_progress = tokio::time::Instant::now();
                         let _ = app.emit(WIRE_EVENT, receipt);
                     }
                     Some("revoked") => {
@@ -533,16 +589,24 @@ pub async fn collaboration_live_connect(
         Some(&consent_scope(&lease.scope, &endpoint_url)),
         Some(&lease.scope.vault_id),
     )?;
-    if lease
-        .relay_active
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return Err("Native collaboration relay is already active for this note".into());
-    }
-    let generation = lease.relay_generation.fetch_add(1, Ordering::AcqRel) + 1;
-    lock_recover(&lease.relay_inbox, "collaboration verified inbox").clear();
-    let authentication = async {
+    // Approval may have outlived the note lease. Reserve under the same map
+    // lock as stop, and serialize generation changes with inbox retirement.
+    let generation = {
+        let leases = lock_recover(&state.live_collaboration_sessions, "collaboration leases");
+        let current = lease_for(&leases, &session_id, &expected_vault_id)?;
+        if !std::sync::Arc::ptr_eq(&lease.relay_active, &current.relay_active) {
+            return Err("Collaboration lease changed during approval".into());
+        }
+        let mut inbox = lock_recover(&lease.relay_inbox, "collaboration verified inbox");
+        if lease.relay_active.load(Ordering::Acquire) {
+            return Err("Native collaboration relay is already active for this note".into());
+        }
+        inbox.clear();
+        let next = lease.relay_generation.fetch_add(1, Ordering::AcqRel) + 1;
+        lease.relay_active.store(true, Ordering::Release);
+        next
+    };
+    let authentication = while_connected(&lease, generation, async {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
             .redirect(reqwest::redirect::Policy::none())
@@ -587,7 +651,19 @@ pub async fn collaboration_live_connect(
             .get("challenge")
             .and_then(Value::as_str)
             .ok_or("Missing scoped relay challenge")?;
-        let signature = sign_relay_challenge(&lease.scope, signed_challenge)?;
+        if !still_live(&lease, generation) {
+            return Err("Collaboration stopped before signing".into());
+        }
+        let signing_scope = lease.scope.clone();
+        let challenge_text = signed_challenge.to_owned();
+        let signature = tauri::async_runtime::spawn_blocking(move || {
+            sign_relay_challenge(&signing_scope, &challenge_text)
+        })
+        .await
+        .map_err(|_| "Collaboration signing interrupted")??;
+        if !still_live(&lease, generation) {
+            return Err("Collaboration stopped before proof submission".into());
+        }
         send_json(
             &mut socket,
             json!({
@@ -601,14 +677,12 @@ pub async fn collaboration_live_connect(
             return Err("Collaboration session ended before relay joined".into());
         }
         Ok::<_, String>((socket, role))
-    }
+    })
     .await;
     let (socket, role) = match authentication {
         Ok(ready) => ready,
         Err(error) => {
-            if lease.relay_generation.load(Ordering::Acquire) == generation {
-                lease.relay_active.store(false, Ordering::Release);
-            }
+            retire_generation(&lease, generation);
             return Err(error);
         }
     };
@@ -616,24 +690,20 @@ pub async fn collaboration_live_connect(
     let background_session_id = session_id.clone();
     let background_role = role.clone();
     tauri::async_runtime::spawn(async move {
-        let result = relay_background(
-            socket,
-            app.clone(),
-            background_lease.clone(),
-            background_session_id.clone(),
+        let result = while_connected(
+            &background_lease,
             generation,
-            background_role,
+            relay_background(
+                socket,
+                app.clone(),
+                background_lease.clone(),
+                background_session_id.clone(),
+                generation,
+                background_role,
+            ),
         )
         .await;
-        if still_live(&background_lease, generation) {
-            background_lease
-                .relay_active
-                .store(false, Ordering::Release);
-            lock_recover(
-                &background_lease.relay_inbox,
-                "collaboration verified inbox",
-            )
-            .clear();
+        if retire_generation(&background_lease, generation) {
             let kind = if result.is_ok() {
                 "disconnected"
             } else {
@@ -662,9 +732,10 @@ pub fn collaboration_live_disconnect(
         let leases = lock_recover(&state.live_collaboration_sessions, "collaboration leases");
         lease_for(&leases, &session_id, &expected_vault_id)?
     };
+    let mut inbox = lock_recover(&lease.relay_inbox, "collaboration verified inbox");
     let was_active = lease.relay_active.swap(false, Ordering::AcqRel);
     lease.relay_generation.fetch_add(1, Ordering::AcqRel);
-    lock_recover(&lease.relay_inbox, "collaboration verified inbox").clear();
+    inbox.clear();
     Ok(was_active)
 }
 
@@ -681,6 +752,38 @@ mod tests {
             peer_id: "alice".into(),
             note_path: "notes/owned.md".into(),
         }
+    }
+
+    #[test]
+    fn retired_worker_cannot_disconnect_replacement_or_clear_its_tickets() {
+        use super::super::collaboration_live_journal::LocalJournal;
+        use scriptor_vault::{RelativeVaultPath, VaultRoot, write::LiveNoteOwner};
+        use std::sync::{
+            Arc, Mutex,
+            atomic::{AtomicBool, AtomicU64},
+        };
+
+        let temp = tempfile::tempdir().unwrap();
+        let root = VaultRoot::open(temp.path()).unwrap();
+        let bound = scope();
+        let path = RelativeVaultPath::parse(&bound.note_path).unwrap();
+        let mut inbox = VerifiedRemoteInbox::default();
+        let mut update = event("session", &bound, "remote_update");
+        update.payload = Some("AQID".into());
+        inbox.record("current".into(), 2, update).unwrap();
+        let lease = LiveSessionLease {
+            scope: bound,
+            journal: Arc::new(Mutex::new(LocalJournal::open(root.root()).unwrap())),
+            projection_owner: Arc::new(LiveNoteOwner::claim(&root, &path).unwrap()),
+            relay_generation: Arc::new(AtomicU64::new(2)),
+            relay_active: Arc::new(AtomicBool::new(true)),
+            relay_inbox: Arc::new(Mutex::new(inbox)),
+        };
+        assert!(!retire_generation(&lease, 1));
+        assert!(still_live(&lease, 2));
+        assert!(lease.relay_inbox.lock().unwrap().take("current", 2).is_ok());
+        assert!(retire_generation(&lease, 2));
+        assert!(!still_live(&lease, 2));
     }
 
     #[test]

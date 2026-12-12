@@ -81,6 +81,7 @@ test('staging does not mutate the active document before a durable native receip
   store.unblock()
   const outgoing = await saved
   assert.ok(outgoing)
+  assert.equal(outgoing.clientSeq, 2, 'the owner must not collide with its seed')
   assert.equal(session.value, 'base prepared')
   assert.equal(session.pendingForRelay().length, 1)
   assert.equal(session.pendingForRelay()[0].messageId, outgoing.messageId)
@@ -274,7 +275,7 @@ test('a failed view cannot interrupt publication or leave the session stuck', as
   await session.edit(4, 4, '!')
   await session.edit(5, 5, '?')
   assert.deepEqual(values, ['base!', 'base!?'])
-  assert.deepEqual(session.pendingForRelay().map(x => x.clientSeq), [1, 2])
+  assert.deepEqual(session.pendingForRelay().map(x => x.clientSeq), [2, 3])
   await session.close()
 })
 
@@ -289,4 +290,18 @@ test('failed native lease revocation can retry without reopening the document', 
   assert.equal(session.ready, false)
   await Promise.all([session.close(), session.close()])
   assert.equal(calls, 2)
+})
+
+test('a recovered projection source must match the entire native lease', async () => {
+  const { owner } = initial()
+  const session = new DurableCollaborationSession(scope(), 'lease_1', new FakeJournal(), owner)
+  assert.equal(session.ownsLease(scope(), 'lease_1'), false)
+  await session.restore()
+  assert.equal(session.ownsLease(scope(), 'lease_1'), true)
+  assert.equal(session.ownsLease(scope(), 'lease_2'), false)
+  for (const mismatch of [{ notePath: 'another.md' }, { epoch: 2 }, { roomId: 'other' }, { peerId: 'bob' }]) {
+    assert.equal(session.ownsLease({ ...scope(), ...mismatch }, 'lease_1'), false)
+  }
+  await session.close()
+  assert.equal(session.ownsLease(scope(), 'lease_1'), false)
 })

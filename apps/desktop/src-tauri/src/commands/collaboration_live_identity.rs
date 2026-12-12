@@ -15,7 +15,8 @@ use sha2::{Digest, Sha256};
 
 use super::collaboration_live_journal::JournalScope;
 
-const MAX_CHALLENGE_BYTES: usize = 512;
+// Three 160-byte identifiers plus protocol, epoch, nonce, ticket and expiry.
+const MAX_CHALLENGE_BYTES: usize = 640;
 const SPKI_ED25519_PREFIX: [u8; 12] = [
     0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
 ];
@@ -33,6 +34,8 @@ fn account_for_scope(scope: &JournalScope) -> String {
 
 fn load_or_generate(scope: &JournalScope) -> Result<Ed25519KeyPair, String> {
     scope.validate()?;
+    static KEY_CREATION: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = crate::state::lock_recover(&KEY_CREATION, "collaboration identity");
     let account = account_for_scope(scope);
     if let Some(stored) = keychain_get(&account).map_err(|error| error.to_string())? {
         let encoded = stored
@@ -178,6 +181,23 @@ mod tests {
         UnparsedPublicKey::new(&ED25519, pair.public_key().as_ref())
             .verify(b"sample challenge", signature.as_ref())
             .unwrap();
+    }
+
+    #[test]
+    fn challenge_supports_maximum_identity_lengths() {
+        let mut identity = scope();
+        identity.room_id = "r".repeat(160);
+        identity.document_id = "d".repeat(160);
+        identity.peer_id = "p".repeat(160);
+        let challenge = format!(
+            "scriptor.live.auth.v1\n{}\n{}\n3\n{}\n{}\n{}\n101000",
+            identity.room_id,
+            identity.document_id,
+            identity.peer_id,
+            "B".repeat(32),
+            "A".repeat(43)
+        );
+        assert!(validate_relay_challenge(&identity, &challenge, 100_000).is_ok());
     }
 
     #[test]

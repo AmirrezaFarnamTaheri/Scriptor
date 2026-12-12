@@ -8,8 +8,7 @@ use std::sync::{
 
 use base64::Engine as _;
 use scriptor_vault::{
-    RelativeVaultPath, SaveNoteOptions, SaveNoteOutput, VaultUpdateLock, content_hash, read_note,
-    save_note_with_options, try_lock_vault_update,
+    RelativeVaultPath, SaveNoteOutput, content_hash, read_note, write::LiveNoteOwner,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -28,7 +27,7 @@ pub(crate) struct LiveSessionLease {
     pub(crate) journal: Arc<Mutex<LocalJournal>>,
     /// Lifetime-held OS lock prevents a second installed Scriptor from claiming
     /// this note's canonical file projection; released only with final lease.
-    pub(crate) _projection_owner: Arc<VaultUpdateLock>,
+    pub(crate) projection_owner: Arc<LiveNoteOwner>,
     pub(crate) relay_generation: Arc<AtomicU64>,
     pub(crate) relay_active: Arc<AtomicBool>,
     pub(crate) relay_inbox: Arc<Mutex<VerifiedRemoteInbox>>,
@@ -70,7 +69,8 @@ pub struct LivePendingUpdate {
 }
 
 fn scope_owns_note(scope: &JournalScope, vault_id: &str, note_path: &str) -> bool {
-    scope.vault_id == vault_id && scope.note_path == note_path
+    scope.vault_id == vault_id
+        && RelativeVaultPath::parse(note_path).is_ok_and(|path| path.as_str() == scope.note_path)
 }
 
 /// Prevent normal autosave/daemon writes from racing a native collaborative
@@ -132,13 +132,14 @@ pub fn collaboration_live_start(
     } = request;
     let session = active_session(&state)?;
     super::vault::validate_expected_vault(&session.descriptor.id, Some(&expected_vault_id))?;
+    let relative = RelativeVaultPath::parse(&note_path).map_err(|error| error.to_string())?;
     let scope = JournalScope {
         vault_id: session.descriptor.id.clone(),
         room_id,
         document_id,
         epoch,
         peer_id,
-        note_path,
+        note_path: relative.to_string(),
     };
     scope.validate()?;
     {
@@ -147,9 +148,6 @@ pub fn collaboration_live_start(
             return Err("Local collaboration session limit reached".into());
         }
     }
-    let relative = RelativeVaultPath::parse(&scope.note_path).map_err(|error| error.to_string())?;
-    let document =
-        read_note(&scope.vault_id, &session.root, &relative).map_err(|error| error.to_string())?;
     require_sensitive_operation(
         &state,
         &authorization_token,
@@ -157,18 +155,11 @@ pub fn collaboration_live_start(
         Some(&approval_scope(&scope)),
         Some(&scope.vault_id),
     )?;
+    let file_owner =
+        LiveNoteOwner::claim(&session.root, &relative).map_err(|error| error.to_string())?;
+    let document =
+        read_note(&scope.vault_id, &session.root, &relative).map_err(|error| error.to_string())?;
     let mut journal = LocalJournal::open(session.root.root())?;
-    let begin = journal.begin(&scope, &document.metadata.content_hash)?;
-    let ownership_key = scriptor_vault::hash::path_hash(&scope.note_path);
-    let ownership_target = session
-        .root
-        .root()
-        .join(".scriptor")
-        .join("collaboration")
-        .join(format!("live-owner-{ownership_key}"));
-    let file_owner = try_lock_vault_update(&ownership_target)
-        .map_err(|error| error.to_string())?
-        .ok_or("Another Scriptor process already owns this live note's file projection")?;
     let session_id = Uuid::new_v4().to_string();
     let mut leases = lock_recover(&state.live_collaboration_sessions, "collaboration leases");
     if leases.len() >= MAX_LOCAL_SESSIONS {
@@ -180,12 +171,13 @@ pub fn collaboration_live_start(
     {
         return Err("Live collaboration already has an owner for this note".into());
     }
+    let begin = journal.begin(&scope, &document.metadata.content_hash)?;
     leases.insert(
         session_id.clone(),
         LiveSessionLease {
             scope,
             journal: Arc::new(Mutex::new(journal)),
-            _projection_owner: Arc::new(file_owner),
+            projection_owner: Arc::new(file_owner),
             relay_generation: Arc::new(AtomicU64::new(0)),
             relay_active: Arc::new(AtomicBool::new(false)),
             relay_inbox: Arc::new(Mutex::new(VerifiedRemoteInbox::default())),
@@ -320,6 +312,7 @@ pub fn collaboration_live_project(
     session_id: String,
     markdown: String,
     expected_content_hash: String,
+    recover_exact_hash: Option<String>,
 ) -> Result<SaveNoteOutput, String> {
     if markdown.len() > 2 * 1024 * 1024
         || expected_content_hash.len() != 64
@@ -336,24 +329,38 @@ pub fn collaboration_live_project(
         lease_for(&leases, &session_id, &expected_vault_id)?
     };
     let mut journal = lock_recover(&lease.journal, "collaboration local journal");
-    if journal.projected_baseline(&lease.scope)? != expected_content_hash {
-        return Err("Collaboration projection baseline changed; refusing stale overwrite".into());
-    }
+    let baseline = journal.projected_baseline(&lease.scope)?;
     let relative =
         RelativeVaultPath::parse(&lease.scope.note_path).map_err(|error| error.to_string())?;
     let current = read_note(&lease.scope.vault_id, &session.root, &relative)
         .map_err(|error| error.to_string())?;
     let next_hash = content_hash(&markdown);
+    if let Some(observed) = recover_exact_hash
+        && (observed != next_hash || current.metadata.content_hash != observed)
+    {
+        return Err("Collaboration recovery requires exact disk and canonical content".into());
+    }
+    if baseline != expected_content_hash {
+        if baseline == next_hash && current.metadata.content_hash == next_hash {
+            return Ok(SaveNoteOutput {
+                metadata: current.metadata,
+                previous_content_hash: Some(expected_content_hash),
+                dry_run: false,
+            });
+        }
+        return Err("Collaboration projection baseline changed; refusing stale overwrite".into());
+    }
     let receipt = if current.metadata.content_hash == expected_content_hash {
-        save_note_with_options(
-            &lease.scope.vault_id,
-            &session.root,
-            &relative,
-            &markdown,
-            Some(&expected_content_hash),
-            SaveNoteOptions { dry_run: false },
-        )
-        .map_err(|error| error.to_string())?
+        lease
+            .projection_owner
+            .project(
+                &lease.scope.vault_id,
+                &session.root,
+                &relative,
+                &markdown,
+                &expected_content_hash,
+            )
+            .map_err(|error| error.to_string())?
     } else if current.metadata.content_hash == next_hash {
         // Idempotent restart recovery. The file is byte-identical to the
         // requested projection, so advancing the baseline cannot overwrite

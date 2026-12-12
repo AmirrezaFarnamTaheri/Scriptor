@@ -1,6 +1,6 @@
 //! Crash-safe, vault-scoped outbox for opaque local CRDT operations.
-//! No renderer-callable acknowledgement API: only a future native, authenticated
-//! relay transport may remove or confirm locally durable operations.
+//! Relay delivery and local recovery are separate. A network acknowledgement
+//! alone does not establish a recoverable local checkpoint.
 use std::fs::{self, OpenOptions};
 use std::path::Path;
 #[cfg(test)]
@@ -88,51 +88,65 @@ pub(crate) struct LocalJournal {
 fn create_private_directory(path: &Path, private: bool) -> Result<(), String> {
     #[cfg(not(unix))]
     let _ = private;
-    match fs::symlink_metadata(path) {
-        Ok(metadata) => {
-            if !metadata.is_dir() || metadata.file_type().is_symlink() {
-                return Err("Collaboration storage path is not a real directory".into());
-            }
-            #[cfg(unix)]
-            if private && metadata.permissions().mode() & 0o077 != 0 {
-                return Err("Collaboration storage directory is not private".into());
-            }
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            #[cfg(unix)]
-            let mut builder = fs::DirBuilder::new();
-            #[cfg(not(unix))]
-            let builder = fs::DirBuilder::new();
-            #[cfg(unix)]
-            builder.mode(0o700);
-            builder.create(path).map_err(|error| error.to_string())?;
-        }
-        Err(error) => return Err(error.to_string()),
+    #[cfg(unix)]
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(not(unix))]
+    let builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    builder.mode(0o700);
+    if let Err(error) = builder.create(path)
+        && error.kind() != std::io::ErrorKind::AlreadyExists
+    {
+        return Err(error.to_string());
+    }
+    let metadata = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err("Collaboration storage path is not a real directory".into());
+    }
+    #[cfg(unix)]
+    if private && metadata.permissions().mode() & 0o077 != 0 {
+        return Err("Collaboration storage directory is not private".into());
     }
     Ok(())
 }
 
-fn create_private_database(path: &Path) -> Result<(), String> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) => {
-            if !metadata.is_file() || metadata.file_type().is_symlink() {
-                return Err("Collaboration journal cannot be a symlink or special file".into());
-            }
-            #[cfg(unix)]
-            if metadata.permissions().mode() & 0o077 != 0 {
-                return Err("Collaboration journal file is not private".into());
-            }
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            let mut options = OpenOptions::new();
-            options.write(true).create_new(true);
-            #[cfg(unix)]
-            options.mode(0o600);
-            options.open(path).map_err(|error| error.to_string())?;
-        }
+fn validate_database_file(path: &Path) -> Result<bool, String> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.to_string()),
+    };
+    if !metadata.is_file() || metadata.file_type().is_symlink() {
+        return Err("Collaboration journal cannot be a symlink or special file".into());
     }
-    Ok(())
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if metadata.permissions().mode() & 0o077 != 0 || metadata.nlink() != 1 {
+            return Err("Collaboration journal file is not private".into());
+        }
+    }
+    Ok(true)
+}
+
+fn create_private_database(path: &Path) -> Result<(), String> {
+    if validate_database_file(path)? {
+        return Ok(());
+    }
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    match options.open(path) {
+        Ok(_) => Ok(()),
+        Err(error)
+            if error.kind() == std::io::ErrorKind::AlreadyExists
+                && validate_database_file(path)? =>
+        {
+            Ok(())
+        }
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 impl LocalJournal {
@@ -143,6 +157,13 @@ impl LocalJournal {
         let journal_directory = scriptor.join("collaboration");
         create_private_directory(&journal_directory, true)?;
         let path = journal_directory.join("local-updates.sqlite");
+        for name in [
+            "local-updates.sqlite-wal",
+            "local-updates.sqlite-shm",
+            "local-updates.sqlite-journal",
+        ] {
+            validate_database_file(&journal_directory.join(name))?;
+        }
         create_private_database(&path)?;
         let connection = Connection::open(&path).map_err(|error| error.to_string())?;
         connection
@@ -185,7 +206,17 @@ impl LocalJournal {
                     UNIQUE(vault_id,room_id,document_id,epoch,peer_id,client_seq),
                     FOREIGN KEY(vault_id,room_id,document_id,epoch)
                         REFERENCES documents(vault_id,room_id,document_id,epoch)
-                );",
+                );
+                CREATE TABLE IF NOT EXISTS journal_bytes (
+                    vault_id TEXT NOT NULL, room_id TEXT NOT NULL, document_id TEXT NOT NULL,
+                    epoch INTEGER NOT NULL, total INTEGER NOT NULL CHECK(total >= 0),
+                    PRIMARY KEY(vault_id,room_id,document_id,epoch)
+                );
+                CREATE TRIGGER IF NOT EXISTS journal_track_insert AFTER INSERT ON pending_updates
+                BEGIN
+                    UPDATE journal_bytes SET total=total+length(NEW.payload)
+                    WHERE vault_id=NEW.vault_id AND room_id=NEW.room_id AND document_id=NEW.document_id AND epoch=NEW.epoch;
+                END;",
             )
             .map_err(|error| error.to_string())?;
         Ok(Self {
@@ -328,9 +359,24 @@ impl LocalJournal {
                 locally_durable: true,
             });
         }
+        // Older journals have no counter. Backfill once under BEGIN IMMEDIATE.
+        tx.execute(
+            "INSERT OR IGNORE INTO journal_bytes SELECT ?1,?2,?3,?4,
+                (SELECT COALESCE(SUM(LENGTH(payload)),0) FROM pending_updates WHERE
+                    vault_id=?1 AND room_id=?2 AND document_id=?3 AND epoch=?4)
+                WHERE NOT EXISTS (SELECT 1 FROM journal_bytes WHERE
+                    vault_id=?1 AND room_id=?2 AND document_id=?3 AND epoch=?4)",
+            params![
+                scope.vault_id,
+                scope.room_id,
+                scope.document_id,
+                scope.epoch as i64
+            ],
+        )
+        .map_err(|error| error.to_string())?;
         let pending_bytes: i64 = tx
             .query_row(
-                "SELECT COALESCE(SUM(LENGTH(payload)),0) FROM pending_updates WHERE
+                "SELECT total FROM journal_bytes WHERE
                     vault_id=?1 AND room_id=?2 AND document_id=?3 AND epoch=?4",
                 params![
                     scope.vault_id,
@@ -622,6 +668,43 @@ mod tests {
         changed = s.clone();
         changed.room_id = "bad/id".into();
         assert!(journal.begin(&changed, hash()).is_err());
+    }
+
+    #[test]
+    fn quota_counts_old_and_new_updates_but_not_retries() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut journal = LocalJournal::open(dir.path()).unwrap();
+        let s = scope();
+        journal.begin(&s, hash()).unwrap();
+        journal.append(&s, hash(), "one", 1, &[1, 2]).unwrap();
+        journal
+            .connection
+            .execute("DELETE FROM journal_bytes", [])
+            .unwrap();
+        journal.append(&s, hash(), "two", 2, &[3]).unwrap();
+        journal.append(&s, hash(), "two", 2, &[3]).unwrap();
+        let total: i64 = journal
+            .connection
+            .query_row("SELECT total FROM journal_bytes", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(total, 3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_linked_sidecars_before_open() {
+        let dir = tempfile::tempdir().unwrap();
+        drop(LocalJournal::open(dir.path()).unwrap());
+        let target = dir.path().join("unrelated");
+        fs::write(&target, b"preserve").unwrap();
+        std::os::unix::fs::symlink(
+            &target,
+            dir.path()
+                .join(".scriptor/collaboration/local-updates.sqlite-wal"),
+        )
+        .unwrap();
+        assert!(LocalJournal::open(dir.path()).is_err());
+        assert_eq!(fs::read(target).unwrap(), b"preserve");
     }
 
     #[test]

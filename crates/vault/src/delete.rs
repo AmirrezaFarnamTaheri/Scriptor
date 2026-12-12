@@ -41,6 +41,7 @@ pub(crate) fn delete_note_guarded_locked(
     path: &RelativeVaultPath,
     expected_content_hash: Option<&str>,
 ) -> Result<DeleteNoteOutput, VaultError> {
+    crate::write::check_note_owner(root, path)?;
     let absolute = root.resolve_relative(path)?;
     if !absolute.is_file() {
         return Err(VaultError::NoteNotFound(path.to_string()));

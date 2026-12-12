@@ -166,3 +166,12 @@ test('disconnect releases the only pending challenge and rejected sockets handle
     login(hub, 'bob', bob)
   } finally { hub.close() }
 }))
+
+test('a connected viewer receives the new authenticated role on promotion and demotion', () => harness(({ hub }) => {
+  const owner = login(hub, 'alice', alice)
+  const viewer = login(hub, 'carol', carol)
+  for (const role of ['editor', 'viewer']) {
+    owner.receive({ type: 'grant', targetPeerId: 'carol', role })
+    assert.deepEqual(viewer.last('ready'), { type: 'ready', role, scope: { ...room, peerId: 'carol' } })
+  }
+}))

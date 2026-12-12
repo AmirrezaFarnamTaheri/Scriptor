@@ -173,7 +173,7 @@ export class RelaySessionHub {
           authenticated.epoch !== session.scope.epoch) throw new Error('Challenge crossed sessions')
       const role = this.#store.getRole(session.scope)
       const key = this.#store.getRegisteredKey(session.scope)
-      if (!role || !key) throw new Error('Authorization revoked')
+      if (!role || !key || key !== authenticated.registeredKey) throw new Error('Authorization revoked')
       session.key = key
       session.challengeId = null
       session.phase = 'ready'
@@ -228,7 +228,10 @@ export class RelaySessionHub {
       this.#send(session, { type: 'granted', peerId: receipt.peerId, role: receipt.role, durable: true })
       for (const other of this.#readyPeers(session)) {
         if (other.scope.peerId !== receipt.peerId) continue
-        try { this.#currentRole(other) }
+        try {
+          const updated = this.#currentRole(other)
+          this.#send(other, { type: 'ready', role: updated, scope: other.scope })
+        }
         catch { this.#send(other, { type: 'revoked' }); this.#reject(other) }
       }
       return

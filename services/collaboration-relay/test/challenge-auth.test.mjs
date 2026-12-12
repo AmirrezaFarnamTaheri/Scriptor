@@ -15,7 +15,7 @@ test('a registered Ed25519 signer proves room, document, epoch and peer identity
   const broker = new PeerChallengeBroker({ lookupRegisteredKey })
   const issued = broker.issue(scope)
   const identity = broker.verify({ challengeId: issued.challengeId, signature: signed(issued.challenge) })
-  assert.deepEqual(identity, { roomId: scope.roomId, documentId: scope.documentId, epoch: 1, authenticatedPeerId: 'alice' })
+  assert.deepEqual(identity, { roomId: scope.roomId, documentId: scope.documentId, epoch: 1, authenticatedPeerId: 'alice', registeredKey: alicePublic })
 })
 
 test('same proof is one-time and a forged signature cannot retry the challenge', () => {
@@ -47,7 +47,7 @@ test('an otherwise valid proof for Alice cannot authenticate Bob’s challenge',
   )
   assert.deepEqual(
     broker.verify({ challengeId: aliceIssue.challengeId, signature: signed(aliceIssue.challenge) }),
-    { roomId: scope.roomId, documentId: scope.documentId, epoch: 1, authenticatedPeerId: 'alice' },
+    { roomId: scope.roomId, documentId: scope.documentId, epoch: 1, authenticatedPeerId: 'alice', registeredKey: alicePublic },
   )
 })
 
@@ -83,6 +83,6 @@ test('a valid signature for one challenge cannot satisfy a second room challenge
   const second = broker.issue({ ...scope, roomId: 'room_two' })
   assert.throws(() => broker.verify({ challengeId: second.challengeId, signature: signed(first.challenge) }), /signature|denied/i)
   assert.deepEqual(broker.verify({ challengeId: first.challengeId, signature: signed(first.challenge) }), {
-    roomId: scope.roomId, documentId: scope.documentId, epoch: 1, authenticatedPeerId: 'alice',
+    roomId: scope.roomId, documentId: scope.documentId, epoch: 1, authenticatedPeerId: 'alice', registeredKey: alicePublic,
   })
 })

@@ -155,6 +155,11 @@ pub fn rename_apply_staged_guarded(
         }
     }
     let preview = rename_dry_run(vault_id, root, from_path, to_path, update_links)?;
+    crate::write::check_note_owner(root, from_path)?;
+    crate::write::check_note_owner(root, to_path)?;
+    for affected in &preview.affected_files {
+        crate::write::check_note_owner(root, &RelativeVaultPath::parse(affected)?)?;
+    }
     let backups = collect_rename_backups(root, &preview.affected_files)?;
     let _patch = write_rename_patch_log(root, from_path.as_str(), to_path.as_str(), backups)?;
 

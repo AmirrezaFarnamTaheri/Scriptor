@@ -4,6 +4,9 @@
 
 ### Collaboration
 
+- Ordinary saves, deletes and renames respect a live writer across processes. Exact projection retries recover a lost success reply.
+- Relay connections stop during authentication and stalled writes. A role change reaches an already connected peer.
+
 - Editor commands respect pending live writes. Replacing an emoji now keeps the entire character intact.
 - Revoking a relay member removes their registered keys. Shutdown also closes unfinished TLS connections.
 

@@ -2,6 +2,14 @@
 
 **Experimental multi-author transport.** The relay forwards opaque updates between authenticated peers. The desktop journal, Yjs codec and editor bindings have separate tests. End-to-end recovery across multiple installed clients remains unverified. This service does not provide live editing inside Google Docs or Overleaf.
 
+## Editing and recovery
+
+Room creation accepts one complete seed at author sequence 1. If initialization returns multiple frames, do not bootstrap with only the first frame. The current operator command cannot import a multi-frame seed. New desktop edits start at sequence 2 or after the last restored local sequence.
+
+The desktop reserves the note before reading its baseline. Other notes remain writable. Ordinary saves, deletes and renames of the reserved note must wait until the owner releases it. A restarted projection can reconcile a lost write receipt when the recovered text exactly matches the file. A differing draft requires review.
+
+A relay receipt confirms delivery. The local journal still holds the updates needed for offline recovery and stops accepting new data at 64 MiB per document and epoch. Preserve the journal if this happens. Automatic checkpoint compaction remains unavailable.
+
 ## Components and security boundaries
 
 - `src/room-store.mjs`: SQLite WAL persistence (`synchronous=FULL`) with room/doc/epoch-scoped ACL, deduplicated message IDs, replay cursors, per-document quotas, and durable receipts. `member_keys` stores owner-approved canonical Ed25519 public keys and current roles. Revoked users and rotated keys cannot authenticate again.

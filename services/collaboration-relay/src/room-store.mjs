@@ -154,6 +154,18 @@ export class RelayRoomStore {
       `)
       const check = this.#db.prepare('PRAGMA quick_check').get()
       if (!check || check.quick_check !== 'ok') throw new Error('Relay database integrity check failed')
+      // quick_check verifies storage integrity, not the table layout. Refuse
+      // incompatible existing tables before accepting any operator writes.
+      for (const [table, columns] of Object.entries({
+        rooms: 'room_id document_id epoch owner_peer_id',
+        members: 'room_id document_id epoch peer_id role',
+        member_keys: 'room_id document_id epoch peer_id public_key',
+        updates: 'cursor room_id document_id epoch peer_id message_id client_seq payload payload_bytes',
+        room_byte_totals: 'room_id document_id epoch total',
+      })) {
+        const actual = this.#db.prepare('SELECT name FROM pragma_table_info(?) ORDER BY cid').all(table)
+        if (actual.map(row => row.name).join(' ') !== columns) throw new Error('Unsupported relay database schema')
+      }
       chmodSync(dbPath, 0o600)
     } catch (error) {
       this.#db.close()
@@ -255,6 +267,7 @@ export class RelayRoomStore {
         if (!duplicate) throw new Error('Existing room bootstrap does not match saved history')
         return duplicate
       }
+      if (update.clientSeq !== 1) throw new Error('Room bootstrap must use sequence one')
       this.#db.prepare('INSERT INTO rooms VALUES (?,?,?,?)')
         .run(scope.roomId, scope.documentId, scope.epoch, owner)
       this.#db.prepare('INSERT INTO members VALUES (?,?,?,?,?)')
@@ -266,10 +279,10 @@ export class RelayRoomStore {
   }
 
   #appendDuplicateOnly(scope, peerId, update) {
-    const saved = this.#db.prepare(`SELECT cursor, client_seq, payload FROM updates
-      WHERE room_id=? AND document_id=? AND epoch=? AND peer_id=? AND message_id=?`)
-      .get(scope.roomId, scope.documentId, scope.epoch, peerId, update.messageId)
-    if (!saved || saved.client_seq !== update.clientSeq || saved.payload !== update.payload) return null
+    const saved = this.#db.prepare(`SELECT cursor, peer_id, message_id, client_seq, payload FROM updates
+      WHERE room_id=? AND document_id=? AND epoch=? ORDER BY cursor LIMIT 1`)
+      .get(scope.roomId, scope.documentId, scope.epoch)
+    if (!saved || saved.peer_id !== peerId || saved.message_id !== update.messageId || saved.client_seq !== update.clientSeq || saved.payload !== update.payload) return null
     return { cursor: saved.cursor, durable: true, duplicate: true }
   }
 

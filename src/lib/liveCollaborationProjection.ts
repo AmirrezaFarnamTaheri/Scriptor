@@ -16,12 +16,14 @@ export interface CanonicalProjectionScope {
 export type NativeProjectionCommand = (
   markdown: string,
   expectedContentHash: string,
+  recoverExactHash?: string,
 ) => Promise<unknown>
 
 export interface CanonicalProjectionOptions {
   source: CanonicalProjectionSource
   scope: CanonicalProjectionScope
   baseline: { markdown: string; contentHash: string }
+  recoverExactHash?: string
   project: NativeProjectionCommand
   updateDraft: (markdown: string) => void | Promise<void>
   onError: (error: Error) => void
@@ -35,7 +37,11 @@ function expectedReceipt(value: unknown, scope: CanonicalProjectionScope, previo
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Native collaboration projection receipt is missing')
   }
-  const metadata = (value as Record<string, unknown>).metadata
+  const result = value as Record<string, unknown>
+  if (result.dry_run !== false || result.previous_content_hash !== previousHash) {
+    throw new Error('Native projection has not confirmed the requested baseline and write')
+  }
+  const metadata = result.metadata
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
     throw new Error('Native collaboration projection receipt has no document metadata')
   }
@@ -59,6 +65,7 @@ export class RecoverableCanonicalProjection {
   private persisted: string
   private hash: string
   private desired: string
+  private recoveryHash?: string
   private retryText: string | null = null
   private processing: Promise<void> | null = null
   private failure: Error | null = null
@@ -71,6 +78,13 @@ export class RecoverableCanonicalProjection {
       typeof opts.project !== 'function' || typeof opts.updateDraft !== 'function' ||
       typeof opts.onError !== 'function') {
       throw new Error('A verified vault note, CAS baseline and native projection command are required')
+    }
+    if (opts.recoverExactHash !== undefined) {
+      if (!HASH.test(opts.recoverExactHash) || opts.source.value !== opts.baseline.markdown) {
+        throw new Error('Recovery requires exact agreement between disk and canonical text')
+      }
+      this.recoveryHash = opts.recoverExactHash
+      this.retryText = opts.baseline.markdown
     }
     this.opts = opts
     this.persisted = opts.baseline.markdown
@@ -119,7 +133,12 @@ export class RecoverableCanonicalProjection {
         // On an ambiguous result this marker is intentionally kept for replay.
         this.retryText = exact
         await this.opts.updateDraft(exact)
-        const next = expectedReceipt(await this.opts.project(exact, this.hash), this.opts.scope, this.hash)
+        if (this.disposed) return
+        const next = expectedReceipt(await this.opts.project(exact, this.hash, this.recoveryHash), this.opts.scope, this.hash)
+        if (this.recoveryHash !== undefined && next !== this.recoveryHash) {
+          throw new Error('Native projection did not recover the observed file revision')
+        }
+        this.recoveryHash = undefined
         this.persisted = exact
         this.hash = next
         this.retryText = null
@@ -142,6 +161,7 @@ export class RecoverableCanonicalProjection {
   async waitUntilProjected(): Promise<void> {
     if (this.disposed || !this.unsubscribe) throw new Error('Projection is not active')
     while (true) {
+      if (this.disposed) throw new Error('Projection is not active')
       if (this.failure) throw this.failure
       if (!this.processing && this.retryText === null && this.desired === this.persisted) return
       this.kick()

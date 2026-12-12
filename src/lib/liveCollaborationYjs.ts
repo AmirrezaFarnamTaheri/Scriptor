@@ -48,8 +48,10 @@ export class CollaborativeMarkdown {
   private readonly scope: LiveCollaborationScope
   private readonly localOrigin = Symbol('local-author-transaction')
   private doc: Y.Doc | null = null
+  private history: Y.Doc | null = null
   private undoManager: Y.UndoManager | null = null
   private disposed = false
+  private writerId?: number
   private staged: { view: PreparedCollaborationChange; bytes: Uint8Array } | null = null
 
   constructor(scope: LiveCollaborationScope) {
@@ -81,7 +83,25 @@ export class CollaborativeMarkdown {
     const text = doc.getText('markdown')
     checkedText(text.toString())
     this.doc = doc
-    this.undoManager = new Y.UndoManager(text, {
+    doc.on('update', (update: Uint8Array, origin: unknown) => {
+      if (origin === this.undoManager) return
+      if (origin === this.localOrigin && (this.undoManager?.undoStack.length ?? 0) >= 256) {
+        this.undoManager?.clear()
+      }
+      if (this.history) Y.applyUpdate(this.history, update, origin)
+    })
+    this.resetHistory()
+  }
+
+  // Undo can reinsert far more text than the original deletion transmitted.
+  // Run it on a separate replica so an oversized inverse never changes the
+  // active document, even transiently, before validation.
+  private resetHistory(): void {
+    this.undoManager?.destroy()
+    this.history?.destroy()
+    this.history = new Y.Doc()
+    Y.applyUpdate(this.history, Y.encodeStateAsUpdate(this.activeDoc()), originForRemote)
+    this.undoManager = new Y.UndoManager(this.history.getText('markdown'), {
       trackedOrigins: new Set([this.localOrigin]),
       captureTimeout: 0,
     })
@@ -149,8 +169,7 @@ export class CollaborativeMarkdown {
     }
   }
 
-  private capture(action: () => void): Uint8Array {
-    const doc = this.activeDoc()
+  private capture(action: () => void, doc = this.activeDoc()): Uint8Array {
     const updates: Uint8Array[] = []
     const observer = (update: Uint8Array, origin: unknown) => {
       if (origin === this.localOrigin || origin === this.undoManager) updates.push(update)
@@ -189,13 +208,19 @@ export class CollaborativeMarkdown {
     const replica = new Y.Doc()
     try {
       Y.applyUpdate(replica, Y.encodeStateAsUpdate(doc), originForRemote)
+      // A stable staging writer avoids a new CRDT client per keystroke. Send
+      // only this transaction, never the entire historical deletion set.
+      this.writerId ??= replica.clientID
+      replica.clientID = this.writerId
       const candidate = replica.getText('markdown')
+      const changes: Uint8Array[] = []
+      replica.on('update', (change: Uint8Array) => changes.push(change))
       replica.transact(() => {
         if (to > from) candidate.delete(from, to - from)
         if (insert) candidate.insert(from, insert)
       }, this.localOrigin)
       checkedText(candidate.toString())
-      const update = checkedUpdate(Y.encodeStateAsUpdate(replica, Y.encodeStateVector(doc)))
+      const update = checkedUpdate(changes.length === 1 ? changes[0] : Y.mergeUpdates(changes))
       const view: PreparedCollaborationChange = Object.freeze({ update: new Uint8Array(update) })
       this.staged = { view, bytes: new Uint8Array(update) }
       return view
@@ -263,6 +288,10 @@ export class CollaborativeMarkdown {
       Y.applyUpdate(probe, Y.encodeStateAsUpdate(doc), originForRemote)
       Y.applyUpdate(probe, update, originForRemote)
       checkedText(probe.getText('markdown').toString())
+      if (this.staged) {
+        Y.applyUpdate(probe, this.staged.bytes, originForRemote)
+        checkedText(probe.getText('markdown').toString())
+      }
     } finally {
       probe.destroy()
     }
@@ -282,29 +311,34 @@ export class CollaborativeMarkdown {
     return checkedUpdate(Y.encodeStateAsUpdate(this.activeDoc(), otherStateVector))
   }
 
-  undo(): Uint8Array | null {
+  private applyHistory(action: 'undo' | 'redo'): Uint8Array | null {
     if (this.staged) throw new Error('A collaboration update is pending durable retry')
+    const doc = this.activeDoc()
     const manager = this.undoManager
-    this.activeDoc()
-    if (!manager) throw new Error('Local undo manager is not initialized')
-    const update = this.capture(() => { manager.undo() })
-    return update.byteLength > 0 ? update : null
+    const history = this.history
+    if (!manager || !history) throw new Error('Local undo manager is not initialized')
+    try {
+      const update = this.capture(() => { manager[action]() }, history)
+      if (!update.byteLength) return null
+      checkedText(history.getText('markdown').toString())
+      Y.applyUpdate(doc, update, manager)
+      return update
+    } catch (error) {
+      this.resetHistory()
+      throw error
+    }
   }
 
-  redo(): Uint8Array | null {
-    if (this.staged) throw new Error('A collaboration update is pending durable retry')
-    const manager = this.undoManager
-    this.activeDoc()
-    if (!manager) throw new Error('Local redo manager is not initialized')
-    const update = this.capture(() => { manager.redo() })
-    return update.byteLength > 0 ? update : null
-  }
+  undo(): Uint8Array | null { return this.applyHistory('undo') }
+  redo(): Uint8Array | null { return this.applyHistory('redo') }
 
   close(): void {
     if (this.disposed) return
     this.disposed = true
     this.staged = null
     this.undoManager?.destroy()
+    this.history?.destroy()
+    this.history = null
     this.doc?.destroy()
     this.undoManager = null
     this.doc = null

@@ -91,7 +91,9 @@ export class DurableCollaborationSession {
   private readonly text: CollaborativeMarkdown
   private readonly queue: PendingCollaborationQueue
   private phase: 'unrecovered' | 'recovering' | 'ready' | 'blocked' | 'stopped' = 'unrecovered'
-  private nextSequence = 0
+  // Sequence 1 is reserved for the room seed. A native journal may already
+  // contain that record, so recovery still starts at cursor zero.
+  private nextSequence = 1
   private staged: InFlightChange | null = null
   private inFlight = false
   private closePromise: Promise<void> | null = null
@@ -127,6 +129,11 @@ export class DurableCollaborationSession {
     this.journal = journal
     this.text = model
     this.queue = new PendingCollaborationQueue(accepted)
+  }
+
+  ownsLease(scope: NativeCollaborationDocument, leaseId: string): boolean {
+    return this.ready && this.leaseId === leaseId && this.scope.notePath === scope.notePath &&
+      SCOPE_FIELDS.every(key => this.scope[key] === scope[key])
   }
 
   get ready(): boolean {
@@ -277,11 +284,11 @@ export class DurableCollaborationSession {
     if (this.staged || this.inFlight) {
       throw new Error('A pending collaboration update must finish or retry before another edit')
     }
-    const prepared = this.text.prepareChange(from, to, insert)
-    if (!prepared) return null
     if (this.nextSequence >= Number.MAX_SAFE_INTEGER) {
       throw new Error('Collaboration client sequence exhausted')
     }
+    const prepared = this.text.prepareChange(from, to, insert)
+    if (!prepared) return null
     const clientSeq = ++this.nextSequence
     const message = parseLiveCollaborationEnvelope({
       ...this.wireScope,

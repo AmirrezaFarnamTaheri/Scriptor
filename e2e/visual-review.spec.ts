@@ -1610,6 +1610,7 @@ test.describe('visual review states', () => {
     await expect(tasks).toBeVisible()
     await expect(tasks).toContainText('Collect sources')
     const weekControl = tasks.getByLabel('Week containing', { exact: true })
+    await settleLayout(page)
     const weekStyle = await weekControl.evaluate(element => ({
       height: element.getBoundingClientRect().height,
       radius: Number.parseFloat(getComputedStyle(element).borderRadius),
@@ -1619,7 +1620,6 @@ test.describe('visual review states', () => {
     expect(weekStyle.height).toBeGreaterThanOrEqual(44)
     expect(weekStyle.radius).toBeGreaterThan(0)
     expect(weekStyle.font).toBe(weekStyle.labelFont)
-    await settleLayout(page)
     await captureElement(page, tasks, 'visual-tasks-populated.png')
   })
 

@@ -14,11 +14,9 @@ import { writeTestTlsFixture } from './tls-fixture.mjs'
 // dependency-free protocol tests runnable in offline/container scratchspaces.
 const wsPackage = await import('ws').catch(() => null)
 
-function receive(ws) {
-  return Promise.race([
-    once(ws, 'message').then(([data]) => JSON.parse(data.toString())),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('WebSocket message timeout')), 5000)),
-  ])
+async function receive(ws) {
+  const [data] = await once(ws, 'message', { signal: AbortSignal.timeout(5000) })
+  return JSON.parse(data.toString())
 }
 async function connect(url, peerId, pair) {
   const ws = new wsPackage.WebSocket(url, 'scriptor-live-v1', { rejectUnauthorized: false })
@@ -54,14 +52,12 @@ test('WSS server routes authenticated updates and persists them before ACK',
     const url = `wss://127.0.0.1:${server.address().port}/v1/live`
     wsA = await connect(url, 'alice', alice)
     wsB = await connect(url, 'bob', bob)
-    const incoming = receive(wsA)
-    const receiptPromise = receive(wsB)
+    const delivery = Promise.all([receive(wsA), receive(wsB)])
     wsB.send(JSON.stringify({ type: 'update', update: { ...seed, peerId: 'bob', vaultId: 'vault_b', messageId: 'bob_1', payload: 'aGk=', clientSeq: 1 } }))
-    const receipt = await receiptPromise
+    const [delivered, receipt] = await delivery
     assert.equal(receipt.type, 'ack')
     assert.equal(receipt.durable, true)
     assert.equal(receipt.duplicate, false)
-    const delivered = await incoming
     assert.equal(delivered.type, 'update')
     assert.equal(delivered.payload, 'aGk=')
     assert.equal('vaultId' in delivered, false)

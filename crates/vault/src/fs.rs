@@ -13,21 +13,19 @@ pub struct VaultUpdateLock {
     _file: fs::File,
 }
 
-/// Locks a stable sidecar next to `target` without ever locking the target
-/// itself (which is atomically replaced by writers). The sidecar intentionally
-/// persists after release so that a new writer locks the same inode rather
-/// than racing to recreate a deleted lock file.
-pub fn lock_vault_update(target: &Path) -> Result<VaultUpdateLock, VaultError> {
-    let parent = target
-        .parent()
-        .ok_or_else(|| VaultError::InvalidRelativePath(target.display().to_string()))?;
-    fs::create_dir_all(parent).map_err(|source| VaultError::io(parent, source))?;
-
+pub(crate) fn update_lock_path(target: &Path) -> Result<std::path::PathBuf, VaultError> {
     let name = target
         .file_name()
         .ok_or_else(|| VaultError::InvalidRelativePath(target.display().to_string()))?;
-    let lock_path = parent.join(format!(".scriptor-{}.lock", name.to_string_lossy()));
-    match fs::symlink_metadata(&lock_path) {
+    Ok(target.with_file_name(format!(".scriptor-{}.lock", name.to_string_lossy())))
+}
+
+fn open_update_lock(lock_path: &Path) -> Result<fs::File, VaultError> {
+    let parent = lock_path
+        .parent()
+        .ok_or_else(|| VaultError::InvalidRelativePath(lock_path.display().to_string()))?;
+    fs::create_dir_all(parent).map_err(|source| VaultError::io(parent, source))?;
+    match fs::symlink_metadata(lock_path) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             return Err(VaultError::InvalidRelativePath(
                 lock_path.display().to_string(),
@@ -35,15 +33,24 @@ pub fn lock_vault_update(target: &Path) -> Result<VaultUpdateLock, VaultError> {
         }
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(source) => return Err(VaultError::io(&lock_path, source)),
+        Err(source) => return Err(VaultError::io(lock_path, source)),
     }
-    let file = fs::OpenOptions::new()
+    fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .open(&lock_path)
-        .map_err(|source| VaultError::io(&lock_path, source))?;
+        .open(lock_path)
+        .map_err(|source| VaultError::io(lock_path, source))
+}
+
+/// Locks a stable sidecar next to `target` without ever locking the target
+/// itself (which is atomically replaced by writers). The sidecar intentionally
+/// persists after release so that a new writer locks the same inode rather
+/// than racing to recreate a deleted lock file.
+pub fn lock_vault_update(target: &Path) -> Result<VaultUpdateLock, VaultError> {
+    let lock_path = update_lock_path(target)?;
+    let file = open_update_lock(&lock_path)?;
     // `fs4` 1.x renamed `fs_std::FileExt::lock_exclusive` to `FileExt::lock`. The call is
     // written as a qualified path on purpose: std grew inherent `File::lock`/`unlock` methods
     // at this project's MSRV, and an inherent method takes precedence over a trait method, so a
@@ -57,31 +64,8 @@ pub fn lock_vault_update(target: &Path) -> Result<VaultUpdateLock, VaultError> {
 /// without waiting. Used to grant one installed desktop process ownership of
 /// a live Markdown file projection. The guard holds the OS lock until drop.
 pub fn try_lock_vault_update(target: &Path) -> Result<Option<VaultUpdateLock>, VaultError> {
-    let parent = target
-        .parent()
-        .ok_or_else(|| VaultError::InvalidRelativePath(target.display().to_string()))?;
-    fs::create_dir_all(parent).map_err(|source| VaultError::io(parent, source))?;
-    let name = target
-        .file_name()
-        .ok_or_else(|| VaultError::InvalidRelativePath(target.display().to_string()))?;
-    let lock_path = parent.join(format!(".scriptor-{}.lock", name.to_string_lossy()));
-    match fs::symlink_metadata(&lock_path) {
-        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
-            return Err(VaultError::InvalidRelativePath(
-                lock_path.display().to_string(),
-            ));
-        }
-        Ok(_) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(source) => return Err(VaultError::io(&lock_path, source)),
-    }
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&lock_path)
-        .map_err(|source| VaultError::io(&lock_path, source))?;
+    let lock_path = update_lock_path(target)?;
+    let file = open_update_lock(&lock_path)?;
     match fs4::FileExt::try_lock(&file) {
         Ok(()) => Ok(Some(VaultUpdateLock { _file: file })),
         Err(fs4::TryLockError::WouldBlock) => Ok(None),

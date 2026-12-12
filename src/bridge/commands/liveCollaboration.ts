@@ -131,6 +131,7 @@ export async function collaborationLiveProject(
   sessionId: string,
   markdown: string,
   expectedContentHash: string,
+  recoverExactHash?: string,
 ): Promise<unknown> {
   requireNative()
   parseLiveCollaborationScope(scope)
@@ -145,6 +146,7 @@ export async function collaborationLiveProject(
     sessionId,
     markdown,
     expectedContentHash,
+    recoverExactHash,
   })
 }
 
@@ -163,8 +165,8 @@ export function attachNativeCanonicalProjection(
   onError: (error: Error) => void,
 ): RecoverableCanonicalProjection {
   requireNative()
-  if (!session.ready || nativeLease.fileDiverged ||
-    nativeLease.baselineHash !== owner.baselineHash ||
+  if (!session.ownsLease(scope, nativeLease.sessionId) ||
+    (nativeLease.fileDiverged ? session.value !== owner.markdown : nativeLease.baselineHash !== owner.baselineHash) ||
     owner.vaultId !== scope.vaultId || owner.path !== scope.notePath ||
     !/^[0-9a-f-]{36}$/i.test(nativeLease.sessionId)) {
     throw new Error('Native projection requires the same verified, recovered note and save owner')
@@ -173,7 +175,8 @@ export function attachNativeCanonicalProjection(
     source: session,
     scope: { vaultId: scope.vaultId, notePath: scope.notePath },
     baseline: { markdown: owner.markdown, contentHash: nativeLease.baselineHash },
-    project: (markdown, hash) => collaborationLiveProject(scope, nativeLease.sessionId, markdown, hash),
+    recoverExactHash: nativeLease.fileDiverged ? owner.baselineHash : undefined,
+    project: (markdown, hash, recovery) => collaborationLiveProject(scope, nativeLease.sessionId, markdown, hash, recovery),
     updateDraft: markdown => { owner.receiveCanonicalText(markdown) },
     onError,
   })
@@ -193,8 +196,8 @@ export async function collaborationLiveStop(
 
 /**
  * Native journal port for a previously consented collaboration document.
- * This adapter cannot remove/acknowledge stored updates. The future authenticated
- * native relay transport, not renderer-provided flags, must own durable ACKs.
+ * This adapter cannot remove/acknowledge stored updates. Only the authenticated
+ * native relay transport may confirm delivery.
  */
 export function nativeLiveCollaborationJournalPort(): DurableLocalJournalPort {
   return {

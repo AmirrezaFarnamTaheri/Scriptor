@@ -87,6 +87,7 @@ export class PeerChallengeBroker {
       documentId: attempt.scope.documentId,
       epoch: attempt.scope.epoch,
       authenticatedPeerId: attempt.scope.peerId,
+      registeredKey,
     }
   }
 

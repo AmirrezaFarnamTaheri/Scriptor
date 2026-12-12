@@ -34,7 +34,7 @@ function fixture(initial = 'initial') {
         diskHash = hash(writes.length + 1)
       }
       if (ambiguity) { ambiguity = false; throw new Error('native reply lost') }
-      return { metadata: { vault_id: 'vault_A', path: 'notes/demo.md', content_hash: collision ? expected : diskHash } }
+      return { dry_run: false, previous_content_hash: expected, metadata: { vault_id: 'vault_A', path: 'notes/demo.md', content_hash: collision ? expected : diskHash } }
     },
     onError: error => { errors.push(error.message) },
   })
@@ -114,4 +114,39 @@ test('safe projection refuses a missing note scope or content revision', async (
     onError: () => {},
   }), /verified vault note/)
   await assert.rejects(f.controller.waitUntilProjected(), /Projection is not active/)
+})
+
+test('recovery retries an identical disk projection once and requires its observed hash', async () => {
+  const source = fixture().source
+  const calls: string[] = []
+  const controller = new RecoverableCanonicalProjection({
+    source, scope: { vaultId: 'v', notePath: 'n.md' },
+    baseline: { markdown: source.value, contentHash: hash(1) },
+    recoverExactHash: hash(2),
+    updateDraft() {}, onError() {},
+    project: async (markdown, previous) => {
+      calls.push(markdown)
+      return { dry_run: false, previous_content_hash: previous,
+        metadata: { vault_id: 'v', path: 'n.md', content_hash: hash(2) } }
+    },
+  })
+  controller.start()
+  await controller.waitUntilProjected()
+  assert.deepEqual(calls, ['initial'])
+  assert.equal(controller.projectedHash, hash(2))
+  controller.dispose()
+})
+
+test('disposing during draft update cancels the queued native write', async () => {
+  const source = fixture().source
+  let writes = 0
+  const controller = new RecoverableCanonicalProjection({
+    source, scope: { vaultId: 'v', notePath: 'n.md' },
+    baseline: { markdown: 'old', contentHash: hash(1) },
+    updateDraft() { controller.dispose() }, onError() {},
+    project: async () => { writes++ },
+  })
+  controller.start()
+  await assert.rejects(controller.waitUntilProjected(), /not active/)
+  assert.equal(writes, 0)
 })
