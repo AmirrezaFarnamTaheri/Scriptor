@@ -27,9 +27,12 @@ RUN corepack enable
 
 WORKDIR /workspace
 
-# Fetch dependencies first so this layer is cached unless the lockfile changes.
+# The smoke command uses Node built-ins and reads these files as data.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm fetch
+COPY VERSION .env.e2e ./
+COPY .github/workflows ./.github/workflows
+COPY e2e/*.spec.ts ./e2e/
+COPY docs/FINAL-REMEDIATION-REPORT.md docs/RELEASE-SECURITY.md ./docs/
 
 COPY apps ./apps
 COPY crates ./crates
@@ -49,4 +52,4 @@ COPY docs/security/RUSTSEC-EXCEPTIONS.md ./docs/security/RUSTSEC-EXCEPTIONS.md
 # The container smoke gate must execute something: run the dependency-free
 # source-contract suite (node stdlib only — every file it reads is COPYed
 # above), so `docker run` proves the image works, not just that it builds.
-CMD ["node", "--experimental-strip-types", "--test", "scripts/validation/source-contracts.mjs"]
+CMD ["node", "--experimental-strip-types", "scripts/validation/source-contracts.mjs"]

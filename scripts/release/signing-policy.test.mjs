@@ -139,6 +139,8 @@ test('release staging excludes unpacked bundle internals and gives assets unique
   const fixtureRoot = stagingFixture('linux', 'x86_64', [
     ['deb/scriptor.deb'],
     ['appimage/scriptor.AppImage'],
+    ['appimage/tools/linuxdeploy-x86_64.AppImage'],
+    ['appimage/tools/linuxdeploy-plugin-appimage.AppImage'],
     ['appimage/scriptor.AppDir/usr/bin/scriptor', 'not a release asset'],
   ])
   const result = spawnSync(process.execPath, [
@@ -168,4 +170,28 @@ test('release staging fails when a target kind is ambiguous', () => {
   ], { cwd: fixtureRoot, encoding: 'utf8' })
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /expected exactly one \.msi/)
+})
+
+test('release staging rejects tools without a product and preserves prior output', () => {
+  const root = stagingFixture('linux', 'aarch64', [
+    ['deb/scriptor.deb'],
+    ['appimage/tools/linuxdeploy.AppImage'],
+  ])
+  const output = path.join(root, 'release-output')
+  const stage = () => spawnSync(process.execPath, [
+    path.join(root, 'scripts/release/stage-release-assets.mjs'),
+    '--platform', 'linux', '--architecture', 'aarch64',
+  ], { cwd: root, encoding: 'utf8' })
+  try {
+    assert.match(stage().stderr, /expected exactly one \.AppImage.*found 0/)
+    assert.equal(fs.existsSync(output), false)
+    fs.writeFileSync(path.join(root, 'target/release/bundle/appimage/scriptor.AppImage'), 'product')
+    fs.mkdirSync(output)
+    const previous = path.join(output, 'keep')
+    fs.writeFileSync(previous, 'previous')
+    assert.match(stage().stderr, /non-empty/)
+    assert.equal(fs.readFileSync(previous, 'utf8'), 'previous')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
 })

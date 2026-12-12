@@ -4,6 +4,7 @@ dist-ssr
 **/target
 .git
 .github
+!.github/workflows/**
 .devcontainer
 .turbo
 .vite
@@ -11,9 +12,12 @@ dist-ssr
 .cache
 coverage
 docs
+!docs/FINAL-REMEDIATION-REPORT.md
+!docs/RELEASE-SECURITY.md
 !docs/CAPABILITY-MATURITY.md
 !docs/security/RUSTSEC-EXCEPTIONS.md
 e2e
+!e2e/*.spec.ts
 test-results
 playwright-report
 playwright/.cache
@@ -21,6 +25,7 @@ playwright/.auth
 *.log
 .env
 .env.*
+!.env.e2e
 *.p12
 *.pfx
 *.pem

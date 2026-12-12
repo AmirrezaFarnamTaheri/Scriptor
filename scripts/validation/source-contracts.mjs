@@ -5,6 +5,10 @@ import path from 'node:path'
 import test from 'node:test'
 
 const root = path.resolve(import.meta.dirname, '../..')
+// Node suppresses nested --test invocations when a parent runner marker
+// leaks into the child. These subprocesses must actually execute their suites.
+const testEnv = { ...process.env }
+delete testEnv.NODE_TEST_CONTEXT
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8')
 
 test('ipc exports use one canonical path and contain every TS type', () => {
@@ -198,7 +202,7 @@ test('frontend polish regression contracts pass under the pinned Node runtime', 
       '--test',
       path.join(root, 'scripts/validation/frontend-polish-contracts.test.mjs'),
     ],
-    { cwd: root, encoding: 'utf8' },
+    { cwd: root, encoding: 'utf8', env: testEnv },
   )
   assert.equal(
     result.status,
@@ -216,6 +220,7 @@ test('release hardening and RustSec ownership contracts pass under the pinned No
   ]) {
     const result = spawnSync(process.execPath, ['--test', path.join(root, script)], {
       cwd: root,
+      env: testEnv,
       encoding: 'utf8',
     })
     assert.equal(result.status, 0, [result.stdout, result.stderr].filter(Boolean).join('\n'))
