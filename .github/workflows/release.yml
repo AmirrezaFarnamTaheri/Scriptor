@@ -207,10 +207,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
-      # Optional publisher-owned Google Desktop OAuth identity is only used in
-      # installer builds, never the release-quality E2E fixture. Without an ID,
-      # installers remain publishable, but one-click Google sign-in is unavailable.
-      VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ vars.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID }}
       CI_LOG_DIR: artifacts/ci-logs/release-${{ matrix.platform }}-${{ matrix.architecture }}
       SCRIPTOR_PLATFORM: ${{ matrix.platform }}
       SCRIPTOR_ARCHITECTURE: ${{ matrix.architecture }}
@@ -335,11 +331,16 @@ jobs:
       - name: Build Tauri bundles
         shell: pwsh
         env:
+          # Only the public desktop client ID belongs in the installed app.
+          VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID || secrets.VITE_GOOGLE_OAUTH_CLIENT_ID || secrets.GOOGLE_OAUTH_CLIENT_ID || secrets.GOOGLE_CLIENT_ID || vars.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID }}
           TAURI_BUNDLE_TARGETS: ${{ matrix.targets }}
           APPLE_ID: ${{ matrix.platform == 'macos' && inputs.trust_profile == 'native-signed' && secrets.APPLE_ID || '' }}
           APPLE_PASSWORD: ${{ matrix.platform == 'macos' && inputs.trust_profile == 'native-signed' && secrets.APPLE_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ matrix.platform == 'macos' && inputs.trust_profile == 'native-signed' && secrets.APPLE_TEAM_ID || '' }}
         run: |
+          if ($env:VITE_GOOGLE_OAUTH_CLIENT_ID -and $env:VITE_GOOGLE_OAUTH_CLIENT_ID -cnotmatch '^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$') {
+            throw "Expected a public Google desktop OAuth client ID. Check the release configuration."
+          }
           if (-not $env:VITE_GOOGLE_OAUTH_CLIENT_ID) {
             Write-Host "Google connection unavailable in this build: no publisher OAuth client ID was configured. Installer packaging continues."
           }
