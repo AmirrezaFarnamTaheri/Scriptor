@@ -22,9 +22,13 @@ Read authorization is scoped to a selected file in the selected folder. Native m
 
 Users must resolve conflicts and separately accept conversion losses before applying. Apply uses the existing editor save coordinator and the source content hash captured for that preview. Editing the proposed text clears approval. A Docs text copy cannot establish or replace a Drive revision ancestor. Each revision transport has its own cache and opt-in.
 
-Export creates a **new plain-text Google document** from the saved Markdown under separate write authorization. Markdown syntax stays literal; this is a text copy, not rich Markdown layout conversion. Existing Google documents are never updated or replaced. Native input/output size limits and strict request types remain enforced. The export API returns the new document identity and the UI reports creation only after its response.
+Export creates a **new plain-text Google document** from the saved Markdown under separate write authorization. Markdown syntax stays literal; this is a text copy, not rich Markdown layout conversion. This export leaves existing documents unchanged. Native input/output size limits and strict request types remain enforced. The export API returns the new document identity and the UI reports creation only after its response.
 
 The encoded Google documents are immutable transport records; the local Markdown file remains the editable surface. Rich-content round-trip preservation is not claimed for optional text conversion. The implementation follows the provider's documented [file conversion upload](https://developers.google.com/workspace/drive/api/guides/manage-uploads) and [all-tabs document read](https://developers.google.com/workspace/docs/api/how-tos/tabs) contracts.
+
+## Adding a paragraph to an existing document
+
+The dedicated contribution action reads the current document, requires an editable revision and shows the end of the selected tab. The one-use approval covers the Google account, vault, file, folder, tab, revision and exact paragraph. The native command checks folder membership and excludes managed revision files. It submits one insert at the end of the selected tab with [requiredRevisionId](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate). A stale revision cannot commit. An unconfirmed response requires another review before sending again.
 
 ## Verification
 

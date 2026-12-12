@@ -86,6 +86,14 @@ export function createGoogleEcosystemHarness() {
         const created = { id: 'created-folder', name: String(request.name) }; folders.push(created); return reply(created)
       }
       if (request.kind === 'list_docs') return reply({ files: [{ id: 'shared-doc', name: 'Shared Google document' }] })
+      if (request.kind === 'add_docs_text') {
+        if (request.revision_id !== sessionStorage.getItem('e2e:docs-revision')) throw new Error('Google rejected this revision or text.')
+        return reply({ documentId: request.file_id })
+      }
+      if (request.kind === 'read_docs' && sessionStorage.getItem('e2e:docs-revision')) return reply({
+        title: 'Team draft', documentId: request.file_id, revisionId: sessionStorage.getItem('e2e:docs-revision'),
+        tabs: [{ tabId: 't.1', title: 'Results', documentTab: { body: { content: [{ paragraph: { elements: [{ textRun: { content: 'Shared ending' } }] } }] } } }],
+      })
       if (request.kind === 'read_docs') return delayed({ title: 'Shared Google document', body: { content: [{ paragraph: { elements: [{ textRun: { content: 'Remote translated text\n' } }] } }] } }, 'docs')
       if (request.kind === 'append_docs') return reply({ id: 'new-doc', name: String(request.title) })
       if (request.kind === 'list') {
@@ -93,7 +101,7 @@ export function createGoogleEcosystemHarness() {
         return reply({ files: request.page_token ? [{ id: 'revision-1', name: 'Shared revision one' }, { id: 'revision-2', name: 'Shared revision two' }] : [{ id: 'revision-1', name: 'Shared revision one' }], ...(!request.page_token || loop ? { nextPageToken: 'revisions-2' } : {}) })
       }
       if (request.kind === 'read' || request.kind === 'read_docs_record') return reply({ schema: 'scriptor.collaboration.v1', id: 'event-1', document: 'Research Plan.md', peer_id: 'remote-peer', base_markdown: '# Base\n', markdown: '# Remote\n', created_at: '2026-10-09T00:00:00Z' })
-      if (request.kind === 'append' || request.kind === 'append_docs_record') return reply(null)
+      if (request.kind === 'append') return reply(null)
     }
     if (cmd === 'google_calendar_start_auth') { sessionStorage.setItem('e2e:google-calendar-connected', '1'); return reply('calendar@example.com') }
     if (cmd === 'google_calendar_disconnect') { sessionStorage.setItem('e2e:google-calendar-connected', '0'); return reply(null) }

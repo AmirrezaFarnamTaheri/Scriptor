@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Co-authors can add a paragraph to a shared Google Docs tab. A newer revision requires another review and keeps the proposed paragraph in the open panel.
 - Tasks can load beyond 500 results. Clearing a due date is now distinct from leaving it unchanged.
 - Portal copies pinned text in one operation and reports clipboard errors. Shifted number shortcuts use the number row.
 - Google Docs text imports leave Drive revision history intact. Changing reviewed text clears approval.

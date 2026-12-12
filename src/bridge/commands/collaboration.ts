@@ -137,3 +137,15 @@ export async function collaborationAppend(expectedVaultId: string, folderId: str
     `drive:append:${folderId}:${name}:${revisionDigest}`)
   await invoke('collaboration_write', { request: { kind: 'append', folder_id: folderId, name, record: validated }, expectedVaultId, authorizationToken })
 }
+
+export async function collaborationAddDocsText(expectedVaultId: string, folderId: string, fileId: string,
+  tabId: string, revisionId: string, text: string): Promise<void> {
+  requireNative()
+  const digest = await driveWriteDigest([folderId, tabId, revisionId, text])
+  const authorizationToken = await authorizeSensitiveOperation('google_drive_write', `drive:docs:add:${fileId}:${digest}`)
+  const result = await invoke<{ documentId: string }>('collaboration_write', {
+    request: { kind: 'add_docs_text', folder_id: folderId, file_id: fileId, tab_id: tabId, revision_id: revisionId, text },
+    expectedVaultId, authorizationToken,
+  })
+  if (result?.documentId !== fileId) throw new Error('Unconfirmed change. Check Google Docs before sending again.')
+}

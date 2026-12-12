@@ -76,3 +76,13 @@
 .collaboration-panel button[aria-busy="true"] { cursor: progress; }
 .collaboration-panel ul { padding-inline-start: 0; list-style: none; }
 .collaboration-panel li button { inline-size: 100%; text-align: start; }
+
+.collaboration-panel .docs-ending {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12rem;
+  overflow: auto;
+}

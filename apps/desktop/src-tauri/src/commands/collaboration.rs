@@ -39,6 +39,7 @@ struct DocsEnvelope {
     payload: String,
 }
 
+#[cfg(test)]
 fn encode_docs_record(record: &CollaborationRecord) -> Result<String, String> {
     record.validate()?;
     let bytes = serde_json::to_vec(record).map_err(|error| error.to_string())?;
@@ -313,10 +314,12 @@ pub enum DriveRequest {
         folder_id: String,
         file_id: String,
     },
-    AppendDocsRecord {
+    AddDocsText {
         folder_id: String,
-        name: String,
-        record: CollaborationRecord,
+        file_id: String,
+        tab_id: String,
+        revision_id: String,
+        text: String,
     },
     AppendDocs {
         folder_id: String,
@@ -387,9 +390,31 @@ impl DriveRequest {
                 }
                 Ok(())
             }
-            Self::AppendDocsRecord { .. } => Err(
-                "Legacy Google Docs revision storage is read-only: Google Workspace files cannot be created with a reserved Drive file ID. Select Drive JSON for atomic revision sharing.".into()
-            ),
+            Self::AddDocsText {
+                file_id,
+                tab_id,
+                revision_id,
+                text,
+                ..
+            } => {
+                validate_id(file_id)?;
+                if tab_id.is_empty()
+                    || tab_id.len() > 256
+                    || tab_id.chars().any(char::is_control)
+                    || revision_id.is_empty()
+                    || revision_id.len() > 4096
+                    || revision_id.chars().any(char::is_control)
+                    || text.trim().is_empty()
+                    || text.len() > 65_536
+                    || text.chars().any(|c| {
+                        (c.is_control() && !matches!(c, '\n' | '\t'))
+                            || ('\u{e000}'..='\u{f8ff}').contains(&c)
+                    })
+                {
+                    return Err("Invalid Google Docs tab, revision or contribution".into());
+                }
+                Ok(())
+            }
             Self::Append { name, record, .. } => {
                 record.validate()?;
                 if name != &format!("{}.json", record.id) {
@@ -409,7 +434,7 @@ impl DriveRequest {
             | Self::Read { folder_id, .. }
             | Self::ReadDocs { folder_id, .. }
             | Self::ReadDocsRecord { folder_id, .. }
-            | Self::AppendDocsRecord { folder_id, .. }
+            | Self::AddDocsText { folder_id, .. }
             | Self::AppendDocs { folder_id, .. }
             | Self::Append { folder_id, .. } => folder_id,
         }
@@ -449,14 +474,16 @@ impl DriveRequest {
             Self::ReadDocsRecord { folder_id, file_id } => {
                 format!("drive:docs-record:read:{folder_id}:{file_id}")
             }
-            Self::AppendDocsRecord {
+            Self::AddDocsText {
                 folder_id,
-                name,
-                record,
+                file_id,
+                tab_id,
+                revision_id,
+                text,
             } => {
                 format!(
-                    "drive:docs-record:append:{folder_id}:{name}:{}",
-                    revision_write_digest(record)
+                    "drive:docs:add:{file_id}:{}",
+                    drive_write_digest(&[folder_id, tab_id, revision_id, text])
                 )
             }
             Self::Append {
@@ -535,7 +562,7 @@ pub fn collaboration_read(
         DriveRequest::Append { .. }
             | DriveRequest::CreateFolder { .. }
             | DriveRequest::AppendDocs { .. }
-            | DriveRequest::AppendDocsRecord { .. }
+            | DriveRequest::AddDocsText { .. }
     ) {
         return Err("read authorization cannot append revisions".into());
     }
@@ -564,7 +591,7 @@ pub fn collaboration_write(
         DriveRequest::Append { .. }
             | DriveRequest::CreateFolder { .. }
             | DriveRequest::AppendDocs { .. }
-            | DriveRequest::AppendDocsRecord { .. }
+            | DriveRequest::AddDocsText { .. }
     ) {
         return Err("write authorization requires an append request".into());
     }
@@ -586,6 +613,43 @@ fn validate_origin_vault(active: &str, expected: &str) -> Result<(), String> {
             "Vault changed since collaboration started; reopen the panel before reading or sharing"
                 .into(),
         );
+    }
+    Ok(())
+}
+
+fn docs_contribution(tab: &str, revision: &str, text: &str) -> Value {
+    json!({
+        "writeControl": {"requiredRevisionId": revision},
+        "requests": [{"insertText": {"endOfSegmentLocation": {"tabId": tab}, "text": format!("\n{text}")}}]
+    })
+}
+
+fn check_plain_doc(
+    client: &reqwest::blocking::Client,
+    token: &str,
+    folder_id: &str,
+    file_id: &str,
+) -> Result<(), String> {
+    let metadata = bounded_json(
+        client
+            .get(format!("{API}/{file_id}"))
+            .bearer_auth(token)
+            .query(&[
+                ("fields", "parents,mimeType,trashed,appProperties"),
+                ("supportsAllDrives", "true"),
+            ])
+            .send()
+            .map_err(|error| error.to_string())?,
+    )?;
+    validate_docs_metadata(&metadata, folder_id)?;
+    if metadata
+        .pointer("/appProperties/scriptorCollaboration")
+        .is_some()
+        || metadata
+            .pointer("/appProperties/scriptorTransport")
+            .is_some()
+    {
+        return Err("Managed collaboration records must be opened from the revision list".into());
     }
     Ok(())
 }
@@ -647,80 +711,39 @@ fn exchange(request: DriveRequest) -> Result<Value, String> {
         DriveRequest::ReadDocsRecord { folder_id, file_id } => {
             read_docs_record(&client, &token, &folder_id, &file_id)
         }
-        DriveRequest::AppendDocsRecord {
+        DriveRequest::AddDocsText {
             folder_id,
-            name,
-            record,
+            file_id,
+            tab_id,
+            revision_id,
+            text,
         } => {
-            let text = encode_docs_record(&record)?;
-            let query = format!(
-                "'{folder_id}' in parents and trashed=false and name='{name}' and appProperties has {{ key='scriptorTransport' and value='googleDocsOpaqueV1' }}"
-            );
-            let existing = bounded_json(
-                client
-                    .get(API)
-                    .bearer_auth(&token)
-                    .query(&[
-                        ("q", query.as_str()),
-                        ("pageSize", "2"),
-                        ("fields", "nextPageToken,incompleteSearch,files(id,name)"),
-                        ("supportsAllDrives", "true"),
-                        ("includeItemsFromAllDrives", "true"),
-                    ])
-                    .send()
-                    .map_err(|error| error.to_string())?,
-            )?;
-            if let Some(file) = existing_revision_file(&existing)? {
-                let id = file
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .ok_or("Invalid Google Docs record identity")?;
-                validate_id(id)?;
-                if read_docs_record(&client, &token, &folder_id, id)?
-                    != serde_json::to_value(&record).map_err(|error| error.to_string())?
-                {
-                    return Err(
-                        "Shared Docs revision identity already has different content".into(),
-                    );
-                }
-                return Ok(file.clone());
+            check_plain_doc(&client, &token, &folder_id, &file_id)?;
+            let response = client
+                .post(format!(
+                    "https://docs.googleapis.com/v1/documents/{file_id}:batchUpdate"
+                ))
+                .bearer_auth(&token)
+                .json(&docs_contribution(&tab_id, &revision_id, &text))
+                .send()
+                .map_err(|_| "Delivery uncertain. Check the document before adding text again.")?;
+            if response.status() == reqwest::StatusCode::BAD_REQUEST {
+                return Err("Google rejected this revision or text. Refresh the document and review the latest version.".into());
             }
-            let metadata = json!({"name":name,"mimeType":"application/vnd.google-apps.document","parents":[folder_id],"appProperties":{"scriptorCollaboration":"1","scriptorTransport":"googleDocsOpaqueV1"}});
-            let boundary = format!("scriptor-{}", uuid::Uuid::new_v4());
-            let multipart = format!(
-                "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n--{boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n{text}\r\n--{boundary}--\r\n"
-            );
-            bounded_json(
-                client
-                    .post(UPLOAD)
-                    .bearer_auth(&token)
-                    .query(&[
-                        ("uploadType", "multipart"),
-                        ("fields", "id,name"),
-                        ("supportsAllDrives", "true"),
-                    ])
-                    .header(
-                        "Content-Type",
-                        format!("multipart/related; boundary={boundary}"),
-                    )
-                    .body(multipart)
-                    .send()
-                    .map_err(|error| error.to_string())?,
-            )
+            let receipt = bounded_json(response)?;
+            if receipt.get("documentId").and_then(Value::as_str) != Some(file_id.as_str())
+                || receipt
+                    .get("replies")
+                    .and_then(Value::as_array)
+                    .map(Vec::len)
+                    != Some(1)
+            {
+                return Err("Unconfirmed contribution. Check Google Docs before retrying.".into());
+            }
+            Ok(json!({"documentId":file_id}))
         }
         DriveRequest::ReadDocs { folder_id, file_id } => {
-            let metadata = bounded_json(
-                client
-                    .get(format!("{API}/{file_id}"))
-                    .bearer_auth(&token)
-                    .query(&[
-                        ("fields", "parents,mimeType,trashed"),
-                        ("supportsAllDrives", "true"),
-                    ])
-                    .send()
-                    .map_err(|error| error.to_string())?,
-            )?;
-            validate_docs_metadata(&metadata, &folder_id)?;
+            check_plain_doc(&client, &token, &folder_id, &file_id)?;
             bounded_json(
                 client
                     .get(format!(
@@ -1158,22 +1181,10 @@ mod tests {
     use super::*;
     #[test]
     fn legacy_docs_revisions_are_read_only_without_atomic_ids() {
-        let record = CollaborationRecord {
-            schema: "scriptor.collaboration.v1".into(),
-            id: "reviewed-id".into(),
-            document: "Research.md".into(),
-            peer_id: "peer-id".into(),
-            base_markdown: String::new(),
-            markdown: "Markdown".into(),
-            created_at: "2026-10-10T00:00:00Z".into(),
-        };
         assert!(
-            DriveRequest::AppendDocsRecord {
-                folder_id: "folder".into(),
-                name: "reviewed-id.json".into(),
-                record,
-            }
-            .validate()
+            serde_json::from_value::<DriveRequest>(json!({
+                "kind":"append_docs_record","folder_id":"folder","name":"old","record":{}
+            }))
             .is_err()
         );
         assert!(
@@ -1185,6 +1196,30 @@ mod tests {
             .is_ok()
         );
     }
+    #[test]
+    fn contribution_is_insert_only_and_approval_binds_revision_tab_and_text() {
+        let request = |revision: &str, tab: &str, text: &str| DriveRequest::AddDocsText {
+            folder_id: "folder".into(),
+            file_id: "document".into(),
+            tab_id: tab.into(),
+            revision_id: revision.into(),
+            text: text.into(),
+        };
+        let approved = request("rev1", "t.1", "hello");
+        assert!(approved.validate().is_ok());
+        assert_ne!(approved.scope(), request("rev2", "t.1", "hello").scope());
+        assert_ne!(approved.scope(), request("rev1", "t.2", "hello").scope());
+        assert_ne!(approved.scope(), request("rev1", "t.1", "bye").scope());
+        assert!(request("", "t.1", "hello").validate().is_err());
+        assert!(request("rev1", "t.1", "bad\0text").validate().is_err());
+        let body = docs_contribution("t.1", "rev1", "hello");
+        assert_eq!(body["writeControl"]["requiredRevisionId"], "rev1");
+        assert_eq!(
+            body["requests"],
+            json!([{"insertText":{"endOfSegmentLocation":{"tabId":"t.1"},"text":"\nhello"}}])
+        );
+    }
+
     #[test]
     fn generated_revision_ids_have_a_folder_bound_read_scope() {
         let request = DriveRequest::GenerateRevisionId {

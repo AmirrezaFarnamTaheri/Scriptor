@@ -32,6 +32,8 @@ Drive-JSON-Datensätze und opake Google-Docs-Datensätze enthalten unveränderli
 
 Normale Google-Dokumente können im ausgewählten Ordner durchsucht werden. Die Textkonvertierung ist ein separater Ablauf mit ausdrücklicher Warnung vor Formatverlust und Inhaltsprüfung. Ein Export erstellt ein neues Dokument, statt ein bestehendes Rich-Text-Dokument zu ersetzen. Mediendateien werden mit diesen Markdown-Datensätzen nicht repliziert. Transportformate, Konfliktbehandlung und Abfragelimits beschreibt der [Zusammenarbeitsvertrag](../validation/COLLABORATION_COMPLETION.md).
 
+Um gemeinsam zu schreiben, das geteilte Dokument auswählen, die aktuelle Fassung prüfen und einen Tab wählen. Den neuen Absatz eingeben und bestätigen. Wenn jemand zuvor etwas ändert, die Ansicht aktualisieren und das Ende des Texts erneut prüfen. Der Entwurf bleibt im Fenster.
+
 ## Mit Calendar und Tasks planen
 
 Lassen Sie in den Integrationseinstellungen Kalender und Aufgabenlisten ermitteln, wählen Sie die vorgesehenen Ressourcen und speichern Sie. Wenn die Suche eine Ressource nicht findet, können Sie deren Kennung manuell eingeben. Aktualisieren Sie nach einer Änderung der Berechtigungen die Verbindung.

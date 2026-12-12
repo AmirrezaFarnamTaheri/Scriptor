@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { translateGoogleDoc, docsPlainTextExport } from './collaborationDocs.ts'
+import { docsContributionTarget, translateGoogleDoc, docsPlainTextExport } from './collaborationDocs.ts'
 test('Docs translation retains headings, table text and explicit loss disclosure', () => {
   const result = translateGoogleDoc({ title: 'Research', body: { content: [
     { paragraph: { paragraphStyle: { namedStyleType: 'HEADING_2' }, elements: [{ textRun: { content: 'Finding\n' } }] } },
@@ -23,4 +23,16 @@ test('Docs export is an explicit bounded plain text copy and never treats Markdo
   const result = docsPlainTextExport('# Title\n<script>alert(1)</script>')
   assert.equal(result, '# Title\n<script>alert(1)</script>')
   assert.throws(() => docsPlainTextExport('x'.repeat(1_572_865)), /limit/)
+})
+
+test('Docs review handles empty and nested tabs without crossing document or revision identity', () => {
+  const tab = (tabId: string, content: string) => ({
+    tabId, documentTab: { body: { content: [{ paragraph: { elements: [{ textRun: { content } }] } }] } },
+  })
+  const document = { documentId: 'draft', revisionId: 'r1', tabs: [{ ...tab('one', '\n'), childTabs: [tab('two', 'مقدمه')] }] }
+  assert.deepEqual(docsContributionTarget(document, 'draft').tabs.map(item => item.ending), ['\n', 'مقدمه'])
+  assert.throws(() => docsContributionTarget(document, 'other'))
+  assert.throws(() => docsContributionTarget({ ...document, revisionId: '' }, 'draft'))
+  assert.throws(() => docsContributionTarget({ ...document, tabs: [...document.tabs, tab('two', 'copy')] }, 'draft'))
+  assert.throws(() => translateGoogleDoc({ tabs: [tab('one', '\n')] }))
 })

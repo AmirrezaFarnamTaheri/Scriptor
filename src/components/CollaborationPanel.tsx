@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { collaborationAppend, collaborationConnect, collaborationDisconnect, collaborationList, collaborationRead, vaultReadNote, vaultSaveNote } from '../bridge/commands'
 import { hasUnresolvedSharedConflict, hasPossibleMergeMarkers, mergeSharedRevision, sharedRevisionBase, parseCollaborationMapping, finishPendingSharedRevision, preparePendingSharedRevision, pendingSharedRevisionKey, type SharedRevision } from '../lib/collaboration'
+import { DocsContribution } from './DocsContribution'
 import { UnifiedPanelShell } from './chrome/UnifiedPanelShell'
 import { collaborationReadDocs, collaborationCreateDocs, collaborationGenerateRevisionId } from '../bridge/commands/collaboration'
 import type { CollaborationTransport } from '../bridge/commands/collaboration'
@@ -468,8 +469,11 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
       </>}
       <details><summary>{t('collaborationUi.docsTitle')}</summary>
         {folderId && <CollaborationResources kind="docs" resources={documents} selectedId={docsId} busy={busy || !!docsPreview || !vaultId} canAccess={Boolean(account)} hasMore={Boolean(documentPage)} onSelect={id => { setDocsId(id); setDocsPreview(null); setDocsConsent(false) }} onBrowse={next => void run(current => browseResources(current, 'docs', next))} />}
-        <p>Import a document's text, or send this note to Google Docs as a new plain-text copy. Only text moves: formatting, comments and suggestions stay in Docs, and existing documents are never overwritten.</p>
+        <p>Select a document to import its text or add a paragraph. You can also export the saved note as a new plain-text copy. Formatting, comments and suggestions stay in Docs.</p>
         <label>Google document ID<input value={docsId} disabled={busy || !!docsPreview} onChange={event => { setDocsId(event.target.value.trim()); setDocsPreview(null); setDocsConsent(false) }} autoComplete="off" /></label>
+        {account && vaultId && folderId && docsId && <DocsContribution
+          key={JSON.stringify([account, vaultId, folderId, docsId])} vaultId={vaultId} folderId={folderId}
+          fileId={docsId} busy={busy || !!preview || !!docsPreview} run={run} current={generation => generation === epoch.current} />}
         <button disabled={busy || !!preview || !!docsPreview || !folderId || !docsId || !path || !vaultId || !account} onClick={() => void run(async current => {
           // A Docs text copy has no verified common ancestor with Drive revision files.
           const translated = translateGoogleDoc(await collaborationReadDocs(vaultId!, folderId, docsId))

@@ -66,6 +66,8 @@ history separate. Export creates a new document and leaves the original intact. 
 For transport formats, conflict handling and polling limits, see the
 [collaboration contract](../validation/COLLABORATION_COMPLETION.md).
 
+To write with a co-author, select the shared document and open **Add text to a shared Google Doc**. Review the latest document, choose a tab, then enter and approve a paragraph. If someone edits first, refresh and check the ending before trying again. Your paragraph stays in the panel. This action only adds text to the end of the selected tab.
+
 ## Plan with Calendar and Tasks
 
 In Integrations settings, discover calendars and task lists, choose the intended
