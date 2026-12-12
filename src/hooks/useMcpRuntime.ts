@@ -11,7 +11,7 @@ import {
   dispatchPluginCommandIdAsMcpResult,
   type PluginCommandRuntime,
 } from '../lib/pluginCommandDispatch'
-import { mutateVaultConfig } from '../lib/vaultConfigMutation'
+import { loadAgentAccessMode, saveAgentAccessMode } from '../bridge/plugin'
 
 import {
   indexerBacklinks,
@@ -29,21 +29,10 @@ import {
   vaultRenameApply,
   vaultSaveNote,
 } from '../bridge/commands'
-import type { VaultConfig } from '../types/vault'
-
-function normalizeMcpMode(value: string | undefined, disabled?: boolean): McpMode {
-  if (disabled) return 'off'
-  if (value === 'off' || value === 'read-only' || value === 'draft' || value === 'write-approved') {
-    return value
-  }
-  return 'read-only'
-}
 
 export function useMcpRuntime(
   vaultOpen: boolean,
   vaultId: string | undefined,
-  vaultConfig: VaultConfig,
-  setVaultConfig: (updater: (current: VaultConfig) => VaultConfig) => void,
   activePath: string | null,
   activeContentHash: string | null,
   pluginExportProfiles: ExportProfileContribution[] = [],
@@ -53,69 +42,61 @@ export function useMcpRuntime(
     pluginId: string,
     permission: import('@scriptor/core/contracts/plugin').PluginPermission['permission'],
   ) => boolean,
-  hibernated: boolean = false,
 ) {
-  const mode = normalizeMcpMode(
-    vaultConfig?.mcp?.mode,
-    vaultConfig?.mcp?.disabled === true || !vaultOpen || hibernated,
-  )
+  // Never reuse another vault's permissions during the asynchronous handoff.
+  const [access, setAccess] = useState<{ vaultId: string | undefined; mode: McpMode }>({ vaultId, mode: 'off' })
+  if (access.vaultId !== vaultId) setAccess({ vaultId, mode: 'off' })
+  const mode = vaultOpen && access.vaultId === vaultId ? access.mode : 'off'
   const [lastResult, setLastResult] = useState<CommandResult | null>(null)
   const [snapshot, setSnapshot] = useState(0)
-  const mcpMutationRevisionRef = useRef(0)
-  const optimisticMcpRef = useRef(vaultConfig.mcp)
+  const revision = useRef(0)
+  const pending = useRef(Promise.resolve())
 
-  useEffect(() => {
-    optimisticMcpRef.current = vaultConfig.mcp
-  }, [vaultConfig.mcp])
-
-  useEffect(() => {
-    mcpMutationRevisionRef.current += 1
+  const reportAccessFailure = useCallback((error: unknown) => {
+    setAccess({ vaultId, mode: 'off' })
+    setLastResult({
+      ok: false,
+      requestId: crypto.randomUUID(),
+      error: {
+        code: 'mcp.config_save_failed',
+        message: error instanceof Error ? error.message : 'Could not load or save agent access',
+        recoverable: true,
+      },
+    })
+    setSnapshot(value => value + 1)
   }, [vaultId])
+
+  useEffect(() => {
+    const request = ++revision.current
+    if (!vaultOpen || !vaultId) return
+    pending.current = pending.current.then(async () => {
+      if (request !== revision.current) return
+      const saved = await loadAgentAccessMode(vaultId)
+      if (request === revision.current) setAccess({ vaultId, mode: saved })
+    }).catch(error => {
+      if (request === revision.current) reportAccessFailure(error)
+    })
+    return () => { revision.current += 1 }
+  }, [vaultId, vaultOpen, reportAccessFailure])
 
   const exportProfiles = useMemo(
     () => mergePluginExportProfiles(DEFAULT_EXPORT_PROFILES, pluginExportProfiles),
     [pluginExportProfiles],
   )
 
-  const persistMcpConfig = useCallback(
-    (nextMode: McpMode) => {
-      const nextMcp = {
-        mode: nextMode === 'off' ? 'off' as const : nextMode,
-        disabled: nextMode === 'off',
-      }
-      const previousMcp = optimisticMcpRef.current
-      const revision = ++mcpMutationRevisionRef.current
-
-      optimisticMcpRef.current = nextMcp
-      setVaultConfig((current) => ({ ...current, mcp: nextMcp }))
-      if (vaultOpen) {
-        void mutateVaultConfig((current) => ({ ...current, mcp: nextMcp })).catch((error: unknown) => {
-          if (revision === mcpMutationRevisionRef.current) {
-            optimisticMcpRef.current = previousMcp
-            setVaultConfig((current) => ({ ...current, mcp: previousMcp }))
-          }
-          setLastResult({
-            ok: false,
-            requestId: crypto.randomUUID(),
-            error: {
-              code: 'mcp.config_save_failed',
-              message: error instanceof Error ? error.message : 'Could not save MCP permissions',
-              recoverable: true,
-            },
-          })
-          setSnapshot((value) => value + 1)
-        })
-      }
-    },
-    [setVaultConfig, vaultOpen],
-  )
-
-  const setMode = useCallback(
-    (nextMode: McpMode) => {
-      persistMcpConfig(nextMode)
-    },
-    [persistMcpConfig],
-  )
+  const setMode = useCallback((nextMode: McpMode) => {
+    if (!vaultOpen || !vaultId) return
+    const request = ++revision.current
+    // Revoke immediately. Publish a grant only after its native write succeeds.
+    setAccess({ vaultId, mode: 'off' })
+    pending.current = pending.current.then(async () => {
+      if (request !== revision.current && nextMode !== 'off') return
+      await saveAgentAccessMode(nextMode, vaultId)
+      if (request === revision.current) setAccess({ vaultId, mode: nextMode })
+    }).catch(error => {
+      if (request === revision.current) reportAccessFailure(error)
+    })
+  }, [vaultId, vaultOpen, reportAccessFailure])
 
   const resetPermissions = useCallback(() => {
     setMode('off')

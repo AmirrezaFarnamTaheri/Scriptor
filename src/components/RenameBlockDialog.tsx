@@ -6,6 +6,7 @@ interface RenameBlockDialogProps {
   oldBlock: string
   preview: LinkRewritePreview | null
   isApplying: boolean
+  onInvalidate: () => void
   onClose: () => void
   onPreview: (newBlock: string, updateAnchor: boolean) => void
   onApply: (newBlock: string, updateAnchor: boolean) => void
@@ -16,6 +17,7 @@ export function RenameBlockDialog({
   oldBlock,
   preview,
   isApplying,
+  onInvalidate,
   onClose,
   onPreview,
   onApply,
@@ -36,6 +38,7 @@ export function RenameBlockDialog({
       preview={preview}
       isApplying={isApplying}
       applyLabel="Rename block"
+      onInvalidate={onInvalidate}
       onClose={onClose}
       onPreview={() => {
         const { next, updateAnchor } = readForm()

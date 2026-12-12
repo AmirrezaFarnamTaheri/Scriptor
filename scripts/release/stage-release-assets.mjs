@@ -18,16 +18,6 @@ function readArgument(name, fallback) {
   return value
 }
 
-function listFiles(directory) {
-  const files = []
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const absolute = path.join(directory, entry.name)
-    if (entry.isDirectory()) files.push(...listFiles(absolute))
-    else if (entry.isFile()) files.push(absolute)
-  }
-  return files
-}
-
 const platform = normalizeReleasePlatform(readArgument('platform', process.env.SCRIPTOR_PLATFORM))
 const architecture = normalizeReleaseArchitecture(
   readArgument('architecture', process.env.SCRIPTOR_ARCHITECTURE),
@@ -48,31 +38,39 @@ const descriptors = {
 }[platform]
 
 if (!fs.existsSync(bundleRoot)) throw new Error(`bundle root does not exist: ${bundleRoot}`)
-fs.rmSync(outputDir, { recursive: true, force: true })
-fs.mkdirSync(outputDir, { recursive: true })
-
 const staged = []
 for (const descriptor of descriptors) {
   const directory = path.join(bundleRoot, descriptor.directory)
   if (!fs.existsSync(directory)) throw new Error(`missing ${platform} bundle directory: ${directory}`)
-  const candidates = listFiles(directory).filter((file) => file.endsWith(descriptor.extension))
+  // Tauri keeps linuxdeploy helpers under appimage/tools. Only direct
+  // regular files are deliverables, even when a nested tool has the same suffix.
+  const candidates = fs.readdirSync(directory, { withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name.endsWith(descriptor.extension))
   if (candidates.length !== 1) {
     throw new Error(
       `expected exactly one ${descriptor.extension} in ${directory}, found ${candidates.length}`,
     )
   }
   const outputName = `scriptor-${version}-${platform}-${architecture}${descriptor.suffix}${descriptor.extension}`
-  const outputPath = path.join(outputDir, outputName)
-  fs.copyFileSync(candidates[0], outputPath)
-  staged.push(outputPath)
+  staged.push([path.join(directory, candidates[0].name), outputName])
 }
 
 const evidenceName = signingEvidenceFilename(platform, architecture)
 const evidencePath = path.join(bundleRoot, evidenceName)
-if (!fs.existsSync(evidencePath)) throw new Error(`missing signing status evidence: ${evidencePath}`)
-const stagedEvidence = path.join(outputDir, evidenceName)
-fs.copyFileSync(evidencePath, stagedEvidence)
-staged.push(stagedEvidence)
+if (!fs.lstatSync(evidencePath, { throwIfNoEntry: false })?.isFile()) {
+  throw new Error(`missing signing status evidence: ${evidencePath}`)
+}
+staged.push([evidencePath, evidenceName])
+
+// Validate the full set before copying. A mistaken --output-dir must never
+// recursively delete a checkout, previous release, or unrelated files.
+fs.mkdirSync(outputDir, { recursive: true })
+if (fs.lstatSync(outputDir).isSymbolicLink() || fs.readdirSync(outputDir).length) {
+  throw new Error(`refusing linked or non-empty staging directory: ${outputDir}`)
+}
+for (const [source, name] of staged) {
+  fs.copyFileSync(source, path.join(outputDir, name), fs.constants.COPYFILE_EXCL)
+}
 
 console.log(`Staged ${staged.length} release file(s) for ${platform}/${architecture}:`)
-for (const file of staged) console.log(`- ${path.basename(file)}`)
+for (const [, name] of staged) console.log(`- ${name}`)

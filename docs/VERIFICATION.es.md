@@ -6,7 +6,7 @@ Cada resultado debe identificar el commit exacto, entorno, arquitectura y artefa
 
 ## Evidencia y estado actual
 
-Toda verificación ejecutable de esta revisión corre en trabajadores de GitHub. No se autoriza ejecutar localmente la aplicación, instalación, pruebas, compilación, lint, comprobación de tipos ni formateador. La inspección de código y las pruebas de regresión redactadas se registran aparte de las ejecuciones aprobadas.
+Las pruebas locales ayudan a reproducir errores. GitHub Actions registra los resultados para cada plataforma y commit evaluado.
 
 | Evidencia | Significado |
 |---|---|
@@ -16,9 +16,9 @@ Toda verificación ejecutable de esta revisión corre en trabajadores de GitHub.
 | Pendiente | Falta ejecución requerida o evidencia manual. |
 | Fallido | El comando se ejecutó y no pasó. |
 
-El [registro Google](validation/GOOGLE-INTEGRATIONS-2026-10-09.md) recoge los cinco servicios, resultados de trabajadores y límites del proveedor. Las [limitaciones de dependencias](validation/SUPPLY-CHAIN-2026-10-04.md) no desaparecen por aprobar otra vía.
+El [registro Google](_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md) recoge los cinco servicios, resultados de trabajadores y límites del proveedor. Las [limitaciones de dependencias](_archived/validation/SUPPLY-CHAIN-2026-10-04.md) no desaparecen por aprobar otra vía.
 
-La evidencia actual reside en registros fechados: [revisión del producto](validation/CROSS-PRODUCT-REVIEW-2026-10-04.md), [zoom](validation/LEGACY-DIALOG-ZOOM-2026-10-08.md), [procedencia de capturas](validation/SCREENSHOT-REFRESH-2026-10-08.md), [personalización](validation/WORKSPACE-SHORTCUTS-2026-10-08.md) e [historia](validation/HISTORICAL_VERIFICATION.md). La versión española anterior conserva el [texto histórico con los destinos de los enlaces ajustados](validation/localized-verification-history/VERIFICATION.es.md). Las cifras históricas son procedencia, no afirmaciones actuales de finalización. La localización se exige en guías activas; los archivos de auditoría sensibles a procedencia quedan exentos.
+La evidencia actual reside en registros fechados: [revisión del producto](_archived/validation/CROSS-PRODUCT-REVIEW-2026-10-04.md), [zoom](_archived/validation/LEGACY-DIALOG-ZOOM-2026-10-08.md), [procedencia de capturas](_archived/validation/SCREENSHOT-REFRESH-2026-10-08.md), [personalización](_archived/validation/WORKSPACE-SHORTCUTS-2026-10-08.md) e [historia](_archived/validation/HISTORICAL_VERIFICATION.md). La versión española anterior conserva el [texto histórico con los destinos de los enlaces ajustados](_archived/validation/localized-verification-history/VERIFICATION.es.md). Las cifras históricas son procedencia, no afirmaciones actuales de finalización. La localización se exige en guías activas; los archivos de auditoría sensibles a procedencia quedan exentos.
 
 ## Comprobaciones del repositorio
 

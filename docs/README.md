@@ -51,7 +51,7 @@ All capability claims in these files must agree with [`CAPABILITY-MATURITY.md`](
 
 ## Archived material
 
-Pre-v1 research and superseded design evaluations are preserved under [`_archived/`](_archived/) for historical reference. They are not linked from the main documentation index.
+The [archive](_archived/README.md) contains earlier plans, audits and research. For past test results, see the [implementation records](_archived/validation/VERIFICATION-2026.md).
 
 ## Release references
 

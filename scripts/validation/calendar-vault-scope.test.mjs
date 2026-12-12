@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
-import { assertNoAmbiguousTaskRebindings, assertUnambiguousTaskTitles } from '../../src/lib/workspace/taskMirrorIdentity.ts'
+import * as taskIdentity from '../../src/lib/workspace/taskMirrorIdentity.ts'
 
 const source = ts.transpileModule(readFileSync(new URL('../../src/hooks/useGoogleCalendarSync.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -78,7 +78,7 @@ function harness(remoteTasks, vaultNotes = []) {
       : id.endsWith('/google_calendar.ts') ? commands
         : id.endsWith('/googleAuthErrors.ts') ? { googleAuthErrorMessage: String, isGoogleAuthRequiredError: () => false }
           : id.endsWith('/googleOAuthClient.ts') ? { getGoogleOAuthClientId: (legacyClientId) => legacyClientId?.trim() ?? '' }
-          : id.endsWith('/taskMirrorIdentity.ts') ? { assertUnambiguousTaskTitles, assertNoAmbiguousTaskRebindings }
+          : id.endsWith('/taskMirrorIdentity.ts') ? taskIdentity
           : {},
   })
   const render = () => { cursor = 0; return module.exports.useGoogleCalendarSync(options) }
@@ -469,4 +469,30 @@ test('MAT-016: identical titles in different notes are not an ambiguous local oc
   assert.equal(h.batches.length, 1)
   assert.equal(h.batches[0].length, 2)
   assert.equal(result.created, 2)
+})
+
+test('Windows line endings cannot turn an owned task into a deletion and a new task', async () => {
+  const marker = scoped('vault-a', 'task-a')
+  const h = harness([task('original', 'Old title', marker + '\r\nUser note')], local())
+  await h.render().refresh()
+  await h.render().syncVaultTasks()
+  assert.deepEqual(h.batches.flat().map(({ kind, taskId, notes }) => ({ kind, taskId, notes })), [
+    { kind: 'update', taskId: 'original', notes: marker + '\r\nUser note' },
+  ])
+})
+
+test('whitespace-damaged ownership cannot complete a live remote task', async () => {
+  const h = harness([task('original', 'Old title', scoped('vault-a', 'task-a '))], local())
+  await h.render().refresh()
+  await h.render().syncVaultTasks()
+  assert.equal(h.batches.length, 0)
+  assert.match(h.render().error ?? '', /invalid|review/i)
+})
+
+test('a mixed legacy and scoped claim on one record upgrades only once', async () => {
+  const marker = scoped('vault-a', 'task-a')
+  const h = harness([task('original', 'Old title', 'Scriptor source: task-a\r\nUser note\r\n' + marker)], local())
+  await h.render().refresh()
+  await h.render().syncVaultTasks()
+  assert.deepEqual(h.batches.flat().map(write => write.notes), [marker + '\r\nUser note\r\n'])
 })

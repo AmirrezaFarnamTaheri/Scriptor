@@ -21,7 +21,6 @@ Una base RustSec recién descargada no reportó advisories de clase vulnerabilid
 
 | Advisory | Familia | Alcance | Responsable | Upstream | Revisar antes de | Condición de salida |
 |---|---|---|---|---|---|---|
-| RUSTSEC-2024-0370 | Stack GTK/Tauri Linux | Packaging/runtime desktop Linux | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0370.html | 2026-10-01 | Quitar cuando Tauri/WebKitGTK deje de resolver el crate unmaintained afectado |
 | RUSTSEC-2024-0411 | Stack GTK/Tauri Linux | Packaging/runtime desktop Linux | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0411.html | 2026-10-01 | Quitar cuando el stack soportado tenga reemplazo mantenido |
 | RUSTSEC-2024-0412 | Stack GTK/Tauri Linux | Packaging/runtime desktop Linux | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0412.html | 2026-10-01 | Quitar cuando el stack soportado tenga reemplazo mantenido |
 | RUSTSEC-2024-0413 | Stack GTK/Tauri Linux | Packaging/runtime desktop Linux | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0413.html | 2026-10-01 | Quitar cuando el stack soportado tenga reemplazo mantenido |

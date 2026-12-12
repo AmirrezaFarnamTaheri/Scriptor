@@ -56,7 +56,7 @@ test('every native Gmail command enforces the active-vault plugin capability', (
   ]
 
   for (const command of commands) {
-    const start = source.indexOf(`pub fn ${command}(`)
+    const start = source.indexOf(`pub ${command === 'google_gmail_start_auth' ? 'async ' : ''}fn ${command}(`)
     assert.notEqual(start, -1, `missing native command ${command}`)
     const nextCommand = source.indexOf('#[tauri::command]', start + 1)
     const body = source.slice(start, nextCommand === -1 ? source.length : nextCommand)

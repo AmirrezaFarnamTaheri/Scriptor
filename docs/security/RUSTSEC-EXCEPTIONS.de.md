@@ -21,7 +21,6 @@ Eine frisch geladene RustSec-Datenbank meldete keine Vulnerability-Class-Advisor
 
 | Advisory | Dependency-Familie | Erreichbarkeit | Owner | Upstream | Prüfen bis | Exit-Bedingung |
 |---|---|---|---|---|---|---|
-| RUSTSEC-2024-0370 | GTK/Tauri Linux Desktop Stack | Linux-Desktop-Packaging und Runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0370.html | 2026-10-01 | Entfernen, wenn Tauri/WebKitGTK das betroffene unmaintained Crate nicht mehr auflöst |
 | RUSTSEC-2024-0411 | GTK/Tauri Linux Desktop Stack | Linux-Desktop-Packaging und Runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0411.html | 2026-10-01 | Entfernen, wenn der unterstützte Tauri-Linux-Stack einen gepflegten Ersatz hat |
 | RUSTSEC-2024-0412 | GTK/Tauri Linux Desktop Stack | Linux-Desktop-Packaging und Runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0412.html | 2026-10-01 | Entfernen, wenn der unterstützte Tauri-Linux-Stack einen gepflegten Ersatz hat |
 | RUSTSEC-2024-0413 | GTK/Tauri Linux Desktop Stack | Linux-Desktop-Packaging und Runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0413.html | 2026-10-01 | Entfernen, wenn der unterstützte Tauri-Linux-Stack einen gepflegten Ersatz hat |

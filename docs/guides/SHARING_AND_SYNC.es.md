@@ -16,9 +16,10 @@ Cada recurso descubierto conserva destino físico, alcance, ruta canónica, ruta
 
 ## Niveles de soporte
 
-- **Native:** AgentStack, Claude Code, Codex y el directorio neutral de proveedor Agent Skills.
+- **Native:** Claude Code, Codex y el directorio neutral de proveedor Agent Skills.
 - **Compatible:** objetivos con directorios de skills documentados; actualmente Visual Studio Code y Copilot, Windsurf, Zed, Gemini CLI y OpenCode.
 - **Inventory only:** productos detectados sin un contrato de escritura documentado suficientemente estable. Scriptor muestra su evidencia pero no modifica sus archivos.
+- AgentStack solo se incluye en el inventario. Scriptor no escribe en su registro privado.
 
 El nivel de soporte y el estado de instalación son independientes. Un objetivo soportado solo es escribible después de confirmar la identidad de su aplicación, salvo la biblioteca expresamente neutral `~/.agents/skills`.
 

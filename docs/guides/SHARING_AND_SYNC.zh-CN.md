@@ -16,9 +16,10 @@ Scriptor 会清点本地 agent 资源，并从桌面应用在受支持的应用�
 
 ## 支持级别
 
-- **Native：**AgentStack、Claude Code、Codex，以及 vendor-neutral 的 Agent Skills 目录。
+- **Native：**Claude Code、Codex，以及 vendor-neutral 的 Agent Skills 目录。
 - **Compatible：**具有公开文档化 skill 目录的目标，目前包括 Visual Studio Code 与 Copilot、Windsurf、Zed、Gemini CLI、OpenCode。
 - **Inventory only：**能够检测到、但缺乏足够稳定且公开写入契约的产品。Scriptor 展示证据，但不会修改其文件。
+- AgentStack 仅供清点。Scriptor 不会向其私有注册表写入数据。
 
 支持级别与安装状态彼此独立。受支持的目标只有在应用身份确认后才能写入，明确 vendor-neutral 的 `~/.agents/skills` 库除外。
 

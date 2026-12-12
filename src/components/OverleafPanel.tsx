@@ -5,7 +5,7 @@ import { overleafRead, overleafPush } from '../bridge/commands/overleaf'
 import { sourceFileRead, sourceFileSave } from '../bridge/commands/source_files'
 import { type SourceDocument } from '../lib/sourceFile'
 import { type OverleafSnapshot, overleafProjectId, overleafFilePath } from '../lib/overleaf'
-import { autoSyncPreferenceKey, readAutoSyncEnabled, writeAutoSyncEnabled, decideAutoSync } from '../lib/autoSyncPreference'
+import { autoSyncPreferenceKey, browserAutoSyncEnabled, writeAutoSyncEnabled, decideAutoSync } from '../lib/autoSyncPreference'
 import { overleafBindingKey, readOverleafBinding, saveOverleafBinding, forgetOverleafBinding } from '../lib/overleafBinding'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
@@ -46,10 +46,10 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
     try {
       const projectId = overleafProjectId(project)
       overleafFilePath(remotePath)
-      return { projectId, key: autoSyncPreferenceKey('overleaf', document.vault_id, projectId, remotePath) }
+      return { projectId, key: autoSyncPreferenceKey('overleaf', document.vault_id, projectId, remotePath, document.path) }
     } catch { return null }
-  }, [project, remotePath, document.vault_id])
-  const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : readAutoSyncEnabled(localStorage, autoTarget.key)))
+  }, [project, remotePath, document.vault_id, document.path])
+  const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : browserAutoSyncEnabled(autoTarget.key)))
   const autoEnabledRef = useRef(autoEnabled)
   useEffect(() => { autoEnabledRef.current = autoEnabled }, [autoEnabled])
   useFocusTrap(dialog, { active: true }); useEscapeToClose(true, onClose)
@@ -189,10 +189,10 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
   return <div className="modal-backdrop"><section className="modal-card overleaf-panel" ref={dialog} role="dialog" aria-modal="true" aria-label="Overleaf source sync" data-help-topic="git">
     <header><h2>Overleaf source sync</h2><button type="button" aria-label="Close Overleaf sync" title="Close" onClick={onClose}><X aria-hidden="true" size={18} /></button></header>
     <div className="overleaf-panel-body" dir="auto">
-    <p>Linked source files sync automatically when both copies share a known common revision. First-time differences and concurrent edits require review. Only this file is exchanged; the rest of the Overleaf project stays untouched.</p>
+    <p>This file syncs with Overleaf on its own. The first sync, and any edit made on both sides, waits for your review. Nothing else in the project is touched.</p>
     <details className="overleaf-requirements">
       <summary>Connection requirements and limits</summary>
-      <p>Overleaf Cloud Git access requires an eligible paid plan and a Git token stored in your operating-system credential manager with username “git”. Scriptor does not import browser sessions or passwords.</p>
+      <p>Needs an Overleaf plan with Git access and a Git token saved in your system credential manager under the username “git”.</p>
       <p>Only the selected UTF-8 .tex, .ltx or .bib file is exchanged. Figures, included files, and compiler settings remain in their projects. Existing remote edits are never force-pushed.</p>
     </details>
     <h3 className="overleaf-step-heading">1. Choose the remote file</h3>
@@ -205,15 +205,19 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
       setStatus('Saved Overleaf project link cleared. Select a project to connect again.')
     }}>Forget saved Overleaf link</button>}
     {autoTarget && <label className="overleaf-auto-sync-toggle"><input type="checkbox" checked={autoEnabled} onChange={event => {
+      const enabled = event.target.checked
+      if (!enabled) {
+        autoEnabledRef.current = false
+        setAutoChoice({ key: autoTarget.key, enabled: false })
+      }
       try {
-        const enabled = event.target.checked
         writeAutoSyncEnabled(localStorage, autoTarget.key, enabled)
         autoEnabledRef.current = enabled
         setAutoChoice({ key: autoTarget.key, enabled })
         if (!enabled) setStatus('Overleaf auto-sync is off for this project file. Manual review and sharing remain available.')
       } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)) }
-    }} />Auto-sync this Overleaf source (on by default)</label>}
-    {autoTarget && <p className="health-subtitle">Checks this source while this panel is open. Only changes with a known, unchanged shared base sync automatically; concurrent edits require review. Turning Off is remembered for this project.</p>}
+    }} />Auto-sync with Overleaf</label>}
+    {autoTarget && <p className="health-subtitle">When enabled, checks every 30 seconds while the linked source is open. Each check may ask for approval. Saved changes can sync in either direction.</p>}
     <button type="button" disabled={busy || !project.trim() || !remotePath.trim()} onClick={fetchRemote}>Fetch remote source preview</button>
     {!error && <p role="status" className="overleaf-current-status">{status}</p>}
     {error && <div className="overleaf-operation-error" role="alert">

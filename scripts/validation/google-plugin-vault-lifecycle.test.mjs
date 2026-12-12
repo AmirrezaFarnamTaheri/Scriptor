@@ -152,3 +152,13 @@ test('unmount invalidates delayed Gmail reads and removes account listeners', as
   await assert.rejects(result, /Gmail account changed/)
   assert.deepEqual(h.calls, [])
 })
+
+test('Gmail command uses the same configured Google app as Settings without prompting for an ID', async () => {
+  const h = harness()
+  h.options.googleClientId = 'installed.apps.googleusercontent.com'
+  h.bridge.googleGmailStartAuth = async id => { h.calls.push(id); return 'account@example.com' }
+  const runtime = h.render()
+  await runtime.gmailConnect()
+  await runtime.gmailConnect({ clientId: 'other.apps.googleusercontent.com' })
+  assert.deepEqual(h.calls, [h.options.googleClientId, h.options.googleClientId])
+})

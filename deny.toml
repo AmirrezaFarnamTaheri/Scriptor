@@ -7,8 +7,6 @@ yanked = "warn"
 # Upgradeable vulnerabilities remain denied; expired exception reviews block release.
 ignore = [
     # GTK3 advisories 0411..0420 were withdrawn upstream; no ignore remains.
-    # Linux build-time proc-macro-error still has an active maintenance advisory.
-    "RUSTSEC-2024-0370",
     # Transitive dependencies with no maintained compatible release.
     "RUSTSEC-2023-0089",
     "RUSTSEC-2024-0436",
@@ -38,7 +36,9 @@ ignore = [
 
 [bans]
 multiple-versions = "warn"
-wildcards = "allow"
+# Registry wildcard requirements ("*") are denied; workspace path dependencies are exempt.
+wildcards = "deny"
+allow-wildcard-paths = true
 highlight = "all"
 
 [licenses]

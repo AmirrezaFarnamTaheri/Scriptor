@@ -21,7 +21,6 @@ pub mod note_history;
 pub mod open;
 pub mod patch_log;
 pub mod path;
-pub mod permissions;
 pub mod plugin_state;
 pub mod recent;
 pub mod rename;
@@ -64,7 +63,10 @@ pub use frontmatter_ops::{
     FrontmatterFieldOutput, delete_frontmatter_field, get_frontmatter_field, set_frontmatter_field,
     write_frontmatter_field,
 };
-pub use fs::{atomic_write, lock_vault_update, write_conflicted_sidecar};
+pub use fs::{
+    VaultUpdateLock, atomic_write, lock_vault_update, try_lock_vault_update,
+    write_conflicted_sidecar,
+};
 pub use hash::{content_hash, content_hash_bytes, reading_time_minutes, word_count};
 pub use link_rewrite::{
     LinkRewriteApplyOutput, LinkRewritePreview, RenameLinkTarget, directory_identifier_for_path,
@@ -90,10 +92,6 @@ pub use open::{
 };
 pub use patch_log::{RenamePatchLog, collect_rename_backups, write_rename_patch_log};
 pub use path::{RelativeVaultPath, VaultRoot};
-pub use permissions::{
-    PermissionContext, PermissionError, PermissionOutcome, SCRIPTOR_URI_READONLY_COMMANDS,
-    SensitiveOperation, check_permission,
-};
 pub use plugin_state::{
     PLUGIN_STATE_FILE, PLUGIN_STATE_SCHEMA_VERSION, PluginState, load_plugin_state,
     plugin_state_path, save_plugin_state,

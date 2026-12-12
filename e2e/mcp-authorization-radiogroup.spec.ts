@@ -147,3 +147,10 @@ test('a tool result is bounded and can be copied verbatim', async ({ page, conte
   expect(parsed.ok).toBe(true)
   expect(parsed.output?.title).toBeTruthy()
 })
+
+test('a paused agent stays off when the vault opens and its old switch is retired', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('scriptor:hibernate-mcp', 'true'))
+  const panel = await openMcp(page)
+  await expect(panel.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true')
+  expect(await page.evaluate(() => localStorage.getItem('scriptor:hibernate-mcp'))).toBeNull()
+})

@@ -103,7 +103,7 @@ test.describe('capability surfaces', () => {
     await expect(workbench.getByText('daily/2026-08-26.md')).toBeVisible()
   })
 
-  test('keeps the four-section store navigable at high text zoom', async ({ page }) => {
+  test('keeps Store sections and the separate MCP panel reachable at high text zoom', async ({ page }) => {
     await page.getByRole('tab', { name: 'Tools' }).click()
     const storeTabs = page.getByRole('tablist', { name: 'Store sections' })
 
@@ -115,12 +115,15 @@ test.describe('capability surfaces', () => {
 
     // The sections wrap at high zoom; assert reachability rather than a
     // particular scrolling implementation.
-    for (const name of ['Plugins', 'MCP', 'Features', 'Layouts']) {
+    for (const name of ['Plugins', 'Features', 'Layouts']) {
       await expect(storeTabs.getByRole('tab', { name, exact: true })).toBeInViewport()
     }
     const layoutsTab = storeTabs.getByRole('tab', { name: 'Layouts' })
     await layoutsTab.evaluate((element) => element.scrollIntoView({ inline: 'nearest', block: 'nearest' }))
     await layoutsTab.click()
     await expect(page.getByRole('radio', { name: 'Zen', exact: true })).toBeVisible()
+    await openCommandPalette(page)
+    await runCommand(page, 'Open MCP panel')
+    await expect(page.locator('.mcp-panel').getByRole('radiogroup')).toBeInViewport()
   })
 })

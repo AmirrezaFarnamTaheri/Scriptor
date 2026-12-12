@@ -59,6 +59,7 @@ export const WorkspaceRenameDialogs = memo(function WorkspaceRenameDialogs({
       {tag ? (
         <RenameTagDialog
           oldTag={tag}
+          onInvalidate={workspace.clearLinkRewritePreview}
           preview={workspace.linkRewritePreview}
           isApplying={workspace.isLinkRewriting}
           onClose={() => {
@@ -81,6 +82,7 @@ export const WorkspaceRenameDialogs = memo(function WorkspaceRenameDialogs({
         <RenameBlockDialog
           notePath={block.path}
           oldBlock={block.label}
+          onInvalidate={workspace.clearLinkRewritePreview}
           preview={workspace.linkRewritePreview}
           isApplying={workspace.isLinkRewriting}
           onClose={() => {
@@ -107,6 +109,7 @@ export const WorkspaceRenameDialogs = memo(function WorkspaceRenameDialogs({
         <RenameSectionDialog
           notePath={section.path}
           oldSection={section.label}
+          onInvalidate={workspace.clearLinkRewritePreview}
           preview={workspace.linkRewritePreview}
           isApplying={workspace.isLinkRewriting}
           onClose={() => {

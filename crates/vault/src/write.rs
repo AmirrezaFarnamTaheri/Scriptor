@@ -84,6 +84,104 @@ pub(crate) fn save_note_locked(
     )
 }
 
+/// A live writer must present the guard for this exact resolved note. Ordinary
+/// writers probe the same OS lock while holding the vault mutation lock.
+pub struct LiveNoteOwner {
+    target: std::path::PathBuf,
+    _lock: crate::fs::VaultUpdateLock,
+}
+
+fn owner_target(
+    root: &VaultRoot,
+    path: &RelativeVaultPath,
+) -> Result<std::path::PathBuf, VaultError> {
+    let absolute = path.resolve(root)?;
+    let resolved = if absolute
+        .try_exists()
+        .map_err(|source| VaultError::io(&absolute, source))?
+    {
+        root.relative_path(&absolute)?
+    } else {
+        path.clone()
+    };
+    let key = path_hash(resolved.as_str());
+    Ok(root
+        .root()
+        .join(".scriptor")
+        .join(format!("live-owner-{key}")))
+}
+
+impl LiveNoteOwner {
+    pub fn claim(root: &VaultRoot, path: &RelativeVaultPath) -> Result<Self, VaultError> {
+        let _mutation_lock = lock_vault_mutation(root.root())?;
+        check_rename_barrier(root)?;
+        let target = owner_target(root, path)?;
+        let lock = crate::fs::try_lock_vault_update(&target)?.ok_or_else(ownership_error)?;
+        Ok(Self {
+            target,
+            _lock: lock,
+        })
+    }
+
+    pub fn project(
+        &self,
+        vault_id: &str,
+        root: &VaultRoot,
+        path: &RelativeVaultPath,
+        markdown: &str,
+        expected: &str,
+    ) -> Result<SaveNoteOutput, VaultError> {
+        let _mutation_lock = lock_vault_mutation(root.root())?;
+        check_rename_barrier(root)?;
+        if self.target != owner_target(root, path)? {
+            return Err(ownership_error());
+        }
+        write_note_locked(
+            vault_id,
+            root,
+            path,
+            markdown,
+            Some(expected),
+            SaveNoteOptions::default(),
+        )
+    }
+}
+
+fn ownership_error() -> VaultError {
+    VaultError::InvalidConfig {
+        message: "Live collaboration owns this note. Stop collaboration before editing the file."
+            .into(),
+    }
+}
+
+pub(crate) fn check_note_owner(
+    root: &VaultRoot,
+    path: &RelativeVaultPath,
+) -> Result<(), VaultError> {
+    let target = owner_target(root, path)?;
+    // Claim also takes the mutation lock, so no owner can appear between this
+    // check and the write. Avoid creating a sidecar for every ordinary note.
+    let sidecar = crate::fs::update_lock_path(&target)?;
+    if sidecar
+        .try_exists()
+        .map_err(|source| VaultError::io(&sidecar, source))?
+    {
+        crate::fs::try_lock_vault_update(&target)?.ok_or_else(ownership_error)?;
+    }
+    Ok(())
+}
+
+fn check_rename_barrier(root: &VaultRoot) -> Result<(), VaultError> {
+    if root.root().join(".scriptor/rename-txn.json").is_file() {
+        return Err(VaultError::InvalidConfig {
+            message:
+                "vault rename transaction is still pending; retry after it commits or rolls back"
+                    .into(),
+        });
+    }
+    Ok(())
+}
+
 /// Saves a note with explicit options (e.g., dry-run mode).
 pub fn save_note_with_options(
     vault_id: &str,
@@ -94,13 +192,7 @@ pub fn save_note_with_options(
     options: SaveNoteOptions,
 ) -> Result<SaveNoteOutput, VaultError> {
     let _mutation_lock = lock_vault_mutation(root.root())?;
-    if root.root().join(".scriptor/rename-txn.json").is_file() {
-        return Err(VaultError::InvalidConfig {
-            message:
-                "vault rename transaction is still pending; retry after it commits or rolls back"
-                    .into(),
-        });
-    }
+    check_rename_barrier(root)?;
     save_note_with_options_locked(
         vault_id,
         root,
@@ -116,6 +208,27 @@ pub fn save_note_with_options(
 /// recursively acquiring the same OS lock while preserving one serialization
 /// boundary for every public vault mutation.
 pub(crate) fn save_note_with_options_locked(
+    vault_id: &str,
+    root: &VaultRoot,
+    path: &RelativeVaultPath,
+    markdown: &str,
+    expected_content_hash: Option<&str>,
+    options: SaveNoteOptions,
+) -> Result<SaveNoteOutput, VaultError> {
+    if !options.dry_run {
+        check_note_owner(root, path)?;
+    }
+    write_note_locked(
+        vault_id,
+        root,
+        path,
+        markdown,
+        expected_content_hash,
+        options,
+    )
+}
+
+fn write_note_locked(
     vault_id: &str,
     root: &VaultRoot,
     path: &RelativeVaultPath,
@@ -259,13 +372,7 @@ pub fn rollback_save_note(
     previous_content_hash: Option<&str>,
 ) -> Result<(), VaultError> {
     let _mutation_lock = lock_vault_mutation(root.root())?;
-    if root.root().join(".scriptor/rename-txn.json").is_file() {
-        return Err(VaultError::InvalidConfig {
-            message:
-                "vault rename transaction is still pending; retry after it commits or rolls back"
-                    .into(),
-        });
-    }
+    check_rename_barrier(root)?;
     rollback_save_note_locked(vault_id, root, path, previous_content_hash)
 }
 
@@ -275,6 +382,7 @@ pub(crate) fn rollback_save_note_locked(
     path: &RelativeVaultPath,
     previous_content_hash: Option<&str>,
 ) -> Result<(), VaultError> {
+    check_note_owner(root, path)?;
     let absolute = root.resolve_relative(path)?;
     match previous_content_hash {
         None => {
@@ -307,6 +415,28 @@ mod tests {
     use super::*;
     use crate::open::open_vault;
     use tempfile::tempdir;
+
+    #[test]
+    fn only_the_note_owner_can_project_until_release() {
+        let dir = tempdir().unwrap();
+        let session = open_vault(dir.path()).unwrap();
+        let root = &session.root;
+        let id = &session.descriptor.id;
+        let path = RelativeVaultPath::parse("live.md").unwrap();
+        let other = RelativeVaultPath::parse("other.md").unwrap();
+        let first = save_note(id, root, &path, "original", None).unwrap();
+        let hash = &first.metadata.content_hash;
+        let owner = LiveNoteOwner::claim(root, &path).unwrap();
+        let alias = RelativeVaultPath::parse("./live.md").unwrap();
+        assert!(LiveNoteOwner::claim(root, &alias).is_err());
+        assert!(save_note(id, root, &alias, "ordinary", Some(hash)).is_err());
+        assert!(crate::delete::delete_note_guarded(root, &alias, Some(hash)).is_err());
+        assert!(owner.project(id, root, &other, "wrong", hash).is_err());
+        save_note(id, root, &other, "independent", None).unwrap();
+        owner.project(id, root, &path, "shared", hash).unwrap();
+        drop(owner);
+        save_note(id, root, &path, "ordinary", None).unwrap();
+    }
 
     #[test]
     fn stale_rewrite_does_not_replace_an_intervening_edit() {

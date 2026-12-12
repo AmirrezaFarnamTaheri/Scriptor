@@ -88,7 +88,10 @@ fn require_gmail_capability<'a>(
     if plugin_state.is_explicitly_enabled("scriptor.gmail-manager") {
         Ok(session)
     } else {
-        Err("Plugin capability 'scriptor.gmail-manager' is disabled in active vault".into())
+        Err(
+            "Plugin capability 'scriptor.gmail-manager' is turned off. Turn it on in Plugins"
+                .into(),
+        )
     }
 }
 
@@ -209,6 +212,8 @@ pub struct GmailMessageContent {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct StoredTokens {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    linked: Vec<String>,
     client_id: String,
     access_token: String,
     refresh_token: Option<String>,
@@ -241,7 +246,54 @@ fn now_ms() -> u64 {
         .unwrap_or(u64::MAX)
 }
 
-fn load_tokens(keychain_account: &str) -> Result<Option<StoredTokens>, String> {
+const WORKSPACE: &str = "google.workspace.tokens";
+const SERVICES: [&str; 3] = [
+    CALENDAR_TOKEN_KEYCHAIN_ACCOUNT,
+    DRIVE_TOKEN_KEYCHAIN_ACCOUNT,
+    GMAIL_TOKEN_KEYCHAIN_ACCOUNT,
+];
+
+fn workspace_scopes() -> String {
+    format!(
+        "{} https://www.googleapis.com/auth/drive {}",
+        OAUTH_SCOPES,
+        GMAIL_OAUTH_SCOPES.trim_start_matches("openid email ")
+    )
+}
+
+fn complete_grant(granted: &str) -> bool {
+    workspace_scopes().split_whitespace().all(|scope| {
+        granted.split_whitespace().any(|value| {
+            value == scope
+                || (scope == "email" && value == "https://www.googleapis.com/auth/userinfo.email")
+        })
+    })
+}
+
+fn load_tokens(account: &str) -> Result<Option<StoredTokens>, String> {
+    if let Some(tokens) = read_bundle(WORKSPACE)?
+        && tokens.linked.iter().any(|service| service == account)
+    {
+        return Ok(Some(tokens));
+    }
+    read_bundle(account)
+}
+
+// Called under the refresh lock after deleting or replacing the individual credential.
+fn unlink_service(account: &str) -> Result<(), String> {
+    if let Some(mut tokens) = read_bundle(WORKSPACE)?
+        && tokens.linked.iter().any(|service| service == account)
+    {
+        tokens.linked.retain(|service| service != account);
+        if tokens.linked.is_empty() {
+            return keychain_delete(WORKSPACE).map_err(|error| error.to_string());
+        }
+        save_tokens(WORKSPACE, &tokens)?;
+    }
+    Ok(())
+}
+
+fn read_bundle(keychain_account: &str) -> Result<Option<StoredTokens>, String> {
     let raw = keychain_get(keychain_account).map_err(|error| error.to_string())?;
     match raw.filter(|value| !value.is_empty()) {
         Some(json) => parse_stored_tokens(&json).map(Some),
@@ -360,13 +412,20 @@ pub(super) fn disconnect_google_account(account: &str) -> Result<(), String> {
     google_account_generation(account, true)?;
     // Google grant revocation may revoke other services sharing this client.
     // Unlink only this service locally; grant revocation is a separate action.
-    keychain_delete(account).map_err(|error| error.to_string())
+    keychain_delete(account).map_err(|error| error.to_string())?;
+    unlink_service(account)
 }
 
 fn save_tokens(keychain_account: &str, tokens: &StoredTokens) -> Result<(), String> {
     let json = serde_json::to_string(tokens)
         .map_err(|error| format!("failed to serialize Google tokens: {error}"))?;
-    keychain_set(keychain_account, &json).map_err(|error| error.to_string())
+    parse_stored_tokens(&json)?;
+    let owner = if tokens.linked.is_empty() {
+        keychain_account
+    } else {
+        WORKSPACE
+    };
+    keychain_set(owner, &json).map_err(|error| error.to_string())
 }
 
 fn google_auth_required(message: impl AsRef<str>) -> String {
@@ -636,6 +695,7 @@ fn capture_authorization_code(
 
 #[derive(Debug, Deserialize)]
 struct TokenResponse {
+    scope: Option<String>,
     access_token: String,
     refresh_token: Option<String>,
     expires_in: Option<u64>,
@@ -1126,16 +1186,39 @@ fn validate_task_sync_mutation(mutation: &GoogleTaskSyncMutation) -> Result<(), 
 // Commands
 // ---------------------------------------------------------------------------
 
-pub(super) fn start_google_auth(
+// OAuth waits for a browser callback and performs blocking HTTP and keychain I/O.
+// Keep the command dispatcher responsive for cancellation and unrelated edits.
+pub(super) async fn start_google_auth(
+    client_id: String,
+    scopes: &'static str,
+    keychain_account: &'static str,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        run_google_auth(client_id, scopes, keychain_account)
+    })
+    .await
+    .map_err(|_| "Google sign-in stopped unexpectedly. Check the connected account.".to_string())?
+}
+
+fn run_google_auth(
     client_id: String,
     scopes: &str,
     keychain_account: &str,
 ) -> Result<String, String> {
     let client_id = client_id.trim().to_owned();
     validate_google_client_id(&client_id)?;
-    let generation = {
+    let unified = keychain_account == WORKSPACE;
+    let accounts = if unified {
+        SERVICES.to_vec()
+    } else {
+        vec![keychain_account]
+    };
+    let generations = {
         let _guard = lock_refresh_guard();
-        google_account_generation(keychain_account, true)?
+        accounts
+            .iter()
+            .map(|account| google_account_generation(account, true))
+            .collect::<Result<Vec<_>, _>>()?
     };
 
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -1161,7 +1244,18 @@ pub(super) fn start_google_auth(
     let client = http_client()?;
     let token = exchange_code_for_tokens(&client, &client_id, &code, &verifier, &redirect_uri)?;
     let email = fetch_email(&client, &token.access_token)?;
+    if unified
+        && (!complete_grant(token.scope.as_deref().unwrap_or_default())
+            || token.refresh_token.is_none())
+    {
+        return Err("Google did not grant persistent access to all services. Connect individual services instead.".into());
+    }
     let tokens = StoredTokens {
+        linked: if unified {
+            accounts.iter().map(|account| account.to_string()).collect()
+        } else {
+            Vec::new()
+        },
         client_id,
         access_token: token.access_token,
         refresh_token: token.refresh_token,
@@ -1169,10 +1263,15 @@ pub(super) fn start_google_auth(
         email: email.clone(),
     };
     let _guard = lock_refresh_guard();
-    if google_account_generation(keychain_account, false)? != generation {
-        return Err("Google connection was superseded or disconnected. Connect again.".into());
+    for (account, generation) in accounts.iter().zip(generations) {
+        if google_account_generation(account, false)? != generation {
+            return Err("Google connection was superseded or disconnected. Connect again.".into());
+        }
     }
     save_tokens(keychain_account, &tokens)?;
+    if !unified {
+        unlink_service(keychain_account)?;
+    }
     Ok(email)
 }
 
@@ -1424,12 +1523,13 @@ fn gmail_preview(message: GmailMessage) -> GmailMessagePreview {
 }
 
 #[tauri::command]
-pub fn google_calendar_start_auth(
-    state: tauri::State<AppState>,
+pub async fn google_calendar_start_auth(
+    state: tauri::State<'_, AppState>,
     client_id: String,
     calendar_id: String,
     task_list_id: String,
     authorization_token: String,
+    workspace_tokens: Option<[String; 2]>,
 ) -> Result<String, String> {
     require_sensitive_operation(
         &state,
@@ -1444,12 +1544,34 @@ pub fn google_calendar_start_auth(
     validate_calendar_id(&calendar_id)?;
     validate_task_list_id(&task_list_id)?;
 
-    start_google_auth(client_id, OAUTH_SCOPES, CALENDAR_TOKEN_KEYCHAIN_ACCOUNT)
+    if let Some([drive, gmail]) = workspace_tokens {
+        require_gmail_capability(&state)?;
+        require_sensitive_operation(
+            &state,
+            &drive,
+            SensitiveOperation::GoogleDriveAuth,
+            Some("google-drive-collaboration"),
+            None,
+        )?;
+        require_sensitive_operation(
+            &state,
+            &gmail,
+            SensitiveOperation::GoogleGmailAuth,
+            Some(GMAIL_AUTH_SCOPE),
+            None,
+        )?;
+        return tauri::async_runtime::spawn_blocking(move || {
+            run_google_auth(client_id, &workspace_scopes(), WORKSPACE)
+        })
+        .await
+        .map_err(|_| "Google workspace sign-in stopped unexpectedly".to_string())?;
+    }
+    start_google_auth(client_id, OAUTH_SCOPES, CALENDAR_TOKEN_KEYCHAIN_ACCOUNT).await
 }
 
 #[tauri::command]
-pub fn google_gmail_start_auth(
-    state: tauri::State<AppState>,
+pub async fn google_gmail_start_auth(
+    state: tauri::State<'_, AppState>,
     client_id: String,
     authorization_token: String,
 ) -> Result<String, String> {
@@ -1461,7 +1583,7 @@ pub fn google_gmail_start_auth(
         Some(GMAIL_AUTH_SCOPE),
         None,
     )?;
-    start_google_auth(client_id, GMAIL_OAUTH_SCOPES, GMAIL_TOKEN_KEYCHAIN_ACCOUNT)
+    start_google_auth(client_id, GMAIL_OAUTH_SCOPES, GMAIL_TOKEN_KEYCHAIN_ACCOUNT).await
 }
 
 #[tauri::command]
@@ -3087,6 +3209,19 @@ mod tests {
         );
         assert!(validate_next_page(Some("".into()), None, &mut seen, 0).is_err());
         assert!(validate_provider_page_token(Some("bad\n")).is_err());
+    }
+
+    #[test]
+    fn workspace_requires_every_permission() {
+        let scopes = workspace_scopes();
+        assert!(complete_grant(&scopes.replace(
+            " email ",
+            " https://www.googleapis.com/auth/userinfo.email "
+        )));
+        for permission in scopes.split_whitespace() {
+            assert!(!complete_grant(&scopes.replace(permission, "")));
+        }
+        assert!(!complete_grant(""));
     }
 
     #[test]

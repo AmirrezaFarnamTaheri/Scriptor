@@ -17,9 +17,6 @@ export function sharedRevisionBase(known: { path: string; markdown: string } | n
 }
 
 export interface CollaborationMapping { schema: 'scriptor.collaboration.mapping.v1'; vaultId: string; folderId: string; path: string; peerId: string; markdown: string }
-export function collaborationMappingKey(vaultId: string, folderId: string, path: string): string {
-  return `scriptor:collaboration:${JSON.stringify([vaultId, folderId, path])}`
-}
 export function parseCollaborationMapping(raw: string, vaultId: string, folderId: string, path: string): CollaborationMapping {
   if (raw.length > 2 * 1024 * 1024) throw new Error('Saved collaboration mapping exceeds its limit')
   const value: unknown = JSON.parse(raw)
@@ -101,4 +98,15 @@ export function hasUnresolvedSharedConflict(markdown: string): boolean {
  * is ambiguous; a Local/Shared-base/Remote boundary is the safe signal. */
 export function hasPossibleMergeMarkers(text: string): boolean {
   return /^(?:<<<<<<<(?:[ \t]|$)|\|{7}(?:[ \t]|$)|>>>>>>>(?:[ \t]|$))/m.test(text)
+}
+
+/** A late completion must not clear a different attempt from another window. */
+export function finishPendingSharedRevision(
+  storage: Pick<Storage, 'getItem' | 'removeItem'>, key: string, sent: SharedRevision,
+): boolean {
+  const pending = storage.getItem(key)
+  if (pending === null) return true
+  if (pending !== JSON.stringify(sent)) return false
+  storage.removeItem(key)
+  return true
 }

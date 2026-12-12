@@ -6,8 +6,9 @@ Die experimentellen Desktop-Integrationen verbinden Drive, Docs, Calendar, Tasks
 
 ## Einrichten und verbinden
 
-Öffnen Sie **Settings → Integrations** und wählen Sie **Mit Google verbinden**
-für den gewünschten Dienst. Wenn der Herausgeber die veröffentlichte Version
+Aktivieren Sie Gmail Manager unter Plugins und wählen Sie in **Settings → Integrations** die Option **Mit Google fortfahren**. Eine Anmeldung verbindet Drive, Docs, Calendar, Tasks und Gmail mit demselben Konto und aktiviert die Kalendersynchronisierung. Für weniger Berechtigungen verbinden Sie nur die gewünschten Dienste.
+
+Wenn der Herausgeber die veröffentlichte Version
 korrekt eingerichtet hat, öffnet Scriptor die Google-Anmeldung im Systembrowser.
 Dort wählen Sie Ihr Konto und bestätigen die erforderlichen Berechtigungen.
 **Es ist keine eigene OAuth-Client-ID, kein Google-Cloud-Projekt und keine
@@ -19,12 +20,11 @@ nicht konfigurierte Entwickler-Builds gibt es unter **Erweitert** eine Option
 für einen eigenen OAuth-Client. Legen Sie niemals Client-Secrets oder Tokens
 in Vault-Einstellungen ab. Siehe [Google-Anleitung](https://developers.google.com/identity/protocols/oauth2/native-app).
 
-Drive/Docs, Calendar/Tasks und Gmail nutzen getrennte Berechtigungen und
-OS-Schlüsselbund-Tokens. Aktivieren Sie für E-Mails das Gmail-Manager-Plugin.
-Die Verbindung allein synchronisiert nicht den gesamten Vault; Calendar kann
-deaktiviert bleiben, wenn Sie nur Drive oder Gmail verwenden.
+Die gemeinsame Sitzung liegt im Schlüsselbund des Betriebssystems. Wechseln Sie das Konto eines einzelnen Dienstes, wird er von dieser Sitzung getrennt. Das Trennen in Scriptor entfernt die lokale Verknüpfung. Bei Google können Sie den Zugriff widerrufen.
 
 ## Markdown über Drive oder Docs teilen
+
+Die automatische Synchronisierung ist für jede Notiz zunächst ausgeschaltet. Wenn Sie sie aktivieren, können gespeicherte Änderungen in beide Richtungen übertragen werden. Bei Konflikten entscheiden Sie.
 
 Öffnen Sie **Drive collaboration** über die Befehlspalette. Durchsuchen Sie zugängliche Ordner, geben Sie eine Ordner-ID manuell ein oder erstellen Sie nach Prüfung der Schreibberechtigung einen Ordner. Wählen Sie einen Transport und speichern Sie die Vault-Auswahl mit **Save folder and transport**.
 
@@ -60,4 +60,4 @@ Lokales Trennen widerruft nicht die anwendungsweite Google-Autorisierung. Diese 
 | Ungespeicherte Einstellungen | Vor dem Öffnen über einen Arbeitsbereichslink die Konfiguration speichern. |
 | Entfernte Revision geändert | Neu abrufen und vor dem Schreiben eine neue Prüfung vorbereiten. |
 
-Diese Integrationen bleiben experimentell. Browser-Testdaten prüfen das Anwendungsverhalten ohne Google-Kontozugriff. Live-OAuth, Shared-Drive-Zugriff und das Verhalten der paketierten Desktop-Anwendung benötigen eigene Anbieter- und Geräteprüfungen. Der [Reifegrad-Ledger](../CAPABILITY-MATURITY.md) dokumentiert den Supportstatus, der [Prüfnachweis](../validation/GOOGLE-INTEGRATIONS-2026-10-09.md) die Evidenz.
+Diese Integrationen bleiben experimentell. Browser-Testdaten prüfen das Anwendungsverhalten ohne Google-Kontozugriff. Live-OAuth, Shared-Drive-Zugriff und das Verhalten der paketierten Desktop-Anwendung benötigen eigene Anbieter- und Geräteprüfungen. Der [Reifegrad-Ledger](../CAPABILITY-MATURITY.md) dokumentiert den Supportstatus, der [Prüfnachweis](../_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md) die Evidenz.

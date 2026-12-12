@@ -69,13 +69,15 @@ test('Drive keeps important account and cache privacy details available without 
   await details.locator('summary').click()
   await expect(details).toHaveAttribute('open', '')
   await expect(panel.getByText('The last shared ancestor and this note’s peer identity', { exact: false })).toBeVisible()
-  await expect(panel.getByRole('checkbox', { name: 'Auto-sync this shared note (on by default)' })).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: 'Auto-sync this shared note' })).not.toBeChecked()
+  await panel.getByRole('checkbox', { name: 'Auto-sync this shared note' }).check()
   await expect.poll(async () => (await calls(page)).filter(call => call.cmd === 'collaboration_poll_read').length).toBeGreaterThan(0)
 })
 
 test('Drive switches accounts while auto-sync is on without reusing the old account lease', async ({ page }) => {
   await launchGoogle(page)
   const panel = await openDrive(page)
+  await panel.getByRole('checkbox', { name: 'Auto-sync this shared note' }).check()
   await expect.poll(async () => (await calls(page)).filter(call => call.cmd === 'collaboration_poll_read').length).toBeGreaterThan(0)
   const switchAccount = panel.getByRole('button', { name: 'Switch Google account', exact: true })
   await expect(switchAccount).toBeEnabled()
@@ -83,8 +85,8 @@ test('Drive switches accounts while auto-sync is on without reusing the old acco
   await switchAccount.click()
   await expect(panel.getByText('switched@example.com', { exact: false })).toBeVisible()
   await expect.poll(async () => (await calls(page)).filter(call => call.cmd === 'collaboration_poll_stop').length).toBeGreaterThanOrEqual(1)
-  await expect.poll(async () => (await calls(page)).filter(call => call.cmd === 'collaboration_poll_start').length).toBeGreaterThanOrEqual(2)
-  await expect(panel.getByRole('checkbox', { name: 'Auto-sync this shared note (on by default)' })).toBeChecked()
+  expect((await calls(page)).filter(call => call.cmd === 'collaboration_poll_start')).toHaveLength(1)
+  await expect(panel.getByRole('checkbox', { name: 'Auto-sync this shared note' })).not.toBeChecked()
 })
 
 test('Drive discovers and deduplicates folders, authorizes creation, and persists its transport after reopening', async ({ page }, testInfo) => {
@@ -488,4 +490,36 @@ test('vault settings save failure remains visible beside retryable changes in In
   await expect(failure).toHaveCount(0)
   await expect(settings.locator('.settings-save-confirmation')).toContainText('Vault settings saved')
   expect((await calls(page)).filter(call => call.cmd === 'vault_save_config_cmd')).toHaveLength(2)
+})
+
+test('one workspace sign-in authorizes all three integrations with one browser launch', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('e2e:enable-gmail-plugin', '1')
+    localStorage.setItem('scriptor:plugins:consent', JSON.stringify({ schemaVersion: 1, savedAt: '2026-10-08T00:00:00Z', data: {
+      'scriptor.gmail-manager': { grantedPermissions: ['read', 'write-approved'], allowedVaultIds: ['screenshot-vault'], networkAccess: 'blocked', allowlistedHosts: [], reviewedAt: '2026-10-08T00:00:00Z' },
+    } }))
+  })
+  await launchGoogle(page)
+  const { google } = await openGoogleSettings(page)
+  const connect = google.getByRole('button', { name: 'Continue with Google' })
+  await page.evaluate(() => sessionStorage.setItem('e2e:google-cancel-operation', 'google_gmail_auth'))
+  await connect.click()
+  await expect(google.getByText(/Authorization cancelled/).first()).toBeVisible()
+  expect((await calls(page)).some(({ cmd }) => cmd === 'google_calendar_start_auth')).toBe(false)
+  await page.evaluate(() => sessionStorage.removeItem('e2e:google-cancel-operation'))
+  await connect.click()
+  await expect(google.locator('.google-account-state').filter({ hasText: 'workspace@example.com' })).toHaveCount(3)
+  const history = await calls(page)
+  expect(history.filter(({ cmd }) => /^(google_calendar_start_auth|google_gmail_start_auth|collaboration_connect)$/.test(cmd))).toHaveLength(1)
+  expect(history.filter(({ cmd }) => cmd === 'authorize_sensitive_operation').map(({ payload }) => payload.operation))
+    .toEqual(expect.arrayContaining(['google_drive_auth', 'google_gmail_auth', 'google_calendar_auth']))
+})
+
+test('Settings routes disabled Gmail to plugin review without starting OAuth', async ({ page }) => {
+  await launchGoogle(page)
+  const { google } = await openGoogleSettings(page)
+  await google.getByRole('button', { name: 'Review Gmail permissions in Plugins' }).click({ timeout: 5000 })
+  await expect(page.getByRole('tab', { name: 'Manage installed' })).toBeVisible()
+  await expect(page.locator('.gmail-manager-panel')).toHaveCount(0)
+  expect((await calls(page)).filter(({ cmd }) => /start_auth|collaboration_connect/.test(cmd))).toHaveLength(0)
 })

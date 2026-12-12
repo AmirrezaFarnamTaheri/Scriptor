@@ -14,9 +14,10 @@ Every discovered resource keeps its physical target, scope, canonical path, mani
 
 ## Support levels
 
-- **Native:** AgentStack, Claude Code, Codex, and the vendor-neutral Agent Skills directory.
+- **Native:** Claude Code, Codex, and the vendor-neutral Agent Skills directory.
 - **Compatible:** targets with documented skill directories, currently Visual Studio Code and Copilot, Windsurf, Zed, Gemini CLI, and OpenCode.
 - **Inventory only:** detected products without a sufficiently stable documented write contract. Scriptor shows their evidence but does not mutate their files.
+- AgentStack is inventory only. Scriptor does not write to its private registry.
 
 Support level and installation status are independent. A supported target is writable only after its application identity is confirmed, except for the explicitly vendor-neutral `~/.agents/skills` library.
 

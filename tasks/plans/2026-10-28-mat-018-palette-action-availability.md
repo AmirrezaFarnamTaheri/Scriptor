@@ -10,7 +10,7 @@ buildPaletteCommands adds multiple commands with optional chaining such as openK
 
 - [x] Read the command builder, registry, palette and existing source tests. Preserve available commands and their existing callbacks.
 - [x] Author focused behavior tests: absent owner means command absent, a missing active note cannot be organized, and zero closed tabs cannot be reopened. Available owners still execute the right callback.
-- [x] RED: Confirmed the advertised no-op command failures; the exact test-only run, counts, and classification live in the [central MAT-018 verification record](../../docs/VERIFICATION.md#mat-018-command-palette-availability--pending-exact-head-acceptance).
+- [x] RED: Confirmed the advertised no-op command failures; the exact test-only run, counts, and classification live in the [central MAT-018 verification record](../../docs/_archived/validation/VERIFICATION-2026.md#mat-018-command-palette-availability--main-integration-pending-hosted-checks).
 - [x] Implement the minimum registration guards directly in the builder, using the existing owner callbacks, active note and closed-tab count (no second availability cache).
 - [ ] GREEN: require the same source regression suite to pass on the implementation head; hosted results pending.
 - [ ] Exact-head source/TypeScript/browser/visual/accessibility checks. Keyboard command palette at narrow/RTL/200% zoom and user study are independent gates.
@@ -30,8 +30,8 @@ Omission of truly unavailable handlers is preferable to an inert selectable opti
 ## Note search availability follow-up — production guard
 
 - [x] Added the existing `onOpenNote` callback to note-result eligibility and the query effect; note matches no longer appear as selectable no-ops, and native note search does not run without an opener. The searchable commands and Help remain available.
-- [x] The real-component tests cover both unavailable note-result suppression and positive click-through. See the [central verification record](../../docs/VERIFICATION.md#mat-018-command-palette-availability--pending-exact-head-acceptance) for test-only head and evidence.
-- [ ] The second note-search slice lacks an observed failing-first hosted result. Do not count it as a verified red/green cycle; see the [central verification record](../../docs/VERIFICATION.md#mat-018-command-palette-availability--pending-exact-head-acceptance).
+- [x] The real-component tests cover both unavailable note-result suppression and positive click-through. See the [central verification record](../../docs/_archived/validation/VERIFICATION-2026.md#mat-018-command-palette-availability--main-integration-pending-hosted-checks) for test-only head and evidence.
+- [ ] The second note-search slice lacks an observed failing-first hosted result. Do not count it as a verified red/green cycle; see the [central verification record](../../docs/_archived/validation/VERIFICATION-2026.md#mat-018-command-palette-availability--main-integration-pending-hosted-checks).
 - [ ] Verify exact-head source and browser CI, visual/a11y matrix, and installed-client acceptance; do not mark MAT-018 complete.
 
 ## Focus vault search — follow-on action availability regression
@@ -44,10 +44,10 @@ The command currently invokes `document.querySelector('.vault-search input')?.fo
 - [ ] Verify current-head source/TypeScript, E2E, keyboard, narrow/RTL/200%-zoom and installed-client focus.
 - [ ] This is a MAT-018 action-availability slice, not complete capability/Help alignment.
 
-**Evidence classification:** The behavioral red was not observed before implementation, even though the tests precede the fix in Git history. The test-only run, new-head verification status, and remaining keyboard/packaged acceptance gates are recorded only in the [central MAT-018 verification ledger](../../docs/VERIFICATION.md#mat-018-command-palette-availability--pending-exact-head-acceptance).
+**Evidence classification:** The behavioral red was not observed before implementation, even though the tests precede the fix in Git history. The test-only run, new-head verification status, and remaining keyboard/packaged acceptance gates are recorded only in the [central MAT-018 verification ledger](../../docs/_archived/validation/VERIFICATION-2026.md#mat-018-command-palette-availability--main-integration-pending-hosted-checks).
 
 ## Collapsed-sidebar focus follow-up
-- [x] Diagnosed the existing browser failure against the desktop rail visibility contract; observed-red provenance, exact assertions and verification limits are in [the central MAT-018 record](../../docs/VERIFICATION.md#mat-018-command-palette-availability--pending-exact-head-acceptance).
+- [x] Diagnosed the existing browser failure against the desktop rail visibility contract; observed-red provenance, exact assertions and verification limits are in [the central MAT-018 record](../../docs/_archived/validation/VERIFICATION-2026.md#mat-018-command-palette-availability--main-integration-pending-hosted-checks).
 - [x] Collapsed desktop Vault rail now uses `visibility:hidden` so its search controls cannot remain keyboard-focusable while the rail is concealed. Mobile Vault navigation continues to show its pane despite persisted desktop collapse.
 - [x] Kept the original Playwright assertion and added collapsed-state, restoration and mobile-pane checks.
 - [ ] Full exact-head Browser E2E, workflow screenshots, 200% zoom/RTL and installed-client keyboard acceptance.
@@ -55,7 +55,7 @@ The command currently invokes `document.querySelector('.vault-search input')?.fo
 ## CodeRabbit note-search effect coverage
 - [x] The component harness now commits its real React effect callbacks with controllable timers. A missing note opener must not schedule or call the native-backed search; an available opener preserves query scheduling and selectable result dispatch.
 - [x] This addresses the latest CodeRabbit coverage nitpick without changing CommandPalette production code or weakening the existing no-op suppression test.
-- [ ] Exact-head source and browser checks required. This test-hardening is **not** an observed new failing-first application regression; evidence limitations remain in [the MAT-018 verification record](../../docs/VERIFICATION.md#mat-018-command-palette-availability--pending-exact-head-acceptance).
+- [ ] Exact-head source and browser checks required. This test-hardening is **not** an observed new failing-first application regression; evidence limitations remain in [the MAT-018 verification record](../../docs/_archived/validation/VERIFICATION-2026.md#mat-018-command-palette-availability--main-integration-pending-hosted-checks).
 
 ## CodeRabbit accessibility follow-up — failing-first browser tests
 - [x] Add real Playwright reproduction: select Inspector in the mobile navigation, activate palette `Focus vault search`, and require switching to the mobile Vault pane before focusing the visible field.

@@ -47,3 +47,11 @@ test('analyzeFrontmatter flags unterminated and malformed frontmatter', () => {
   assert.equal(malformed.valid, false)
   assert.deepEqual(malformed.warningLines, [2])
 })
+
+test('frontmatter handles empty blocks, Unicode keys and exact closing delimiters', () => {
+  assert.equal(extractFrontmatterYaml('---\n---\nBody\n---'), '')
+  assert.equal(extractFrontmatterYaml('---\ntitle: Draft\n---more'), null)
+  const md = '\uFEFF---  \r\nعنوان: نمونه\r\n...\t\r\nBody: hidden'
+  assert.deepEqual(parseSimpleFrontmatter(md), { عنوان: 'نمونه' })
+  assert.equal(analyzeFrontmatter(md).valid, true)
+})

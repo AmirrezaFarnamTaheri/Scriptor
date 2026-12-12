@@ -5,6 +5,7 @@ interface RenameTagDialogProps {
   oldTag: string
   preview: LinkRewritePreview | null
   isApplying: boolean
+  onInvalidate: () => void
   onClose: () => void
   onPreview: (newTag: string) => void
   onApply: (newTag: string) => void
@@ -14,6 +15,7 @@ export function RenameTagDialog({
   oldTag,
   preview,
   isApplying,
+  onInvalidate,
   onClose,
   onPreview,
   onApply,
@@ -25,6 +27,7 @@ export function RenameTagDialog({
       preview={preview}
       isApplying={isApplying}
       applyLabel="Rename tag"
+      onInvalidate={onInvalidate}
       onClose={onClose}
       onPreview={() => {
         const input = document.querySelector<HTMLInputElement>('#rename-tag-input')

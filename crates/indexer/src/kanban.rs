@@ -182,11 +182,12 @@ pub fn move_card_in_markdown(
     let original_line = lines
         .get(line)
         .ok_or_else(|| IndexerError::InvalidQuery(format!("kanban line {line} is out of range")))?;
-    let patched_line = patch_checkbox_char(original_line, new_status).ok_or_else(|| {
-        IndexerError::InvalidQuery(format!(
-            "kanban card at line {line} no longer contains a checkbox"
-        ))
-    })?;
+    let patched_line =
+        crate::tasks::patch_checkbox_char(original_line, new_status).ok_or_else(|| {
+            IndexerError::InvalidQuery(format!(
+                "kanban card at line {line} no longer contains a checkbox"
+            ))
+        })?;
     let card_block_end = find_card_block_end(&lines, line);
     let block_len = card_block_end - line;
     let mut card_block: Vec<String> = lines.drain(line..card_block_end).collect();
@@ -238,11 +239,18 @@ fn parse_card_line(line: &str, line_idx: usize, archived: bool) -> Option<Kanban
         .or_else(|| trimmed.strip_prefix("* "))
         .or_else(|| trimmed.strip_prefix("+ "))?;
 
-    if !rest.starts_with('[') {
+    // A card checkbox is exactly one character between brackets, followed by a
+    // space or the end of the line, as for tasks: `- [[Note]]` is not a card.
+    let mut chars = rest.chars();
+    if chars.next() != Some('[') {
         return None;
     }
-    let close = rest.find(']')?;
-    if close < 2 {
+    let marker = chars.next()?;
+    if marker == '[' || marker == ']' || chars.next() != Some(']') {
+        return None;
+    }
+    let close = 1 + marker.len_utf8();
+    if !matches!(rest[close + 1..].chars().next(), None | Some(' ' | '\t')) {
         return None;
     }
     let status = rest[1..close].trim().to_string();
@@ -289,26 +297,6 @@ fn column_ranges(markdown: &str) -> Vec<ColumnRange> {
         .collect()
 }
 
-fn patch_checkbox_char(line: &str, new_char: char) -> Option<String> {
-    let trimmed = line.trim_start();
-    let rest = trimmed
-        .strip_prefix("- ")
-        .or_else(|| trimmed.strip_prefix("* "))
-        .or_else(|| trimmed.strip_prefix("+ "))?;
-    if !rest.starts_with('[') {
-        return None;
-    }
-    let close = rest.find(']')?;
-    if close < 2 {
-        return None;
-    }
-    let indent_len = line.len() - trimmed.len();
-    let indent = &line[..indent_len];
-    let marker = &trimmed[..2];
-    let after_close = &rest[close + 1..];
-    Some(format!("{indent}{marker}[{new_char}]{after_close}"))
-}
-
 fn find_card_block_end(lines: &[String], start_line: usize) -> usize {
     let source_indent = leading_indent_width(&lines[start_line]);
 
@@ -347,6 +335,17 @@ fn is_card_line(line: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn link_list_items_are_not_cards() {
+        assert!(parse_card_line("- [[Board note]]", 0, false).is_none());
+        assert!(parse_card_line("- [label](https://example.com)", 0, false).is_none());
+        let card = parse_card_line("- [ ] write tests", 3, false).unwrap();
+        assert_eq!(
+            (card.status.as_str(), card.text.as_str(), card.line),
+            ("", "write tests", 3)
+        );
+    }
 
     const SAMPLE: &str = r#"---
 kanban-plugin: basic

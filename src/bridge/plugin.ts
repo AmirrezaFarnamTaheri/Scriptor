@@ -5,7 +5,11 @@ import { invoke } from '@tauri-apps/api/core'
 import { isNativeBridgeAvailable } from './platform.ts'
 import { DEFAULT_ENABLED_PLUGINS } from '../context/plugin-defaults.ts'
 
-type NativePluginState = { enabledPlugins: string[]; disabledPlugins: string[] }
+type NativePluginState = {
+  enabledPlugins: string[]
+  disabledPlugins: string[]
+  settings?: Record<string, Record<string, unknown>>
+}
 
 export async function setPluginCapabilityEnabled(capabilityId: string, enabled: boolean): Promise<void> {
   if (!isNativeBridgeAvailable()) return
@@ -25,4 +29,34 @@ export async function loadPluginState(): Promise<Set<string> | null> {
   for (const id of state.enabledPlugins) enabled.add(id)
   for (const id of state.disabledPlugins) enabled.delete(id)
   return enabled
+}
+
+const AGENT_ACCESS_CAPABILITY = 'scriptor.mcp'
+const AGENT_ACCESS_MODES = ['off', 'read-only', 'draft', 'write-approved'] as const
+export type AgentAccessMode = (typeof AGENT_ACCESS_MODES)[number]
+
+const LEGACY_HIBERNATE_KEY = 'scriptor:hibernate-mcp'
+
+/** Access is local to this user and vault. Carry a previous pause forward
+ * only after the native vault is open and can persist it. */
+export async function loadAgentAccessMode(expectedVaultId: string): Promise<AgentAccessMode> {
+  const paused = localStorage.getItem(LEGACY_HIBERNATE_KEY) === 'true'
+  if (!isNativeBridgeAvailable()) return paused ? 'off' : 'read-only'
+  if (paused) {
+    await saveAgentAccessMode('off', expectedVaultId)
+    localStorage.removeItem(LEGACY_HIBERNATE_KEY)
+    return 'off'
+  }
+  const state = await invoke<NativePluginState>('plugin_state_get', { expectedVaultId })
+  if (state.disabledPlugins.includes(AGENT_ACCESS_CAPABILITY)) return 'off'
+  const mode = state.settings?.[AGENT_ACCESS_CAPABILITY]?.mode
+  if (mode === undefined) return 'read-only'
+  return AGENT_ACCESS_MODES.find(candidate => candidate === mode) ?? 'off'
+}
+
+export async function saveAgentAccessMode(mode: AgentAccessMode, expectedVaultId: string): Promise<void> {
+  if (!isNativeBridgeAvailable()) return
+  const target = { capabilityId: AGENT_ACCESS_CAPABILITY, expectedVaultId }
+  await invoke('plugin_state_set_setting', { ...target, key: 'mode', value: mode })
+  if (mode !== 'off') await invoke('plugin_state_set_enabled', { ...target, enabled: true })
 }

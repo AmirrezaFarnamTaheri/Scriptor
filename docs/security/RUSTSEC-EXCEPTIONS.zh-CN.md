@@ -21,7 +21,6 @@
 
 | Advisory | Dependency family | 可达性 | Owner | Upstream | 复审日期 | 退出条件 |
 |---|---|---|---|---|---|---|
-| RUSTSEC-2024-0370 | GTK/Tauri Linux desktop stack | Linux desktop packaging/runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0370.html | 2026-10-01 | Tauri/WebKitGTK 不再解析受影响 unmaintained crate 时删除 |
 | RUSTSEC-2024-0411 | GTK/Tauri Linux desktop stack | Linux desktop packaging/runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0411.html | 2026-10-01 | 支持的 Tauri Linux stack 有受维护替代方案时删除 |
 | RUSTSEC-2024-0412 | GTK/Tauri Linux desktop stack | Linux desktop packaging/runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0412.html | 2026-10-01 | 支持的 Tauri Linux stack 有受维护替代方案时删除 |
 | RUSTSEC-2024-0413 | GTK/Tauri Linux desktop stack | Linux desktop packaging/runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0413.html | 2026-10-01 | 支持的 Tauri Linux stack 有受维护替代方案时删除 |

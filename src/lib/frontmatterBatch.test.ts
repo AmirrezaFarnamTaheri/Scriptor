@@ -24,3 +24,9 @@ test('does not modify source if no changes', () => {
   const md = '# no metadata needed\n'
   assert.equal(applyFrontmatterChanges(md, {}), md)
 })
+
+test('metadata changes preserve the BOM, delimiters and mixed body line endings byte for byte', () => {
+  const source = '\uFEFF--- \r\nstatus: old\ntitle: Hello\r\n...\t\nBody\r\n\n'
+  assert.equal(applyFrontmatterChanges(source, { status: 'new' }), source.replace('old', 'new'))
+  assert.throws(() => applyFrontmatterChanges('---\ntags: [a, b]\n---', { tags: 'c' }))
+})

@@ -634,20 +634,36 @@ test.describe('Frontend polish regressions', () => {
     await expect(panel).toContainText(/Working tree|changed file/i)
   })
 
-  test('store surface owns live MCP and feature controls', async ({ page }) => {
+  test('store surface owns live feature controls; agent access lives only under AI agents', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('scriptor:workspace-chrome',
       JSON.stringify({ schemaVersion: 1, data: { inspectorCollapsed: false } })))
     await launchApp(page)
     await settleLayout(page)
 
     await page.getByRole('tab', { name: 'Tools' }).click()
-    await page.getByRole('tab', { name: 'MCP' }).click()
-    const readOnlyMode = page.getByRole('radio', { name: /Read-Only/i })
-    await expect(readOnlyMode).toBeEnabled()
-    await readOnlyMode.click()
-    await expect(readOnlyMode).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('tab', { name: 'MCP' })).toHaveCount(0)
 
     await page.getByRole('tab', { name: 'Features' }).click()
     await expect(page.getByRole('button', { name: 'Toggle Vault file watcher' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Toggle MCP runtime' })).toHaveCount(0)
   })
 })
+
+for (const [file, format] of [['Research Paper.pdf', 'pdf'], ['Book Draft.epub', 'epub']]) {
+  test('native reader policy allows the local ' + format + ' viewer to load a document', async ({ page }) => {
+    const fs = await import('node:fs/promises')
+    const protocol = await fs.readFile('apps/desktop/src-tauri/src/reader_protocol.rs', 'utf8')
+    const policy = protocol.match(/const READER_CSP: &str = "([^"]+)"/)?.[1]
+    if (!policy) throw new Error('Missing native reader policy')
+    await page.route(/\/reader\/.*-viewer\.html/, async route => {
+      const response = await route.fetch()
+      await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': policy } })
+    })
+    await launchApp(page)
+    await settleLayout(page)
+    await page.getByRole('button', { name: file, exact: true }).click()
+    const frame = page.frameLocator('iframe[title*="' + file + '"]')
+    if (format === 'pdf') await expect(frame.locator('#text-layer')).toContainText('Scriptor Reader')
+    else await expect(frame.frameLocator('#epub-area iframe').first().getByRole('heading', { name: 'Scriptor Reader EPUB' })).toBeVisible()
+  })
+}

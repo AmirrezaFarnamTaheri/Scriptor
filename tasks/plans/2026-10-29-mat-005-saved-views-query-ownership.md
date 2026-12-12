@@ -10,7 +10,7 @@
 ## Tests and gates
 - [x] Inspect current main, neighboring MAT PRs, and Saved Views call sites; confirm no matching open PR.
 - [x] Author source behavioral regressions against the actual SavedViewsPanel TSX component and controllable mocked native read boundary. Tests cover an old manual query after changing filters, unchanged filters across vault switch, and late previous-vault response.
-- [x] **RED (observed):** the test-only head failed three real Saved Views behavioral assertions in CI #40779293100. Counts, exact failure modes and environment are recorded in [the verification ledger](../../docs/VERIFICATION.md#mat-005-saved-views-query-ownership--october-29-2026).
+- [x] **RED (observed):** the test-only head failed three real Saved Views behavioral assertions in CI #40779293100. Counts, exact failure modes and environment are recorded in [the verification ledger](../../docs/_archived/validation/VERIFICATION-2026.md#mat-005-saved-views-query-ownership--october-29-2026).
 - [x] **GREEN implementation:** explicit and debounced queries share one request epoch; vault/filter identity masks old rows synchronously during render; effect cleanup invalidates outstanding reads; no native query or authorization changes.
 - [ ] Validate current-head test suite, TypeScript, browser Saved Views navigation, visual/mobile/RTL, Rust, Windows, and installed-client vault-change cases; do not mark MAT-005 complete.
 

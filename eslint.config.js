@@ -39,6 +39,10 @@ export default defineConfig([
     },
   },
   {
+    files: ['public/reader/*-viewer.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,

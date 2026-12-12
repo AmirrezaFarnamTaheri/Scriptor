@@ -2,15 +2,7 @@ import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 
 import { findTableBlock } from './transform-logic.ts'
-import { runTableContextAction, TABLE_CONTEXT_MENU, type TableContextAction } from './table-commands.ts'
-
-function docLines(view: EditorView): string[] {
-  const lines: string[] = []
-  for (let line = 1; line <= view.state.doc.lines; line += 1) {
-    lines.push(view.state.doc.line(line).text)
-  }
-  return lines
-}
+import { docLines, runTableContextAction, TABLE_CONTEXT_MENU, type TableContextAction } from './table-commands.ts'
 
 function isInTable(view: EditorView): boolean {
   const lineIndex = view.state.doc.lineAt(view.state.selection.main.head).number - 1

@@ -4,13 +4,25 @@
 
 Scriptor's experimental desktop integrations connect Drive, Docs, Calendar,
 Tasks and Gmail to a local vault. Markdown files remain the source of truth.
-Remote changes are reviewed before they are applied; connecting an account does
-not start automatic synchronization of the whole vault.
+Drive checks the selected note only when you enable automatic checks or request a manual check.
+With automatic checks enabled, a revision can apply automatically when the local
+copy still matches a known shared ancestor. Concurrent changes require review.
+Choose **Keep local version** to dismiss the proposal without writing either
+copy. You can reopen it from the revision list. **Share saved version** sends
+the saved text, so save your current draft first.
+
+Google grants broad Drive access. Scriptor limits revision transfers to the
+folder you select.
+If your browser blocks local storage, automatic transfers stay off.
 
 ## Set up and connect
 
-Open **Settings → Integrations** and choose **Connect Google** for the service
-you need. In releases configured by the Scriptor publisher, the sign-in opens
+Enable **Gmail Manager** in Plugins, then open **Settings → Integrations**
+and choose **Continue with Google**. One browser flow connects Drive, Docs,
+Calendar, Tasks and Gmail to the same account and enables calendar sync.
+It replaces the active identities for all three groups. Declining a required
+permission leaves the current accounts unchanged. For narrower access,
+use the individual service buttons instead. In releases configured by the Scriptor publisher, the sign-in opens
 in your system browser and asks you to choose your Google account and approve
 its requested permissions. **You do not need to create an OAuth client ID,
 paste a password into Scriptor, or configure Google Cloud yourself.**
@@ -19,13 +31,17 @@ Scriptor installs and runs without a publisher Google Desktop OAuth client ID;
 its local writing and organization features remain available. **Google account
 connection is unavailable in unconfigured release builds.** To enable one-click
 Google connection, the publisher registers an OAuth Desktop client and supplies
-its public ID at build time. Unconfigured development builds expose an
+its public ID at build time. The installer workflow checks Actions secrets
+`SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID`, `VITE_GOOGLE_OAUTH_CLIENT_ID`,
+`GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_CLIENT_ID` in order, then the
+`SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID` variable. Use a public desktop client ID only. Unconfigured development builds expose an
 **Advanced: use your own Google OAuth client** option. Never enter a client
 secret or access token in vault settings. [Google's installed-app guide](https://developers.google.com/identity/protocols/oauth2/native-app)
 describes the developer-only registration.
 
-Drive/Docs, Calendar/Tasks and Gmail have independent permissions and OS-keychain
-tokens. Connect only the services you want, check the displayed account, and
+Unified sign-in stores one session in the OS keychain. Switching an
+individual service separates it from that session. Disconnecting a service
+removes its local link. Revoke the grant at Google to withdraw permissions. Connect only the services you want, check the displayed account, and
 enable the Gmail Manager plugin before using mail. Calendar sync can remain
 disabled if you only use Drive or Gmail. A connection does **not** automatically
 synchronize the entire vault.
@@ -37,10 +53,9 @@ folders, enter a folder ID manually, or create a folder after reviewing the
 write permission request. Choose a record transport, then use **Save folder and
 transport** to retain the selection for this vault.
 
-Drive JSON and opaque Google Docs records carry immutable Markdown revisions.
-The Docs record format preserves Markdown bytes; it does not turn the document
-into a rich text editor. Review a remote revision and resolve conflicts before
-applying it locally. Sharing a revision is an explicit provider write.
+Use Drive files to publish new immutable Markdown revisions. Older Google
+Docs revision records can be read and reviewed. New revisions cannot be
+published in that legacy format. Automatic sync starts off. Enable **Auto-sync this shared note** to exchange saved changes while the panel is open. Changing accounts, folders or notes uses the preference for that specific combination.
 
 For ordinary Google documents, browse documents inside the selected folder.
 Text conversion is a separate workflow with an explicit loss warning and
@@ -103,4 +118,4 @@ These integrations remain experimental. Browser fixtures verify application
 behavior without accessing Google accounts. Live OAuth, shared-drive access and
 packaged desktop behavior need separate provider and device verification. See
 the [capability ledger](../CAPABILITY-MATURITY.md) for support status and the
-[verification record](../validation/GOOGLE-INTEGRATIONS-2026-10-09.md) for evidence.
+[verification record](../_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md) for evidence.

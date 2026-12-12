@@ -94,8 +94,8 @@ for responsiveness. See [`docs/architecture/IPC_DAEMON.md`](../architecture/IPC_
 The experimental desktop integrations support reviewed Markdown collaboration
 through Drive or Docs, Calendar and Tasks planning, and a Gmail plugin. In a
 release configured with Scriptor's Google Desktop OAuth client, open
-**Settings → Integrations** and select **Connect Google** for the services you
-need. No per-user client ID or password is collected by Scriptor. Google opens
+**Settings → Integrations** and choose **Continue with Google** with Gmail Manager
+enabled, or use the individual buttons for fewer permissions. No per-user client ID or password is collected by Scriptor. Google opens
 in the system browser and asks for consent. Local notes remain authoritative;
 provider writes require approval. See the [Google integration guide](GOOGLE_INTEGRATIONS.md)
 for resource selection, workflows and developer-build setup.

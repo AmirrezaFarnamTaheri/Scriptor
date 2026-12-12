@@ -22,6 +22,7 @@ use crate::index_job::IndexRebuildJob;
 
 #[derive(Default)]
 pub struct DaemonState {
+    pub(crate) vault_dispatch: std::sync::Arc<std::sync::RwLock<()>>,
     pub(crate) session: Option<VaultSession>,
     pub(crate) index_cache: Option<IndexCache>,
     pub(crate) config_generation: u64,

@@ -244,7 +244,11 @@ fn apply_source_note_heading_update(
     let mut edits = 0u32;
     let updated_body = rewrite_heading_lines(&body, old_heading, new_heading, &mut edits);
     (
-        style.restore(&join_frontmatter(frontmatter.as_deref(), &updated_body)),
+        style.restore(&join_frontmatter(
+            &normalized,
+            frontmatter.as_deref(),
+            &updated_body,
+        )),
         edits,
     )
 }

@@ -42,13 +42,16 @@ export const vaultLintManifest: PluginManifest = {
   },
 }
 
-export function summarizeLintIssues(issues: Array<{ kind: string }>) {
-  return {
-    brokenLinks: issues.filter((issue) => issue.kind === 'broken_link').length,
-    duplicateTitles: issues.filter((issue) => issue.kind === 'duplicate_title').length,
-    orphanAssets: issues.filter((issue) => issue.kind === 'orphan_asset').length,
-    missingHeadings: issues.filter((issue) => issue.kind === 'missing_heading').length,
-    staleDefinitions: issues.filter((issue) => issue.kind === 'stale_definitions').length,
-    total: issues.length,
+export function summarizeLintIssues(issues: ReadonlyArray<{ kind: string }>) {
+  const counts = { brokenLinks: 0, duplicateTitles: 0, orphanAssets: 0, missingHeadings: 0, staleDefinitions: 0, total: issues.length }
+  for (const { kind } of issues) {
+    switch (kind) {
+      case 'broken_link': counts.brokenLinks++; break
+      case 'duplicate_title': counts.duplicateTitles++; break
+      case 'orphan_asset': counts.orphanAssets++; break
+      case 'missing_heading': counts.missingHeadings++; break
+      case 'stale_definitions': counts.staleDefinitions++; break
+    }
   }
+  return counts
 }

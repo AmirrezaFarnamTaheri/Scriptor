@@ -21,7 +21,6 @@
 
 | Advisory | Семейство dependency | Достижимость | Owner | Upstream | Проверить до | Условие выхода |
 |---|---|---|---|---|---|---|
-| RUSTSEC-2024-0370 | GTK/Tauri Linux desktop stack | Linux desktop packaging/runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0370.html | 2026-10-01 | Удалить, когда Tauri/WebKitGTK перестанет разрешать затронутый unmaintained crate |
 | RUSTSEC-2024-0411 | GTK/Tauri Linux desktop stack | Linux desktop packaging/runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0411.html | 2026-10-01 | Удалить при появлении поддерживаемой замены в поддерживаемом Tauri Linux stack |
 | RUSTSEC-2024-0412 | GTK/Tauri Linux desktop stack | Linux desktop packaging/runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0412.html | 2026-10-01 | Удалить при появлении поддерживаемой замены в поддерживаемом Tauri Linux stack |
 | RUSTSEC-2024-0413 | GTK/Tauri Linux desktop stack | Linux desktop packaging/runtime | Release/Security | https://rustsec.org/advisories/RUSTSEC-2024-0413.html | 2026-10-01 | Удалить при появлении поддерживаемой замены в поддерживаемом Tauri Linux stack |

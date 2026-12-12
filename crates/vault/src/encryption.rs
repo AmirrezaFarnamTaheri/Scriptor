@@ -236,7 +236,7 @@ fn generate_salt() -> Result<[u8; SALT_LEN], EncryptionError> {
 /// Domain-separated so it cannot collide with any other hash of the key, and
 /// truncated to 32 bits so it identifies the key without being useful to an
 /// attacker beyond what trial decryption already offers.
-fn key_id_for(key: &[u8; 32]) -> [u8; KEY_ID_LEN] {
+pub(crate) fn key_id_for(key: &[u8; 32]) -> [u8; KEY_ID_LEN] {
     use sha2::{Digest, Sha256};
 
     let mut hasher = Sha256::new();

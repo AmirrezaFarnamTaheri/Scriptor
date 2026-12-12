@@ -1,0 +1,54 @@
+name: Collaboration relay integration
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'services/collaboration-relay/**'
+      - 'src/lib/liveCollaboration*.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/collaboration-relay.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collaboration-relay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  relay-transport:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Configure pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.33.0 --activate
+      - name: Configure pinned Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.16.0'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install frozen dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Require WebSocket library and OpenSSL
+        run: |
+          pnpm --dir services/collaboration-relay exec node -e "require.resolve('ws')"
+          openssl version
+      - name: Relay protocol and real WSS tests
+        run: |
+          pnpm --dir services/collaboration-relay test
+          node --experimental-strip-types --test src/lib/liveCollaborationProtocol.test.ts src/lib/liveCollaborationQueue.test.ts

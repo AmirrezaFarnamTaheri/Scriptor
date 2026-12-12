@@ -36,12 +36,15 @@ test('VIS-022: connected account opens folder setup without another disclosure s
   await expect(panel.getByLabel('Shared folder ID', { exact: true })).toHaveValue('shared-folder')
 })
 
-test('default-on automatic checks stop immediately when the user turns them off', async ({ page }) => {
+test('opt-in automatic checks stop immediately when the user turns them off', async ({ page }) => {
   await page.clock.install()
   await page.addInitScript(() => sessionStorage.setItem('e2e:poll-delay', '1'))
   const panel = await open(page)
-  const auto = panel.getByRole('checkbox', { name: 'Auto-sync this shared note (on by default)' })
-  await expect(auto).toBeChecked()
+  const auto = panel.getByRole('checkbox', { name: 'Auto-sync this shared note' })
+  await expect(auto).not.toBeChecked()
+  await page.clock.fastForward(61_000)
+  expect(await calls(page, 'collaboration_poll_start')).toHaveLength(0)
+  await auto.check()
   await expect.poll(() => calls(page, 'collaboration_poll_read')).toHaveLength(1)
   await auto.uncheck()
   await page.clock.fastForward(61_000)
@@ -54,8 +57,8 @@ test('default-on automatic checks stop immediately when the user turns them off'
 
 test('Explicit Google Drive Auto-sync Off survives a panel reload', async ({ page }) => {
   const panel = await open(page)
-  const toggle = panel.getByRole('checkbox', { name: 'Auto-sync this shared note (on by default)' })
-  await expect(toggle).toBeChecked()
+  const toggle = panel.getByRole('checkbox', { name: 'Auto-sync this shared note' })
+  await toggle.check()
   await toggle.uncheck()
   const before = (await calls(page, 'collaboration_poll_start')).length
   await page.reload()
@@ -64,18 +67,19 @@ test('Explicit Google Drive Auto-sync Off survives a panel reload', async ({ pag
   const reopened = page.getByRole('region', { name: 'Drive collaboration', exact: true })
   // This fixture does not persist vault config; reselect the same folder.
   await reopened.getByLabel('Shared folder ID', { exact: true }).fill('shared-folder')
-  await expect(reopened.getByRole('checkbox', { name: 'Auto-sync this shared note (on by default)' })).not.toBeChecked()
+  await expect(reopened.getByRole('checkbox', { name: 'Auto-sync this shared note' })).not.toBeChecked()
   expect((await calls(page, 'collaboration_poll_start')).length).toBe(before)
 })
 
 test('auto-sync is scoped to the selected folder; switching safely stops the previous lease', async ({ page }) => {
   await page.clock.install()
   const panel = await open(page)
-  const auto = panel.getByRole('checkbox', { name: 'Auto-sync this shared note (on by default)' })
+  const auto = panel.getByRole('checkbox', { name: 'Auto-sync this shared note' })
+  await auto.check()
   await expect.poll(() => calls(page, 'collaboration_poll_read')).toHaveLength(1)
-  await auto.uncheck()
   await panel.getByLabel('Shared folder ID', { exact: true }).fill('another-folder')
-  await expect(auto).toBeChecked()
+  await expect(auto).not.toBeChecked()
+  await auto.check()
   await expect.poll(() => calls(page, 'collaboration_poll_read')).toHaveLength(2)
   expect(await calls(page, 'collaboration_poll_stop')).toHaveLength(1)
   expect(await calls(page, 'collaboration_write')).toHaveLength(0)
@@ -85,8 +89,10 @@ test('connected auto-sync restarts on the new folder after an in-flight authoriz
   await page.clock.install()
   await page.addInitScript(() => sessionStorage.setItem('e2e:poll-start-delay', '1'))
   const panel = await open(page)
+  await panel.getByRole('checkbox', { name: 'Auto-sync this shared note' }).check()
   await expect.poll(async () => (await calls(page, 'collaboration_poll_start')).length).toBe(1)
   await panel.getByLabel('Shared folder ID', { exact: true }).fill('another-folder')
+  await panel.getByRole('checkbox', { name: 'Auto-sync this shared note' }).check()
   await page.clock.fastForward(5_100)
   await expect.poll(async () => (await calls(page, 'collaboration_poll_start')).length).toBe(2)
   const starts = await calls(page, 'collaboration_poll_start')
@@ -123,7 +129,7 @@ test('automatic checks back off and stop after three errors without provider wri
   await page.clock.install()
   await page.addInitScript(() => sessionStorage.setItem('e2e:poll-failure', '1'))
   const panel = await open(page)
-  await expect(panel.getByRole('checkbox', { name: 'Auto-sync this shared note (on by default)' })).toBeChecked()
+  await panel.getByRole('checkbox', { name: 'Auto-sync this shared note' }).check()
   await expect(panel.getByRole('status').filter({ hasText: 'next attempt in 20 seconds' })).toContainText('next attempt in 20 seconds')
   await page.clock.fastForward(21_000)
   await expect(panel.getByRole('status').filter({ hasText: 'next attempt in 40 seconds' })).toContainText('next attempt in 40 seconds')
@@ -133,10 +139,11 @@ test('automatic checks back off and stop after three errors without provider wri
   expect(await calls(page, 'collaboration_write')).toHaveLength(0)
 })
 
-test('legacy Google Docs revisions can be monitored by default but never shared non-atomically', async ({ page }) => {
+test('legacy Google Docs revisions can be monitored by choice but never shared non-atomically', async ({ page }) => {
   await page.clock.install()
   const panel = await open(page)
-  const auto = panel.getByRole('checkbox', { name: 'Auto-sync this shared note (on by default)' })
+  const auto = panel.getByRole('checkbox', { name: 'Auto-sync this shared note' })
+  await auto.check()
   await auto.uncheck()
   await panel.getByLabel('Where shared versions are saved', { exact: true }).selectOption('google_docs')
   await expect(panel.getByRole('button', { name: 'Share saved version', exact: true })).toBeDisabled()
@@ -175,4 +182,18 @@ test('a deferred collaboration authorization keeps its originating vault in the 
   const request = await page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e:stale-origin-request') ?? '{}'))
   expect(request.expectedVaultId).toBe('screenshot-vault')
   expect(await calls(page, 'collaboration_write')).toHaveLength(0)
+})
+
+test('keep local closes a shared review without writing either copy', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('button', { name: 'Check shared versions', exact: true }).click()
+  const revision = panel.getByRole('button', { name: /Shared revision [0-9]+/ }).first()
+  await revision.click()
+  await expect(panel.getByRole('button', { name: 'Share saved version' })).toBeDisabled()
+  await panel.getByRole('button', { name: 'Keep local version' }).click()
+  await expect(panel.locator('.collaboration-revision-provenance')).toHaveCount(0)
+  await expect(panel.getByText('Local note kept. You can reopen this revision from the list.')).toBeVisible()
+  expect(await calls(page, 'collaboration_write')).toHaveLength(0)
+  await revision.click()
+  await expect(panel.locator('.collaboration-revision-provenance')).toBeVisible()
 })

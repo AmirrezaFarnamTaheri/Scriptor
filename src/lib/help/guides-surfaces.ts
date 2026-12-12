@@ -246,12 +246,12 @@ export const surfaceGuides: readonly HelpGuide[] = [
   },
   {
     id: 'gmail-account', title: 'Gmail account connection', category: 'Integrations', policy: 'manual', experimental: true,
-    entry: 'Gmail Manager → Account.', prerequisite: 'Enabled Gmail capability, desktop app, network access, and a valid Google Desktop-app OAuth client ID.',
+    entry: 'Gmail Manager → Account.', prerequisite: 'Gmail Manager enabled, internet access and a desktop build configured for Google sign-in.',
     safety: 'Connecting opens Google consent and stores tokens in the OS keychain. Disconnect affects credentials but does not delete imported Markdown notes.',
     source: 'src/components/GmailManagerPanel.tsx', roots: ['.gmail-manager-account'],
     steps: [
       ['Check capability first', 'If Gmail routes to Plugins, enable and review the Gmail capability before troubleshooting OAuth.'],
-      ['Use the correct client ID', 'Use the configured Desktop-app OAuth client ID. A web-app redirect credential follows a different browser flow.'],
+      ['Choose a connection', 'Connect Gmail here, or choose Continue with Google in Settings → Integrations to connect all Google services in one browser session.'],
       ['Approve the intended account', 'Read Google consent and scopes before completing the browser flow, then return to Scriptor for connection status.'],
       ['Disconnect and verify', 'Use Disconnect when needed and treat cleanup/keychain failures as unresolved instead of assuming credentials were removed.'],
     ],

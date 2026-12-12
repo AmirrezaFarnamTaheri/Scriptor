@@ -13,6 +13,14 @@ pub fn respond(request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
             "text/html; charset=utf-8",
             include_bytes!("../../../../public/reader/epub-viewer.html"),
         ),
+        "pdf-viewer.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../../../../public/reader/pdf-viewer.js"),
+        ),
+        "epub-viewer.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../../../../public/reader/epub-viewer.js"),
+        ),
         "vendor/pdf.min.mjs" => (
             "text/javascript; charset=utf-8",
             include_bytes!("../../../../public/reader/vendor/pdf.min.mjs"),

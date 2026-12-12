@@ -2,8 +2,78 @@
 
 ## Unreleased
 
+### Collaboration
+
+- Ordinary saves, deletes and renames respect a live writer across processes. Exact projection retries recover a lost success reply.
+- Relay connections stop during authentication and stalled writes. A role change reaches an already connected peer.
+
+- Editor commands respect pending live writes. Replacing an emoji now keeps the entire character intact.
+- Revoking a relay member removes their registered keys. Shutdown also closes unfinished TLS connections.
+
+- Relay startup now rejects linked SQLite files and checks Unix mode bits only on POSIX. Windows operators must restrict access through ACLs.
+
+- Drive and Overleaf now wait for opt-in before automatic transfers. Re-enable Overleaf sync for each local file because older preferences identified only the remote file.
+
+- Drive now uses one upload path for automatic and manual sharing. An older response cannot clear a different pending revision already in storage.
+- Keep the local note without uploading or saving a proposed merge. Reopen the incoming revision from the list when needed.
+- Google sign-in waits for browser callbacks off the desktop dispatcher. Drive, Gmail and Calendar validate returned identities consistently.
+- Drive and Overleaf stop automatic work when the browser denies access to saved preferences.
+
 ### Fixed
 
+- Agent access stays off during vault switches until the new vault’s permissions load.
+
+- Google Tasks recognizes ownership markers in Windows notes and stops before writing when claims conflict.
+- On small screens, Overleaf checkboxes stay beside their labels.
+
+- Settings now directs writers to plugin permissions when Gmail Manager is disabled.
+- Pandoc exports to Typst use a bundled font when the profile leaves the main font blank.
+
+- A daemon vault switch and an active vault-scoped request now exclude each other. A conflicting request returns a retryable `rpc.vault_busy` error before dispatch. Ping remains available.
+
+- Tag, section and block rewrites require a fresh dry run for the current inputs. Editing the form or closing the dialog invalidates outstanding previews.
+- The outline recognizes Windows line endings and skips headings inside fenced examples.
+- Collaboration replay respects the desktop frame limit after base64 encoding and continues through short pages. Slow consumers have time to drain the bounded inbox.
+- Large Git worktrees can return up to 16 MiB of status output. The indexer retains frontmatter tags and distinguishes Markdown links from tasks.
+- Editor table actions use the selected cell. Translations preserve literal replacement text, including dollar signs.
+
+
+### Security
+- The agent (MCP) access level is now a per-user setting instead of a vault setting, so a cloned vault cannot grant AI agents access; any level stored in a vault's config is ignored and the level starts at read-only until you change it. The unused duplicate permission enum in the vault crate was removed.
+- The background daemon now rejects vault-scoped requests whose caller did not name the open vault, or named another one, so a second window or CLI opening a different vault can no longer redirect a first client's saves or index operations (F-REL-03). Bundled clients attach the vault id automatically.
+- Plugin and capability choices are now stored per user (in your app data folder, keyed by vault path) instead of inside the vault, so a cloned vault can no longer arrive with optional integrations switched on. Capabilities a vault had disabled stay disabled; previously enabled optional integrations must be re-enabled once (F-SEC-07).
+- Starting Google Calendar/Drive/Gmail connection flows is limited to 3 per minute per service; extra attempts get a "try again" message (F-SEC-06).
+- Authorization grants, canvas documents and annotation selectors now reject unknown fields instead of silently ignoring them (F-ENG-03, first batch).
+- `cargo deny` now rejects wildcard (`*`) registry dependency requirements; application crates are marked `publish = false` so workspace path dependencies stay exempt (F-OPS-03).
+
+- Export profiles may set only presentation `--metadata`/`--variable` keys (title, author, lang, fontsize, geometry, theme and similar); keys that name files, URLs or raw markup (`bibliography`, `csl`, `header-includes`, `css`, …) and any backslash value are rejected. Profiles using other keys now fail with a disallowed-argument error.
+- TextBundle export accepts only an absolute `.textpack` destination in an existing folder and never follows or replaces a symbolic link, directory or other file type.
+- Audit-log CSV export quotes every field and neutralizes spreadsheet formula prefixes (`=`, `+`, `-`, `@`, tab, carriage return). Consumers that split rows on bare commas must use a CSV parser.
+- Git commands run with `core.fsmonitor` and `core.untrackedCache` forced off, so a repository's own configuration cannot launch a program during `git status`. Users who relied on fsmonitor for very large repositories lose that speed-up inside Scriptor.
+- One-shot code execution grants are bound to the language and a digest of the exact code, not the language name alone.
+- The Ollama semantic-search endpoint must be a loopback address without credentials, and embedding clients no longer follow redirects.
+- Source files cannot be created inside Windows Startup or macOS LaunchAgents/LaunchDaemons folders.
+- Executable lookup skips relative and empty `PATH` entries; the background daemon's socket directory is created owner-only.
+- CI checkouts in jobs that never push set `persist-credentials: false`.
+- TextBundle export opens the archive without following a link at the final path component (and rejects non-regular files before truncating), closing the window between destination validation and write.
+- Embedding clients reject redirect responses instead of decoding them, and process-tree termination calls `kill`/`taskkill` by absolute path rather than through `PATH`.
+
+### Improved
+
+- Removed the remaining duplicate agent switches: the Store "MCP" tab, the "MCP runtime" feature toggle, the status-bar MCP badge and the "Hibernate MCP subsystem" command. If you had paused MCP, agent access is set to Off once so nothing turns back on.
+- AI agent access has a single switch, the access level. The separate "Model Context Protocol (MCP)" plugin card is gone, and choosing a level other than Off clears any disable left by the old card. Plugin errors no longer claim a setting belongs to the current vault.
+- Website publishing now has one home, the Publishing studio. Export & publish handles files and links to the studio, which remembers your site folder per vault. The separate "Publish Starlight site" command is gone; search for "Publishing studio" or "website" instead.
+- AI agent access settings use plain wording and say correctly that the level applies to every vault on this device. The top bar shows "AI agents: <level>".
+
+- AI draft proposals use a configurable model name (Settings → AI, default `gpt-4o-mini`) instead of always sending `gpt-4o-mini`; names are limited to letters, digits and `- _ . : / @`.
+
+### Fixed
+
+- Starting the background daemon waits for it to answer (up to 10 s) instead of sleeping a fixed 2 s, and a failed `scriptor://` deep-link registration no longer aborts startup.
+
+### Fixed
+
+- Keep accent, link, status and focus-outline colours at 4.5:1 in every palette under both light and dark appearance. A fresh install on a light OS (default palette, system appearance) showed teal text and focus rings at 1.7:1; each palette now has per-appearance accent values with the same hue. The runtime error banner is no longer near-white text on a near-white box in dark appearance.
 - Bound process-broker output draining after a direct child exits; terminate descendants that keep inherited stdout/stderr pipes open and report a distinct output-drain failure instead of waiting for the executable deadline.
 
 ### Fixed
@@ -283,7 +353,7 @@
 - Canonicalize provider URLs before adding them to Markdown, wrap link destinations explicitly, and escape external calendar titles and locations to prevent injected Markdown structure.
 - Preserve readable CodeMirror wikilinks when light palette accents are used with dark editor appearance. Add browser contrast coverage for the mixed appearance.
 
-- Preserve live canvas edits against late board-list hydration, board reads, and vault transitions; keep failed new-board creations from displacing the current document and disable duplicate creation requests. Treat a failed derived-list refresh as a warning after a successful canvas write, scope selection to the active board, and replace internal save filenames in status text with clear confirmation. Add deterministic regression coverage and a canvas E2E regression for selection ownership. See [verification evidence](docs/VERIFICATION.md#pr-160-remediation-evidence--october-11-2026) and the linked Canvas design analysis.
+- Preserve live canvas edits against late board-list hydration, board reads, and vault transitions; keep failed new-board creations from displacing the current document and disable duplicate creation requests. Treat a failed derived-list refresh as a warning after a successful canvas write, scope selection to the active board, and replace internal save filenames in status text with clear confirmation. Add deterministic regression coverage and a canvas E2E regression for selection ownership. See [verification evidence](docs/_archived/validation/VERIFICATION-2026.md#pr-160-remediation-evidence--october-11-2026) and the linked Canvas design analysis.
 
 - Defer initial toolbar-menu focus until the activating key's focus-restoration microtasks finish, while preserving visible-item retries and user navigation; include dispatch-order regressions in hosted workflow review.
 - Keep Gmail and shortcut-storage errors readable in themed surfaces, retaining a red severity marker with hosted contrast checks; reject citation-like suffixes following supplementary Unicode letters.
@@ -340,7 +410,7 @@
 - Add reviewed weekly task/event planning, Google provider revision checks, and vault-content checks before applying imported task changes.
 - Add an opt-in Typst PDF export profile and bounded compiler preflight through the shared process broker.
 - Add Google Drive collaboration transport with separate read/write consent, immutable revisions, conservative three-way merge previews, and stale-checked local application. Live account verification remains pending.
-- Add the offline mobile kernel and touch-oriented mobile application; see `docs/validation/REVIEW-PR-STATUS.md` for platform verification status.
+- Add the offline mobile kernel and touch-oriented mobile application; see `docs/_archived/validation/REVIEW-PR-STATUS.md` for platform verification status.
 
 ### Fixed
 
@@ -358,7 +428,7 @@
 
 - Preserve pending editor drafts before note, tag, section, and block renames; refresh rewritten active backlinks and keep failed rename dialogs open.
 - Bound activity-history reads and compact oversized histories; keep each rename recovery backup immutable instead of overwriting earlier versions.
-- Correct report-confirmed Canvas, Kanban, snippet, graph-label, collection-state, settings, status, RTL navigation, tag-count, and inspector-metric presentation defects. Record current-source dispositions for both review reports in `docs/validation/REPORT-REVIEW.md`.
+- Correct report-confirmed Canvas, Kanban, snippet, graph-label, collection-state, settings, status, RTL navigation, tag-count, and inspector-metric presentation defects. Record current-source dispositions for both review reports in `docs/_archived/validation/REPORT-REVIEW.md`.
 - Format resolved bracket citations in rendered output while preserving missing keys and literal code examples; suppress unopened-vault health metrics and display unknown measurements honestly.
 - Keep custom theme values readable on narrow screens, improve empty-editor text contrast, align triage metrics, and draw writing-history values at their final scale from the first frame.
 

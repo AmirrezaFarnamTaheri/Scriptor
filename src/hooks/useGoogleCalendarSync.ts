@@ -33,7 +33,7 @@ import {
 import { safeExternalMarkdownDestination, safeExternalMarkdownText } from '../lib/safeExternalUrl.ts'
 import { googleAuthErrorMessage, isGoogleAuthRequiredError, isGoogleAccountNotConnectedError } from '../lib/googleAuthErrors.ts'
 import { getGoogleOAuthClientId } from '../lib/googleOAuthClient.ts'
-import { assertNoAmbiguousTaskRebindings, assertUnambiguousTaskTitles } from '../lib/workspace/taskMirrorIdentity.ts'
+import { assertNoAmbiguousTaskRebindings, assertUnambiguousTaskTitles, indexTaskOwners, reconciledTaskNotes, sourceMarker } from '../lib/workspace/taskMirrorIdentity.ts'
 
 export type CalendarSyncStatus =
   | 'disconnected'
@@ -106,7 +106,7 @@ export interface GoogleCalendarSyncResult {
   discoveringResources: boolean
   discoveryError: string | null
   discoverResources: () => Promise<void>
-  startAuth: () => Promise<boolean>
+  startAuth: (workspace?: boolean) => Promise<boolean>
   disconnect: () => Promise<void>
   refresh: () => Promise<void>
   pushTask: (task: { title: string; notes?: string; due?: string }) => Promise<GoogleTask | null>
@@ -119,7 +119,6 @@ export interface GoogleCalendarSyncResult {
 
 const DEFAULT_LOOKAHEAD_DAYS = 7
 const MAX_TASK_SYNC_MUTATIONS_PER_APPROVAL = 1000
-const SOURCE_MARKER_PREFIX = 'Scriptor source:'
 
 function announceCalendarAccount(origin: object, kind: 'connected' | 'disconnected' | 'reconnect-required', error: string | null = null): void {
   // Only the current native credential owner may emit this event. Never send
@@ -149,15 +148,6 @@ function formatTime(iso: string): string {
   }
 }
 
-/** Builds the stable source marker used to deduplicate mirrored vault tasks. */
-function vaultSourcePrefix(vaultId: string): string {
-  return `${SOURCE_MARKER_PREFIX} vault:${encodeURIComponent(vaultId)}:`
-}
-
-function sourceMarker(vaultId: string, taskId: string): string {
-  return `${vaultSourcePrefix(vaultId)}${taskId}`
-}
-
 /** Converts a task due value to the RFC 3339 form expected by Google Tasks. */
 function normalizeTaskDue(dueDate: string | null): string | undefined {
   if (!dueDate) return undefined
@@ -172,19 +162,6 @@ function taskDueKey(value: string | null | undefined): string | null {
   if (!value) return null
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(value)
   return match?.[1] ?? null
-}
-
-function reconciledTaskNotes(remoteNotes: string | null, marker: string, legacyMarker: string): string {
-  // Never remove unrelated user text or another vault's ownership marker.
-  if (!remoteNotes) return marker
-  const preserved = remoteNotes.split('\n').filter(line => line !== marker && line !== legacyMarker)
-  return [...preserved, marker].join('\n')
-}
-
-function hasVaultSourceMarker(task: GoogleTask, vaultId: string): boolean {
-  return (task.notes ?? '')
-    .split('\n')
-    .some((line) => line.startsWith(vaultSourcePrefix(vaultId)))
 }
 
 /** Coordinates Google authorization, refresh, task mutations, and vault-task mirroring. */
@@ -250,7 +227,7 @@ export function useGoogleCalendarSync({
     }
   }, [enabled])
 
-  const startAuth = useCallback(async (): Promise<boolean> => {
+  const startAuth = useCallback(async (workspace = false): Promise<boolean> => {
     if (!clientId) {
       setError('Google sign-in is not configured in this build. Ask the Scriptor maintainer to provide an app-owned Desktop OAuth client.')
       return false
@@ -264,10 +241,16 @@ export function useGoogleCalendarSync({
     setError(null)
     try {
       const email = await googleCalendarStartAuth({
+        workspace,
         clientId,
         calendarId,
         taskListId,
       })
+      if (workspace) {
+        for (const service of ['drive', 'gmail']) {
+          window.dispatchEvent(new CustomEvent('scriptor:google-account-changed', { detail: { service, origin: 'workspace' } }))
+        }
+      }
       // Credentials are global to the app: notify other consumers even if this
       // settings instance closed while the native OAuth flow was finishing.
       const stillCurrent = currentLifecycle === lifecycleGenerationRef.current && currentRefreshGen === refreshGenerationRef.current
@@ -555,78 +538,12 @@ export function useGoogleCalendarSync({
       // An interrupted prior mirror can leave two remote records claiming
       // the same vault task. Choosing the first would wrongly complete the
       // other as a deleted task. Fail the entire batch before native writes.
-      const ownedPrefix = vaultSourcePrefix(vaultId)
-      const anyVaultPrefix = `${SOURCE_MARKER_PREFIX} vault:`
-      const legacyPrefix = `${SOURCE_MARKER_PREFIX} `
-      const remoteOwners = new Set<string>()
-      const legacyOwners = new Set<string>()
-      const claimedTaskIds = new Set<string>()
-      const remoteIds = new Set<string>()
-      for (const remoteTask of tasks) {
-        if (!remoteTask.id.trim() || remoteIds.has(remoteTask.id)) {
-          throw new Error('Duplicate or missing Google Task identity. Refresh and review the Tasks list before syncing.')
-        }
-        remoteIds.add(remoteTask.id)
-
-        // The same remote task cannot own two different local tasks. Legacy
-        // markers only participate when their exact ID exists in this vault;
-        // unscoped markers from other vaults do not authorize a rebind.
-        const claimedLocalIds = new Set<string>()
-        let hasForeignVaultOwner = false
-        const markerLines = new Set((remoteTask.notes ?? '').split('\n'))
-        for (const marker of markerLines) {
-          if (marker.startsWith(ownedPrefix)) {
-            const taskId = marker.slice(ownedPrefix.length)
-            if (!taskId.trim()) {
-              throw new Error('Invalid Google Tasks ownership marker. Review this record before syncing.')
-            }
-            claimedLocalIds.add(taskId)
-            if (remoteOwners.has(marker)) {
-              throw new Error('Duplicate Google Tasks ownership marker. Review duplicate Google Tasks before syncing.')
-            }
-            remoteOwners.add(marker)
-          } else if (marker.startsWith(anyVaultPrefix)) {
-            // Never rebind a shared provider record across vaults, even when
-            // one of its other ownership claims is an exact legacy task ID.
-            hasForeignVaultOwner = true
-          } else if (marker.startsWith(legacyPrefix)) {
-            const taskId = marker.slice(legacyPrefix.length)
-            if (!localIds.has(taskId)) continue
-            claimedLocalIds.add(taskId)
-            if (legacyOwners.has(marker)) {
-              throw new Error('Ambiguous legacy Google Tasks ownership. Review duplicates before syncing.')
-            }
-            legacyOwners.add(marker)
-          }
-        }
-        if (claimedLocalIds.size > 1) {
-          throw new Error('Ambiguous Google Tasks ownership. One Google Task claims multiple vault tasks; review before syncing.')
-        }
-        if (hasForeignVaultOwner && claimedLocalIds.size > 0) {
-          throw new Error('A Google Task is claimed by multiple vaults. Review ownership before syncing.')
-        }
-        // A legacy and a scoped marker on different provider records still
-        // claim the same local identity. Never choose one by list order.
-        for (const taskId of claimedLocalIds) {
-          if (claimedTaskIds.has(taskId)) {
-            throw new Error('Ambiguous Google Tasks ownership. Multiple Google Tasks claim one vault task; review before syncing.')
-          }
-          claimedTaskIds.add(taskId)
-        }
-      }
+      const { byTaskId, scopedIds } = indexTaskOwners(vaultId, localIds, tasks)
 
       for (const note of vaultNotes) {
         for (const task of note.tasks) {
           const marker = sourceMarker(vaultId, task.id)
-          // Native stable task IDs include vault identity. Old path/line markers
-          // and title-only matches cannot establish ownership across vaults.
-          const legacyMarker = `${SOURCE_MARKER_PREFIX} ${task.id}`
-
-          const matchingRemote = tasks.find((remoteTask) => {
-            if (matchedRemoteIds.has(remoteTask.id)) return false
-            const markerLines = (remoteTask.notes ?? '').split('\n')
-            return markerLines.includes(marker) || markerLines.includes(legacyMarker)
-          })
+          const matchingRemote = byTaskId.get(task.id)
 
           // A title is not a stable provider identity. A moved or renamed
           // task needs an explicit rebind review instead of guessing by title.
@@ -644,7 +561,7 @@ export function useGoogleCalendarSync({
           if (matchingRemote) {
             matchedRemoteIds.add(matchingRemote.id)
             const desiredDue = normalizeTaskDue(task.dueDate)
-            const desiredNotes = reconciledTaskNotes(matchingRemote.notes, marker, legacyMarker)
+            const desiredNotes = reconciledTaskNotes(matchingRemote.notes, vaultId, task.id)
             const needsUpdate =
               matchingRemote.status === 'completed'
               || matchingRemote.title !== task.text
@@ -685,7 +602,7 @@ export function useGoogleCalendarSync({
         if (
           matchedRemoteIds.has(remoteTask.id)
           || remoteTask.status === 'completed'
-          || !hasVaultSourceMarker(remoteTask, vaultId)
+          || !scopedIds.has(remoteTask.id)
         ) {
           continue
         }

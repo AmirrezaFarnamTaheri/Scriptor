@@ -6,7 +6,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use scriptor_system_bridge::{ProcessReceipt, ProcessSpec, run_process};
 
 use crate::error::GitError;
-use crate::status::{GitCommitOutput, GitStatus, git_status, run_git};
+use crate::status::{
+    GitCommitOutput, GitStatus, UNTRUSTED_REPOSITORY_OVERRIDES, ensure_supported_git_version,
+    git_status, run_git,
+};
 
 /// Commit a reviewed set of paths without bypassing Git's normal commit
 /// machinery. Ordinary selected-file commits use a temporary index so
@@ -38,7 +41,7 @@ pub fn git_commit_selected(
     }
 
     let selected_paths = expand_selected_paths(&status, files);
-    let old_head = git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)?;
+    let old_head = crate::status::git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)?;
     let is_merging = git_path(repo_root, "MERGE_HEAD")?.exists();
 
     let new_commit = if is_merging {
@@ -102,7 +105,7 @@ fn commit_merge_index(
     // provides transactional merge-state cleanup instead of hand-deleting
     // state files before the ref update.
     run_git(repo_root, &["commit", "-m", message])?;
-    git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)
+    crate::status::git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)
 }
 
 fn commit_selected_with_temporary_index(
@@ -130,7 +133,7 @@ fn commit_selected_with_temporary_index(
     // prepare-commit-msg, commit-msg, post-commit and configured commit signing.
     // The temporary index contains only the reviewed selection.
     run_git_with_index(repo_root, &temp_index, &["commit", "-m", message])?;
-    let new_commit = git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)?;
+    let new_commit = crate::status::git_metadata(run_git(repo_root, &["rev-parse", "HEAD"])?)?;
 
     if let Err(error) = reset_committed_paths_in_real_index(repo_root, selected_paths) {
         let rollback_result = run_git(repo_root, &["update-ref", "HEAD", old_head, &new_commit]);
@@ -205,7 +208,7 @@ fn is_sequencer_in_progress(repo_root: &Path) -> Result<bool, GitError> {
 }
 
 fn git_path(repo_root: &Path, name: &str) -> Result<PathBuf, GitError> {
-    let raw = git_metadata(run_git(repo_root, &["rev-parse", "--git-path", name])?)?;
+    let raw = crate::status::git_metadata(run_git(repo_root, &["rev-parse", "--git-path", name])?)?;
     let path = PathBuf::from(raw);
     Ok(if path.is_absolute() {
         path
@@ -219,7 +222,8 @@ fn repository_index_path(repo_root: &Path) -> Result<PathBuf, GitError> {
 }
 
 fn temporary_index_path(repo_root: &Path) -> Result<PathBuf, GitError> {
-    let git_dir = git_metadata(run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?)?;
+    let git_dir =
+        crate::status::git_metadata(run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?)?;
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -283,14 +287,6 @@ fn format_result<T>(result: &Result<T, GitError>) -> String {
     }
 }
 
-fn git_metadata(output: String) -> Result<String, GitError> {
-    let value = output.trim_end_matches(['\r', '\n']).to_string();
-    if value.is_empty() {
-        return Err(GitError::Command("git returned empty metadata".into()));
-    }
-    Ok(value)
-}
-
 fn run_git_with_index(repo_root: &Path, index: &Path, args: &[&str]) -> Result<String, GitError> {
     let receipt = run_git_receipt_with_index(repo_root, args, index)?;
     if receipt.exit_code != 0 {
@@ -317,11 +313,13 @@ fn run_git_receipt_with_index(
     args: &[&str],
     index: &Path,
 ) -> Result<ProcessReceipt, GitError> {
+    ensure_supported_git_version()?;
     let mut spec = ProcessSpec::new("git")
+        .args(UNTRUSTED_REPOSITORY_OVERRIDES)
         .args(args.iter().copied())
         .current_dir(repo_root)
         .timeout(Duration::from_secs(30))
-        .max_output_bytes(256 * 1024)
+        .max_output_bytes(crate::status::MAX_GIT_OUTPUT_BYTES)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GCM_INTERACTIVE", "Never")
         .env("GIT_INDEX_FILE", index.as_os_str());

@@ -51,7 +51,7 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
   const patchSync = (patch: Partial<NonNullable<VaultConfig['calendar_sync']>>) => {
     setConfig((current) => ({ ...current, calendar_sync: { ...DEFAULT_VAULT_CONFIG.calendar_sync!, ...current.calendar_sync, ...patch } }))
   }
-  const connectCalendar = async () => {
+  const connectCalendar = async (workspace = false) => {
     if (calendarBusy) return
     if (!clientId.trim()) {
       setSetupError(t('integrations.google.notConfigured'))
@@ -60,7 +60,7 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
     setSavingConnection(true)
     setSetupError(null)
     try {
-      if (!await calendarSync.startAuth() || !mounted.current) return
+      if (!await calendarSync.startAuth(workspace) || !mounted.current) return
       await mutateVaultConfig((current) => ({ ...current, calendar_sync: {
         ...DEFAULT_VAULT_CONFIG.calendar_sync!, ...current.calendar_sync,
         enabled: true, google_client_id: hasPackagedGoogleOAuthClient() ? (current.calendar_sync?.google_client_id ?? null) : clientId.trim(), google_calendar_id: sync.google_calendar_id,
@@ -83,7 +83,7 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
     return <>
       <div className="calendar-sync-actions google-connection-actions">
         <span className="google-account-state" role="status">{reconnectRequired ? t('integrations.google.reconnect') : account.email || t(`integrations.google.status.${account.status}`)}</span>
-        <button type="button" className="primary-button" disabled={account.busy} onClick={() => {
+        <button type="button" className="primary-button" disabled={setupBusy} onClick={() => {
           if (!clientId.trim()) {
             setSetupError(t('integrations.google.notConfigured'))
             return
@@ -111,7 +111,11 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
       <div className="integration-maturity-note" role="note"><strong>{t('integrations.google.experimental')}</strong> {t('integrations.google.security')}</div>
       <div className="google-account-auth-explainer" role="note">
         <strong>{t('integrations.google.authorizationHeading')}</strong>
-        <p>{t('integrations.google.authorizationHelp')}</p>
+        <p>{t('integrations.google.saveHelp')}</p>
+        <p>{t(gmailEnabled ? 'integrations.google.authorizationHelp' : 'integrations.google.gmailDisabled')}</p>
+        {gmailEnabled && <button type="button" className="primary-button" disabled={setupBusy || !clientId.trim()} onClick={() => void connectCalendar(true)}>
+          <ExternalLink size={14} aria-hidden="true" />{t('integrations.google.connectAll')}
+        </button>}
       </div>
       {hasPackagedGoogleOAuthClient()
         ? <p className="health-subtitle" role="status">{t('integrations.google.appManaged')}</p>
@@ -127,13 +131,13 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
           </details> : null}
         </>}
       {setupError ? <p className="publish-error" role="alert">{setupError}</p> : null}
-      {/* Keep Gmail activation and separate OAuth permission visible before
+      {/* Keep Gmail activation and OAuth permissions visible before
            lower-priority Drive and Calendar advanced settings. */}
       <div className="settings-subgroup google-integration-fields" role="group" aria-labelledby="google-gmail-heading">
         <h4 id="google-gmail-heading">{t('integrations.gmail.title')}</h4>
         <p className="health-subtitle">{t('integrations.google.gmailNote')}</p>
-        {gmailEnabled ? accountControls('gmail') : <p className="health-subtitle" role="status">{t('integrations.google.gmailDisabled')}</p>}
-        {workspaceButton('gmail', 'integrations.google.openGmail')}
+        {gmailEnabled && accountControls('gmail')}
+        {workspaceButton('gmail', gmailEnabled ? 'integrations.google.openGmail' : 'integrations.google.reviewGmail')}
       </div>
       <div className="settings-subgroup google-integration-fields" role="group" aria-labelledby="google-drive-heading">
         <h4 id="google-drive-heading">{t('integrations.google.driveDocs')}</h4>
@@ -145,7 +149,7 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
         <h4 id="google-calendar-heading">{t('integrations.google.calendarTasks')}</h4>
           <div className="calendar-sync-actions google-connection-actions">
             <span className="google-account-state" role="status">{calendarNeedsReconnect ? t('integrations.google.reconnect') : t(`integrations.google.status.${calendarSync.status}`)}{calendarSync.authedEmail ? ` · ${calendarSync.authedEmail}` : ''}</span>
-            <button type="button" className="primary-button" disabled={calendarBusy} onClick={() => void connectCalendar()}>{t(calendarAction === 'switch' ? 'integrations.google.switchAccount' : calendarAction === 'reconnect' ? 'integrations.google.reconnect' : 'integrations.google.connect')} · {t('integrations.google.calendarTasks')}</button>
+            <button type="button" className="primary-button" disabled={setupBusy} onClick={() => void connectCalendar()}>{t(calendarAction === 'switch' ? 'integrations.google.switchAccount' : calendarAction === 'reconnect' ? 'integrations.google.reconnect' : 'integrations.google.connect')} · {t('integrations.google.calendarTasks')}</button>
             {calendarSync.authedEmail ? <>
               <button type="button" className="toolbar-button" disabled={calendarBusy} onClick={() => void calendarSync.refresh()}>{t('integrations.google.syncNow')}</button>
               <button type="button" className="toolbar-button" disabled={calendarBusy} onClick={() => void calendarSync.disconnect()}>{t('integrations.google.disconnect')}</button>

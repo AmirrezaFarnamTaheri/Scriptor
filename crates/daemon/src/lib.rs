@@ -8,6 +8,7 @@ pub mod handler;
 pub mod index_job;
 pub mod locks;
 pub mod transport;
+mod vault_binding;
 pub mod watcher;
 #[cfg(windows)]
 mod windows_rpc;
@@ -47,14 +48,7 @@ impl SharedRpcClient {
         request: RpcRequest,
         timeout: Duration,
     ) -> Result<RpcResponse, IpcError> {
-        #[cfg(windows)]
-        {
-            windows_rpc::call_with_timeout(request, timeout)
-        }
-        #[cfg(not(windows))]
-        {
-            client::shared_rpc_client().call_with_timeout(request, timeout)
-        }
+        client::shared_rpc_client().call_with_timeout(request, timeout)
     }
 
     pub fn reset(&self) {

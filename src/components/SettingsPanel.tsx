@@ -18,7 +18,7 @@ import { DEFAULT_WORKSPACE_LAYOUTS, type WorkspaceLayout } from '../hooks/useWor
 import type { WorkspaceMode } from '../hooks/useWorkspaceMode'
 import type { ExternalChangeConflict, VaultConfig } from '../types/vault'
 import type { SystemInfoSnapshot } from '../types/system'
-import { DEFAULT_VAULT_CONFIG } from '../lib/settingsDefaults'
+import { DEFAULT_VAULT_CONFIG, mergeLoadedVaultConfig } from '../lib/settingsDefaults'
 import { VaultConfigSettingsSection } from './VaultConfigSettingsSection'
 import { AppearanceSettingsSection } from './AppearanceSettingsSection'
 import { GoogleIntegrationSettingsSection } from './GoogleIntegrationSettingsSection'
@@ -64,12 +64,14 @@ interface SettingsPanelProps {
   onDiagnosticsOptInChange: (enabled: boolean) => void
   aiProvider: AiProviderId
   aiEndpoint: string
+  aiModel: string
   aiHasApiKey: boolean
   aiBusy: boolean
   aiLastError: string | null
   aiHttpWarning?: string | null
   onAiProviderChange: (provider: AiProviderId) => void
   onAiEndpointChange: (endpoint: string) => void
+  onAiModelChange: (model: string) => void
   onAiSaveApiKey: (secret: string) => void
   onAiClearApiKey: () => void
   nativeReady: boolean
@@ -86,8 +88,6 @@ interface SettingsPanelProps {
   onConfigSaved?: () => void
   hibernateGraph?: boolean
   onHibernateGraphChange?: (enabled: boolean) => void
-  hibernateMcp?: boolean
-  onHibernateMcpChange?: (enabled: boolean) => void
   hibernateWatcher?: boolean
   onHibernateWatcherChange?: (enabled: boolean) => void
   hibernateGit?: boolean
@@ -145,12 +145,14 @@ function SettingsPanelImpl({
   onDiagnosticsOptInChange,
   aiProvider,
   aiEndpoint,
+  aiModel,
   aiHasApiKey,
   aiBusy,
   aiLastError,
   aiHttpWarning = null,
   onAiProviderChange,
   onAiEndpointChange,
+  onAiModelChange,
   onAiSaveApiKey,
   onAiClearApiKey,
   nativeReady,
@@ -222,18 +224,7 @@ function SettingsPanelImpl({
     void vaultLoadConfig(vaultId)
       .then((loaded) => {
         if (cancelled) return
-        const nextConfig: VaultConfig = {
-          ...DEFAULT_VAULT_CONFIG,
-          ...loaded,
-          daily_note: { ...DEFAULT_VAULT_CONFIG.daily_note, ...loaded.daily_note },
-          export: { ...DEFAULT_VAULT_CONFIG.export, ...loaded.export },
-          writing_targets: {
-            daily_words: loaded.writing_targets?.daily_words ?? DEFAULT_VAULT_CONFIG.writing_targets!.daily_words,
-            history_path: loaded.writing_targets?.history_path ?? DEFAULT_VAULT_CONFIG.writing_targets!.history_path,
-          },
-          graph_groups: loaded.graph_groups ?? DEFAULT_VAULT_CONFIG.graph_groups,
-          extra_roots: loaded.extra_roots ?? DEFAULT_VAULT_CONFIG.extra_roots,
-        }
+        const nextConfig = { ...DEFAULT_VAULT_CONFIG, ...mergeLoadedVaultConfig(loaded) }
         setConfigBaseline(nextConfig)
         setConfig(nextConfig)
         setConfigLoadedForVaultId(vaultId)
@@ -466,12 +457,14 @@ function SettingsPanelImpl({
         <AiProviderSettings
           provider={aiProvider}
           endpoint={aiEndpoint}
+          model={aiModel}
           hasApiKey={aiHasApiKey}
           busy={aiBusy}
           lastError={aiLastError}
           httpWarning={aiHttpWarning}
           onProviderChange={onAiProviderChange}
           onEndpointChange={onAiEndpointChange}
+          onModelChange={onAiModelChange}
           onSaveApiKey={onAiSaveApiKey}
           onClearApiKey={onAiClearApiKey}
         />

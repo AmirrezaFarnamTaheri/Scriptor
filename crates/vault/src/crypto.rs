@@ -18,7 +18,6 @@
 
 use chacha20poly1305::aead::Aead;
 use chacha20poly1305::{KeyInit, XChaCha20Poly1305, XNonce};
-use zeroize::Zeroize;
 
 use crate::encryption::EncryptionError;
 
@@ -133,7 +132,7 @@ pub fn decrypt_with_passphrase(data: &[u8], passphrase: &str) -> Result<Vec<u8>,
 
     let enc = crate::encryption::VaultEncryption::new();
     let key = enc.derive_key(passphrase, &header.salt)?;
-    if key_id_for(key.as_bytes()) != header.key_id {
+    if crate::encryption::key_id_for(key.as_bytes()) != header.key_id {
         return Err(EncryptionError::InvalidPassphrase);
     }
     xchacha20_decrypt(key.as_bytes(), &header.nonce, &data[header.header_len..])
@@ -154,7 +153,7 @@ pub fn encrypt_with_passphrase(data: &[u8], passphrase: &str) -> Result<Vec<u8>,
     let enc = crate::encryption::VaultEncryption::new();
     let salt = generate_salt()?;
     let key = enc.derive_key(passphrase, &salt)?;
-    let kid = key_id_for(key.as_bytes());
+    let kid = crate::encryption::key_id_for(key.as_bytes());
     encrypt_with_header(data, key.as_bytes(), &salt, &kid)
 }
 
@@ -232,26 +231,6 @@ fn generate_v2_nonce() -> Result<[u8; V2_NONCE_LEN], EncryptionError> {
         .map_err(|e| EncryptionError::Encrypt(format!("random source unavailable: {e}")))?;
     Ok(buf)
 }
-
-fn key_id_for(key: &[u8; 32]) -> [u8; KEY_ID_LEN] {
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    hasher.update(b"scriptor-vault-key-id\0");
-    hasher.update(key);
-    let digest = hasher.finalize();
-    let mut id = [0u8; KEY_ID_LEN];
-    id.copy_from_slice(&digest[..KEY_ID_LEN]);
-    id
-}
-
-// Allow unused import in non-test builds (zeroize is used by DerivedKey in encryption.rs).
-#[allow(dead_code)]
-fn _zeroize_check() {
-    let mut _x = [0u8; 32];
-    _x.zeroize();
-}
-
-// ── Tests ─────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {

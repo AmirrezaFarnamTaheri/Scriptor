@@ -261,6 +261,7 @@ pub fn rewrite_tags_in_markdown(old_tag: &str, new_tag: &str, markdown: &str) ->
         .map(|value| rewrite_frontmatter_tags(value, old_tag, new_tag, &mut edits));
     (
         style.restore(&join_frontmatter(
+            &normalized,
             rewritten_frontmatter.as_deref(),
             &rewritten_body,
         )),
@@ -506,6 +507,7 @@ mod tests {
             .map(|value| rewrite_frontmatter_tags(value, old_tag, new_tag, &mut edits));
         (
             style.restore(&join_frontmatter(
+                &normalized,
                 rewritten_frontmatter.as_deref(),
                 &rewritten_body,
             )),

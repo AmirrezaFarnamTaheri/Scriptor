@@ -48,6 +48,23 @@ use limits::{
     ConnectionBudget, ConnectionSlot, MAX_CONCURRENT_CONNECTIONS, MAX_PREAUTH_CONNECTIONS,
 };
 
+/// Create the socket's parent directory owner-only from the start, so the
+/// socket is never reachable through a looser directory between bind and chmod.
+fn create_private_dir(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(path)
+    }
+    #[cfg(not(unix))]
+    {
+        fs::create_dir_all(path)
+    }
+}
+
 pub fn serve_forever(socket_path: Option<String>) -> Result<(), IpcError> {
     let resolved = match socket_path {
         Some(path) => path,
@@ -56,7 +73,7 @@ pub fn serve_forever(socket_path: Option<String>) -> Result<(), IpcError> {
     if !cfg!(windows)
         && let Some(parent) = Path::new(&resolved).parent()
     {
-        fs::create_dir_all(parent).map_err(IpcError::from)?;
+        create_private_dir(parent).map_err(IpcError::from)?;
     }
     let name = resolve_name(&resolved)?;
     let listener = ListenerOptions::new()
@@ -285,6 +302,16 @@ fn handle_connection_with_preauth_slot(
 }
 
 fn dispatch_request(
+    state: &Arc<Mutex<DaemonState>>,
+    request: RpcRequest,
+    event_hub: &Arc<EventHub>,
+) -> RpcResponse {
+    crate::vault_binding::dispatch_with_binding(state, request, |bound| {
+        dispatch_bound_request(state, bound, event_hub)
+    })
+}
+
+fn dispatch_bound_request(
     state: &Arc<Mutex<DaemonState>>,
     request: RpcRequest,
     event_hub: &Arc<EventHub>,
@@ -765,7 +792,7 @@ fn dispatch_rebuild_sync(state: &Arc<Mutex<DaemonState>>, id: u64) -> RpcRespons
 }
 
 pub fn rpc_call(request: RpcRequest) -> Result<RpcResponse, IpcError> {
-    crate::client::shared_rpc_client().call(request)
+    crate::rpc_call(request)
 }
 
 #[cfg(test)]

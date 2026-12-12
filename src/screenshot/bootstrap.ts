@@ -1,3 +1,4 @@
+import { BASE_VAULT_CONFIG } from '../lib/settingsDefaults'
 import { mockIPC } from '@tauri-apps/api/mocks'
 
 import {
@@ -10,28 +11,6 @@ import {
   screenshotRebuildSummary,
 } from './fixture.ts'
 
-const DEFAULT_CONFIG = {
-  daily_note: {
-    directory: 'daily',
-    filename_format: '{iso}',
-    title_format: '{iso}',
-    template_path: null,
-  },
-  templates_directory: '.scriptor/templates',
-  inbox: { enabled: true, period: 'all', new_note_directory: null },
-  workflow: { auto_advance_inbox_after_organize: false },
-  note_types: { directory: 'type' },
-  export: {
-    bibliography_path: 'references.bib',
-    csl_style_path: 'apa-lite.csl',
-    export_on_save: { enabled: false, profile_id: null },
-  },
-  writing_targets: { daily_words: 500, history_path: '.scriptor/stats-history.json' },
-  graph_groups: [],
-  extra_roots: [],
-  mcp: { mode: 'read-only', disabled: false },
-}
-
 /** Installs the deterministic bridge fixture used by documentation and visual-regression captures. */
 export function installScreenshotBridge(): void {
   mockIPC((cmd, payload) => {
@@ -43,7 +22,7 @@ export function installScreenshotBridge(): void {
       case 'vault_read_note':
         return screenshotNoteDocument(String((payload as { path?: string }).path ?? 'Research Plan.md'))
       case 'vault_load_config':
-        return DEFAULT_CONFIG
+        return structuredClone(BASE_VAULT_CONFIG)
       case 'vault_load_snippets':
         return []
       case 'vault_list_recent_notes':

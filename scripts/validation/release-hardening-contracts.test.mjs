@@ -6,7 +6,7 @@ import test from 'node:test'
 const root = path.resolve(import.meta.dirname, '../..')
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8').replace(/\r\n/g, '\n')
 
-test('unsigned release remains the secret-free default while native signing is explicitly gated', () => {
+test('unsigned release remains the default without signing credentials while native signing is explicitly gated', () => {
   const workflow = read('.github/workflows/release.yml')
   const signingPolicy = read('scripts/release/signing-policy.mjs')
   const staging = read('scripts/release/stage-release-assets.mjs')
@@ -29,6 +29,10 @@ test('unsigned release remains the secret-free default while native signing is e
   assert.match(macImport, /secrets\.APPLE_CERTIFICATE/)
 
   for (const line of workflow.split(/\r?\n/).filter((value) => /secrets\./.test(value))) {
+    if (line.trim() === 'VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID || secrets.VITE_GOOGLE_OAUTH_CLIENT_ID || secrets.GOOGLE_OAUTH_CLIENT_ID || secrets.GOOGLE_CLIENT_ID || vars.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID }}') {
+      assert.ok(workflow.indexOf(line) > buildStart)
+      continue
+    }
     const inlineGated = /inputs\.trust_profile == 'native-signed'/.test(line)
     const inWindowsImport = workflow.indexOf(line) >= windowsImportStart && workflow.indexOf(line) < macImportStart
     const inMacImport = workflow.indexOf(line) >= macImportStart && workflow.indexOf(line) < buildStart
@@ -60,7 +64,7 @@ test('release quality keeps E2E Google OAuth separate while production permits m
   assert.ok(quality && build, 'release workflow jobs must be present')
   assert.doesNotMatch(globalSetup, /VITE_GOOGLE_OAUTH_CLIENT_ID:/)
   assert.doesNotMatch(quality, /VITE_GOOGLE_OAUTH_CLIENT_ID:/)
-  assert.ok(build.includes('VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ vars.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID }}'))
+  assert.ok(build.includes('VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID || secrets.VITE_GOOGLE_OAUTH_CLIENT_ID || secrets.GOOGLE_OAUTH_CLIENT_ID || secrets.GOOGLE_CLIENT_ID || vars.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID }}'))
   assert.ok(!build.includes("SCRIPTOR_RELEASE_CHANNEL -eq 'production' -and -not $env:VITE_GOOGLE_OAUTH_CLIENT_ID"))
   assert.match(build, /Google connection unavailable in this build/)
   assert.doesNotMatch(build, /throw "Configure repository variable SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID/)
