@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Drive keeps failed revisions available for review and discards late reads when you hide the window. A delayed Docs check can no longer replace a newer manual review. Unconfirmed paragraph writes require a fresh review before retrying.
+- Google sign-in blocks competing account changes. Overleaf releases a new watch when the initial read fails.
+
 - The graph now saves custom depths and fits phone screens. Saved searches and collections keep local drafts separate by vault. Shared preset writes detect changed or deleted files.
 
 - Connect external MCP clients from Plugins → AI agents. Eight tools read saved vault data. Switching access off blocks subsequent calls. Plugin tools follow the same vault permissions as their commands.

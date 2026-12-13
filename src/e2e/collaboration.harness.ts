@@ -33,11 +33,16 @@ export function createCollaborationHarness() {
         return reply(listing())
       case 'collaboration_read': {
         const request = body.request as Record<string, unknown>
+        if (request.file_id === 'latest' && sessionStorage.getItem('e2e:revision-unavailable')) throw new Error('Revision temporarily unavailable')
         if (request.kind === 'generate_revision_id') return reply({ id: 'drive-generated-id-2' })
         if (request.kind === 'read_docs') return reply({ title: 'Shared Google document', tabs: [{ documentTab: { body: { content: [{ paragraph: { paragraphStyle: { namedStyleType: 'HEADING_1' }, elements: [{ textRun: { content: 'Translated shared text\n' } }] } }] } } }] })
         if (request.kind === 'list' && sessionStorage.getItem('e2e:paged-drive')) return reply({ files: [{ id: 'old', name: 'Older revision' }] })
         if (request.kind === 'list') return reply(listing())
-        return reply({ schema: 'scriptor.collaboration.v1', id: 'event-1', document: 'Research Plan.md', peer_id: 'peer-remote', base_markdown: '', markdown: 'Incoming shared content', created_at: '2026-10-02T00:00:00Z' })
+        const record = { schema: 'scriptor.collaboration.v1', id: 'event-1', document: 'Research Plan.md', peer_id: 'peer-remote', base_markdown: '', markdown: 'Incoming shared content', created_at: '2026-10-02T00:00:00Z' }
+        if (request.file_id === 'latest' && sessionStorage.getItem('e2e:delay-incoming')) {
+          return reply(new Promise(resolve => window.addEventListener('e2e:resume-incoming', () => resolve(record), { once: true })))
+        }
+        return reply(record)
       }
       case 'collaboration_write': return reply({ id: 'new-doc', name: 'Research Plan.md — text copy' })
       default: return { handled: false }

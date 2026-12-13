@@ -57,6 +57,8 @@ Use Drive files to publish new immutable Markdown revisions. Older Google
 Docs revision records can be read and reviewed. New revisions cannot be
 published in that legacy format. Automatic sync starts off. Enable **Auto-sync this shared note** to exchange saved changes while the panel is open. Changing accounts, folders, transports or notes uses the preference for that specific combination.
 
+If an incoming Drive revision fails to load, choose **Retry incoming revision**. Scriptor keeps automatic transfers paused while you review it. You can keep your local copy or save the reviewed merge.
+
 For ordinary Google documents, browse documents inside the selected folder.
 Text conversion is a separate workflow with an explicit loss warning and
 content review. Editing the proposal clears approval. Choose **Discard import
@@ -68,7 +70,7 @@ For transport formats, conflict handling and polling limits, see the
 
 Enable **Watch this Google Doc** to review saved changes while you write. Drive, Docs and Overleaf remember separate intervals. The default is 10 seconds. Choose 1, 2 or 5 seconds for faster checks or up to 5 minutes for fewer requests. Each check waits for the previous one to finish. Recent activity shows up to ten events and the last editor when available. It cannot show live cursors or every keystroke.
 
-To write with a co-author, select the shared document and open **Add text to a shared Google Doc**. Review the latest document, choose a tab, then enter and approve a paragraph. If someone edits first, refresh and check the ending before trying again. Your paragraph stays in the panel. This action only adds text to the end of the selected tab.
+To write with a co-author, select the shared document and open **Add text to a shared Google Doc**. Review the latest document, choose a tab, then enter and approve a paragraph. If someone edits first, refresh and check the ending before trying again. Your paragraph stays in the panel. If the result is uncertain, choose **Review latest document** and check whether your paragraph already appears before retrying. Restarting the watch does not authorize another send. This action only adds text to the end of the selected tab.
 
 ## Plan with Calendar and Tasks
 

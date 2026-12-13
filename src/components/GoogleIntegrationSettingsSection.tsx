@@ -93,8 +93,8 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
         }}>
           <ExternalLink size={14} aria-hidden="true" />{t(accountAction === 'switch' ? 'integrations.google.switchAccount' : accountAction === 'reconnect' ? 'integrations.google.reconnect' : 'integrations.google.connect')} · {service === 'drive' ? t('integrations.google.driveDocs') : t('integrations.gmail.title')}
         </button>
-        {account.email ? <button type="button" className="toolbar-button" disabled={account.busy} onClick={() => void accounts.disconnect(service)}>{t('integrations.google.disconnect')}</button> : null}
-        {account.email || account.status === 'error' || reconnectRequired ? <button type="button" className="toolbar-button" disabled={account.busy} onClick={() => void accounts.check(service)}>{t('integrations.google.checkConnection')}</button> : null}
+        {account.email ? <button type="button" className="toolbar-button" disabled={setupBusy} onClick={() => void accounts.disconnect(service)}>{t('integrations.google.disconnect')}</button> : null}
+        {account.email || account.status === 'error' || reconnectRequired ? <button type="button" className="toolbar-button" disabled={setupBusy} onClick={() => void accounts.check(service)}>{t('integrations.google.checkConnection')}</button> : null}
       </div>
       {account.error ? <p className="publish-error" role="alert">{account.error}</p> : null}
     </>
@@ -151,8 +151,8 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
             <span className="google-account-state" role="status">{calendarNeedsReconnect ? t('integrations.google.reconnect') : t(`integrations.google.status.${calendarSync.status}`)}{calendarSync.authedEmail ? ` · ${calendarSync.authedEmail}` : ''}</span>
             <button type="button" className="primary-button" disabled={setupBusy} onClick={() => void connectCalendar()}>{t(calendarAction === 'switch' ? 'integrations.google.switchAccount' : calendarAction === 'reconnect' ? 'integrations.google.reconnect' : 'integrations.google.connect')} · {t('integrations.google.calendarTasks')}</button>
             {calendarSync.authedEmail ? <>
-              <button type="button" className="toolbar-button" disabled={calendarBusy} onClick={() => void calendarSync.refresh()}>{t('integrations.google.syncNow')}</button>
-              <button type="button" className="toolbar-button" disabled={calendarBusy} onClick={() => void calendarSync.disconnect()}>{t('integrations.google.disconnect')}</button>
+              <button type="button" className="toolbar-button" disabled={setupBusy} onClick={() => void calendarSync.refresh()}>{t('integrations.google.syncNow')}</button>
+              <button type="button" className="toolbar-button" disabled={setupBusy} onClick={() => void calendarSync.disconnect()}>{t('integrations.google.disconnect')}</button>
             </> : null}
           </div>
           {calendarSync.error ? <p className="publish-error" role="alert">{calendarSync.error}</p> : null}

@@ -58,7 +58,7 @@ Scriptor serves writers, researchers, students, technical authors, and knowledge
 | Headless daemon and CLI/TUI | Supported operational surfaces |
 | MCP stdio integration | Supported with scoped tools and durable audit records |
 | Plugin catalog | Manifest-first, restricted, experimental platform |
-| Google Drive, Docs, Calendar, Tasks and Gmail | Experimental, opt-in desktop integrations; shared public setup and independent credentials |
+| Google Drive, Docs, Calendar, Tasks and Gmail | Experimental, opt-in desktop integrations; one workspace sign-in or individual service connections |
 | Mobile, encrypted vaults, embeddings, Tantivy, WASM host | Experimental or design-only |
 
 The authoritative matrix is [`docs/CAPABILITY-MATURITY.md`](docs/CAPABILITY-MATURITY.md).
@@ -94,7 +94,8 @@ keeps execution explicit. Experimental collaboration can host immutable
 Markdown revisions through Drive or Google Docs, and exchange reviewed source
 files with Overleaf. Calendar and Tasks support reviewed planning, and the
 opt-in Gmail plugin supports message search, plain-text import and approved
-mail actions. Each Google connection has independent credentials; vault files
+mail actions. Unified sign-in links all five services to one OS keychain session.
+Users can also connect or disconnect individual services. Vault files
 remain authoritative. Setup and recovery are documented in the
 [Google integration guide](docs/guides/GOOGLE_INTEGRATIONS.md).
 Capability and verification limits remain recorded in
