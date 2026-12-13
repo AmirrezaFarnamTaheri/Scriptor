@@ -439,8 +439,10 @@ pub fn vault_textbundle_export(
     state: tauri::State<AppState>,
     note_path: String,
     output_path: String,
+    expected_vault_id: String,
 ) -> Result<TextBundleExportOutput, String> {
     let session = active_session(&state)?;
+    validate_expected_vault(&session.descriptor.id, Some(&expected_vault_id))?;
     let relative = RelativeVaultPath::parse(&note_path).map_err(|error| error.to_string())?;
     let destination = validate_textbundle_destination(&output_path)?;
     export_text_bundle(

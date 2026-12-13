@@ -5,7 +5,11 @@ function record(value: unknown): RecordValue {
 }
 const baselineWarnings = ['Comments, suggestions, revision history, page layout and access permissions are not imported.', 'Headers, footers, footnote text and tab navigation are not imported.', 'Rich fonts, colors, links, lists and positioning are flattened; review the extracted text before applying.']
 /** Loss-aware translation is a reviewed copy, never a round-trip fidelity claim. */
-export function translateGoogleDoc(value: unknown): { markdown: string; title: string; warnings: string[] } {
+export function translateGoogleDoc(value: unknown) {
+  return extractDocument(value, false)
+}
+
+function extractDocument(value: unknown, allowEmpty: boolean): { markdown: string; title: string; warnings: string[] } {
   const document = record(value)
   if (JSON.stringify(document).length > 4 * 1024 * 1024) throw new Error('Google Docs response exceeds its limit')
   const warnings = new Set(baselineWarnings)
@@ -51,11 +55,37 @@ export function translateGoogleDoc(value: unknown): { markdown: string; title: s
     }).join('\n')
   }
   const markdown = document.tabs ? tabs(document.tabs) : content(record(document.body).content)
-  if (!markdown.trim()) throw new Error('Google Docs document contains no extractable text')
+  if (!allowEmpty && !markdown.trim()) throw new Error('Google Docs document contains no extractable text')
   if (new TextEncoder().encode(markdown).length > 1_572_864) throw new Error('Translated text exceeds its limit')
   return { markdown, title: typeof document.title === 'string' ? document.title.slice(0, 512) : 'Google document', warnings: [...warnings] }
 }
 export function docsPlainTextExport(markdown: string): string {
   if (!markdown.trim() || new TextEncoder().encode(markdown).length > 1_572_864) throw new Error('Google Docs plain text copy is empty or exceeds its limit')
   return markdown
+}
+
+/** Identify the exact writable tab and revision, independently of local import state. */
+export function docsContributionTarget(value: unknown, fileId: string) {
+  const document = record(value)
+  const revision = document.revisionId
+  if (document.documentId !== fileId || typeof revision !== 'string' || !revision || revision.length > 4096) {
+    throw new Error('An editable revision is unavailable. Check your Google Docs edit permission.')
+  }
+  const tabs: { id: string; title: string; ending: string }[] = []
+  const visit = (items: unknown, depth: number) => {
+    if (!Array.isArray(items) || depth > 20) throw new Error('Unsupported Google Docs tab structure')
+    for (const item of items) {
+      const tab = record(item)
+      if (typeof tab.tabId !== 'string' || !tab.tabId || tab.tabId.length > 256 || tabs.length >= 100 ||
+          tabs.some(entry => entry.id === tab.tabId)) throw new Error('Invalid or ambiguous Google Docs tab')
+      const body = record(record(tab.documentTab).body)
+      const content = extractDocument({ body }, true).markdown
+      tabs.push({ id: tab.tabId, title: typeof tab.title === 'string' && tab.title || tab.tabId, ending: content.slice(-600) })
+      if (tab.childTabs) visit(tab.childTabs, depth + 1)
+    }
+  }
+  visit(document.tabs, 0)
+  if (!tabs.length) throw new Error('Select a Google document with an editable tab.')
+  const editor = typeof document.lastDriveEditor === 'string' ? document.lastDriveEditor.trim().slice(0, 100) : ''
+  return { revision, tabs, editor, title: typeof document.title === 'string' ? document.title : fileId }
 }

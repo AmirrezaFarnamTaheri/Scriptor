@@ -110,3 +110,16 @@ export async function exportRunMarkdown(
     expectedVaultId: expectedVaultId ?? null,
   })
 }
+
+export async function exportTextPack(notePath: string, expectedVaultId: string): Promise<number | null> {
+  requireNative()
+  const { save } = await import('@tauri-apps/plugin-dialog')
+  const outputPath = await save({
+    defaultPath: notePath.split('/').at(-1)?.replace(/\.md$/i, '') + '.textpack',
+    filters: [{ name: 'TextBundle', extensions: ['textpack'] }],
+  })
+  if (!outputPath) return null
+  const result = await invoke<{ asset_count: number }>('vault_textbundle_export', { notePath, outputPath, expectedVaultId })
+  if (!Number.isSafeInteger(result?.asset_count) || result.asset_count < 0) throw new Error('Could not confirm the TextPack export. Check the destination.')
+  return result.asset_count
+}

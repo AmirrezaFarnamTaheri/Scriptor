@@ -4,12 +4,22 @@ use crate::state::{AppState, active_session};
 use scriptor_system_bridge::process::{ProcessSpec, run_process};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::{fs, io::Write, path::Path, time::Duration};
+use std::{
+    collections::HashMap,
+    fs,
+    io::Write,
+    path::Path,
+    sync::{LazyLock, Mutex},
+    time::{Duration, Instant},
+};
 
 const LIMIT: usize = 2 * 1024 * 1024;
 #[derive(Clone, Debug, Serialize)]
 pub struct OverleafSnapshot {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    watch_id: Option<String>,
     head: String,
+    author: Option<String>,
     content: Option<String>,
     content_hash: Option<String>,
 }
@@ -113,6 +123,8 @@ fn snapshot(root: &Path, path: &str) -> Result<OverleafSnapshot, String> {
     let tree = git(root, &["ls-tree", "-r", "HEAD", "--", &literal], false)?;
     if tree.trim().is_empty() {
         return Ok(OverleafSnapshot {
+            watch_id: None,
+            author: None,
             head,
             content: None,
             content_hash: None,
@@ -163,7 +175,18 @@ fn snapshot(root: &Path, path: &str) -> Result<OverleafSnapshot, String> {
         return Err("Overleaf source must contain unchanged UTF-8 bytes".into());
     }
     Ok(OverleafSnapshot {
+        watch_id: None,
         head,
+        author: git(root, &["log", "-1", "--format=%an", "HEAD"], false)
+            .ok()
+            .map(|name| {
+                name.trim()
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(100)
+                    .collect::<String>()
+            })
+            .filter(|name| !name.is_empty()),
         content_hash: Some(hash(&content)),
         content: Some(content),
     })
@@ -239,31 +262,143 @@ fn stage_reviewed_source(root: &Path, path: &str, content: &str) -> Result<(), S
     )?;
     Ok(())
 }
+struct FileWatch {
+    vault: String,
+    project: String,
+    path: String,
+    deadline: Instant,
+    next: Instant,
+    remaining: u32,
+}
+
+impl FileWatch {
+    fn take(&mut self, vault: &str, project: &str, path: &str, now: Instant) -> Result<(), String> {
+        if self.vault != vault || self.project != project || self.path != path {
+            return Err("Overleaf watch belongs to another file".into());
+        }
+        if now >= self.deadline || self.remaining == 0 {
+            return Err("Overleaf watch expired. Restart auto-sync.".into());
+        }
+        if now < self.next {
+            return Err("Overleaf checks must be at least one second apart".into());
+        }
+        self.remaining -= 1;
+        self.next = now + Duration::from_secs(1);
+        Ok(())
+    }
+}
+
+static WATCHES: LazyLock<Mutex<HashMap<String, FileWatch>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub(super) fn stop_watch(id: &str, vault: &str) -> Result<(), String> {
+    let mut watches = WATCHES.lock().map_err(|_| "Overleaf watch lock failed")?;
+    if watches.get(id).is_some_and(|entry| entry.vault != vault) {
+        return Err("Overleaf watch belongs to another vault".into());
+    }
+    watches.remove(id);
+    Ok(())
+}
+
+fn matches_head(refs: &str, known: &str) -> bool {
+    matches!(known.len(), 40 | 64)
+        && known.bytes().all(|b| b.is_ascii_hexdigit())
+        && refs.trim_end().split_once('\t') == Some((known, "HEAD"))
+}
+
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Keep the existing desktop invocation fields.
 pub async fn overleaf_read(
     state: tauri::State<'_, AppState>,
     project_id: String,
     path: String,
     expected_vault_id: String,
-    authorization_token: String,
-) -> Result<OverleafSnapshot, String> {
+    authorization_token: Option<String>,
+    watch: Option<bool>,
+    watch_id: Option<String>,
+    known_head: Option<String>,
+) -> Result<Option<OverleafSnapshot>, String> {
+    if known_head.is_some() && watch_id.is_none() {
+        return Err("A cached revision requires an active watch".into());
+    }
     validate(&project_id, &path)?;
-    {
+    let watching = watch.unwrap_or(false);
+    let watch_id = {
         let session = active_session(&state)?;
         if session.descriptor.id != expected_vault_id {
             return Err("Vault changed; reopen Overleaf sync".into());
         }
-        require_sensitive_operation(
-            &state,
-            &authorization_token,
-            SensitiveOperation::GitPull,
-            Some(&format!("overleaf:read:{project_id}:{path}")),
-            Some(&expected_vault_id),
-        )?;
-    }
+        let now = Instant::now();
+        if let Some(id) = watch_id {
+            if !watching || authorization_token.is_some() {
+                return Err("Invalid Overleaf watch request".into());
+            }
+            WATCHES
+                .lock()
+                .map_err(|_| "Overleaf watch lock failed")?
+                .get_mut(&id)
+                .ok_or("Overleaf watch expired")?
+                .take(&expected_vault_id, &project_id, &path, now)?;
+            Some(id)
+        } else {
+            let action = if watching { "watch" } else { "read" };
+            require_sensitive_operation(
+                &state,
+                authorization_token
+                    .as_deref()
+                    .ok_or("Overleaf approval required")?,
+                SensitiveOperation::GitPull,
+                Some(&format!("overleaf:{action}:{project_id}:{path}")),
+                Some(&expected_vault_id),
+            )?;
+            if watching {
+                let mut watches = WATCHES.lock().map_err(|_| "Overleaf watch lock failed")?;
+                watches.retain(|_, entry| {
+                    entry.deadline > now
+                        && entry.remaining > 0
+                        && !(entry.vault == expected_vault_id
+                            && entry.project == project_id
+                            && entry.path == path)
+                });
+                if watches.len() >= 16 {
+                    return Err("Too many active Overleaf watches".into());
+                }
+                let id = format!("overleaf_{}", uuid::Uuid::new_v4());
+                watches.insert(
+                    id.clone(),
+                    FileWatch {
+                        vault: expected_vault_id,
+                        project: project_id.clone(),
+                        path: path.clone(),
+                        deadline: now + Duration::from_secs(900),
+                        next: now + Duration::from_secs(1),
+                        remaining: 899,
+                    },
+                );
+                Some(id)
+            } else {
+                None
+            }
+        }
+    };
     tauri::async_runtime::spawn_blocking(move || {
+        if let Some(head) = known_head {
+            let probe =
+                tempfile::tempdir().map_err(|_| "Cannot isolate Overleaf revision check")?;
+            let url = format!("https://git@git.overleaf.com/{project_id}");
+            let refs = git(
+                probe.path(),
+                &["ls-remote", "--exit-code", &url, "HEAD"],
+                true,
+            )?;
+            if matches_head(&refs, &head) {
+                return Ok(None);
+            }
+        }
         let temp = checkout(&project_id)?;
-        snapshot(&temp.path().join("project"), &path)
+        let mut result = snapshot(&temp.path().join("project"), &path)?;
+        result.watch_id = watch_id;
+        Ok(Some(result))
     })
     .await
     .map_err(|_| "Overleaf snapshot worker failed")?
@@ -322,7 +457,56 @@ pub async fn overleaf_push(
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_matching_head_skips_checkout() {
+        let hash = "a".repeat(40);
+        assert!(super::matches_head(&format!("{hash}\tHEAD\n"), &hash));
+        assert!(!super::matches_head(
+            &format!("{hash}\trefs/heads/main"),
+            &hash
+        ));
+        assert!(!super::matches_head(
+            &format!("{hash}\tHEAD"),
+            &"b".repeat(40)
+        ));
+        assert!(!super::matches_head("abc\tHEAD", "abc"));
+    }
+
     use super::*;
+    #[test]
+    fn watch_only_reads_its_approved_file_within_budget() {
+        let now = Instant::now();
+        let mut watch = FileWatch {
+            vault: "vault".into(),
+            project: "project".into(),
+            path: "a.tex".into(),
+            deadline: now + Duration::from_secs(900),
+            next: now,
+            remaining: 2,
+        };
+        assert!(watch.take("wrong", "project", "a.tex", now).is_err());
+        assert!(watch.take("vault", "wrong", "a.tex", now).is_err());
+        assert!(watch.take("vault", "project", "b.tex", now).is_err());
+        assert!(watch.take("vault", "project", "a.tex", now).is_ok());
+        assert!(watch.take("vault", "project", "a.tex", now).is_err());
+        assert!(
+            watch
+                .take("vault", "project", "a.tex", now + Duration::from_secs(1))
+                .is_ok()
+        );
+        assert!(
+            watch
+                .take("vault", "project", "a.tex", now + Duration::from_secs(20))
+                .is_err()
+        );
+        watch.remaining = 1;
+        assert!(
+            watch
+                .take("vault", "project", "a.tex", watch.deadline)
+                .is_err()
+        );
+    }
+
     #[test]
     fn rejects_credentials_paths_and_non_source_files() {
         assert!(validate("abcdef123456", "chapters/main.tex").is_ok());
@@ -365,6 +549,7 @@ mod tests {
         .unwrap();
         let remote = snapshot(root, "main.tex").unwrap();
         assert_eq!(remote.content.as_deref(), Some(text));
+        assert_eq!(remote.author.as_deref(), Some("Fixture"));
         assert_eq!(remote.content_hash.as_deref(), Some(hash(text).as_str()));
         let error = push(
             root,

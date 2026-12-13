@@ -33,3 +33,21 @@ fn export_never_truncates_through_a_planted_symlink() {
     assert!(export_text_bundle(&session.descriptor.id, &session.root, &note, &link).is_err());
     assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
 }
+
+#[test]
+fn repeated_images_export_once_and_a_failed_export_preserves_the_previous_copy() {
+    let (vault, session) = vault_with_note();
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("notes.textpack");
+    let note = RelativeVaultPath::parse("a.md").unwrap();
+    let source = vault.path().join("a.md");
+    std::fs::write(&source, "![one](image.png)\n![two](image.png)").unwrap();
+    std::fs::write(vault.path().join("image.png"), b"image").unwrap();
+    let export = || export_text_bundle(&session.descriptor.id, &session.root, &note, &output);
+    assert_eq!(export().unwrap().asset_count, 1);
+    let original = std::fs::read(&output).unwrap();
+    std::fs::write(&source, "![outside](../outside.png)").unwrap();
+    assert!(export().is_err());
+    assert_eq!(std::fs::read(&output).unwrap(), original);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}

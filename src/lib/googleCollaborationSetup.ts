@@ -2,9 +2,11 @@ export interface GoogleResource { id: string; name: string }
 export interface GoogleCollaborationSetup { folderId: string; transport: 'drive_json' | 'google_docs' }
 
 /** Legacy vault/folder-only ancestors never establish ownership for a new account. */
-export function googleCollaborationMappingKey(account: string, vaultId: string, folderId: string, path: string): string {
+export function googleCollaborationMappingKey(account: string, vaultId: string, folderId: string, path: string, transport: GoogleCollaborationSetup['transport'] = 'drive_json'): string {
   if (!account.trim() || account.length > 320 || /[\r\n\u0000]/.test(account)) throw new Error('Confirm the Google Drive account before caching an ancestor')
-  return `scriptor:google-collaboration:v2:${JSON.stringify([account.trim().toLowerCase(), vaultId, folderId, path])}`
+  const scope = [account.trim().toLowerCase(), vaultId, folderId, path]
+  if (transport !== 'drive_json') scope.push(transport)
+  return `scriptor:google-collaboration:v2:${JSON.stringify(scope)}`
 }
 
 export function parseGoogleCollaborationSetup(value: unknown): GoogleCollaborationSetup {

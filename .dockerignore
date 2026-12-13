@@ -12,7 +12,7 @@ dist-ssr
 .cache
 coverage
 docs
-!docs/FINAL-REMEDIATION-REPORT.md
+!docs/ARCHITECTURE.md
 !docs/RELEASE-SECURITY.md
 !docs/CAPABILITY-MATURITY.md
 !docs/security/RUSTSEC-EXCEPTIONS.md

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs'
+import ts from 'typescript'
 import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '../..')
@@ -30,16 +31,33 @@ const registered = new Set(
     .filter((entry) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(entry)),
 )
 
-const invokePattern = /\b(?:invoke|nativeInvoke)(?:<[^;\n(]+>)?\(\s*['"]([^'"]+)['"]/g
 const invoked = new Map()
 for (const file of walk(bridgeRoot)) {
-  const source = fs.readFileSync(file, 'utf8')
-  for (const match of source.matchAll(invokePattern)) {
-    const command = match[1]
-    const relative = path.relative(root, file).replaceAll(path.sep, '/')
-    if (!invoked.has(command)) invoked.set(command, [])
-    invoked.get(command).push(relative)
+  if (/\.test\.tsx?$/.test(file)) continue
+  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest)
+  function record(argument) {
+    if (ts.isConditionalExpression(argument)) {
+      record(argument.whenTrue)
+      record(argument.whenFalse)
+    } else if (ts.isStringLiteralLike(argument)) {
+      const command = argument.text
+      if (!invoked.has(command)) invoked.set(command, [])
+      invoked.get(command).push(path.relative(root, file).replaceAll(path.sep, '/'))
+    }
   }
+  function visit(node) {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) &&
+        ['invoke', 'nativeInvoke'].includes(node.expression.text) && node.arguments.length) record(node.arguments[0])
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+}
+
+// The desktop uses its own export job owner. The daemon RPC lifecycle
+// remains available to headless clients without a competing desktop queue.
+const daemonJobs = new Set(['daemon_export_start_note', 'daemon_export_job_status', 'daemon_export_cancel'])
+for (const command of registered) {
+  if (!invoked.has(command) && !daemonJobs.has(command)) failures.push('Native command lacks a desktop bridge: ' + command)
 }
 
 for (const [command, files] of invoked) {

@@ -47,8 +47,3 @@ pnpm test:visual
 ```
 
 将 findings 记录在 release PR 中。Keyboard trap、primary action 缺失名称、focus 丢失、不可读 contrast、critical/serious axe violation 都会阻塞 release。
-
-## 已知限制（v0.1）
-
-- Graph panel 使用一个 keyboard focus surface，支持 arrow navigation、Enter activation、live node summary 与 modal focus containment。Screen-reader usability pass 仍是人工 release gate。
-- Command palette 支持 arrow keys、Enter 和 Escape（`CommandPalette.tsx`）。

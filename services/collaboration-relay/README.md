@@ -4,7 +4,7 @@
 
 ## Editing and recovery
 
-Room creation accepts one complete seed at author sequence 1. If initialization returns multiple frames, do not bootstrap with only the first frame. The current operator command cannot import a multi-frame seed. New desktop edits start at sequence 2 or after the last restored local sequence.
+Supply the full seed returned by the owner. Use `initialUpdate` for one frame or replace that field with `initialUpdates`, an ordered array of 1–256 envelopes following the example below. Use distinct message IDs and consecutive owner sequences starting at 1. The private JSON file must fit in 4 MiB. The relay commits the whole seed in one transaction. A retry must match all original frames, even after later edits. New edits start after the seed and any restored local sequence.
 
 The desktop reserves the note before reading its baseline. Other notes remain writable. Ordinary saves, deletes and renames of the reserved note must wait until the owner releases it. A restarted projection can reconcile a lost write receipt when the recovered text exactly matches the file. A differing draft requires review.
 

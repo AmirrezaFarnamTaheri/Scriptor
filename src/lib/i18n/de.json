@@ -1192,7 +1192,7 @@
     "disconnect": "Google Drive trennen",
     "autoTitle": "Neue Versionen prüfen",
     "autoLimits": "Grenzen und Ende der Prüfungen",
-    "autoLimitsText": "Pro Prüfung höchstens 100 Versionen. Eine Sitzung erlaubt 90 Prüfungen in 15 Minuten und wird bei aktiver Verbindung erneuert. Im Hintergrund pausieren Prüfungen; nach drei Fehlern stoppen sie.",
+    "autoLimitsText": "Pro Prüfung höchstens 100 Versionen. Eine Sitzung erlaubt 900 Prüfungen in 15 Minuten und wird bei aktiver Verbindung erneuert. Im Hintergrund pausieren Prüfungen; nach drei Fehlern stoppen sie.",
     "connected": "Verbunden mit {{account}}",
     "localNote": "Lokale Notiz",
     "share": "Gespeicherte Version teilen",

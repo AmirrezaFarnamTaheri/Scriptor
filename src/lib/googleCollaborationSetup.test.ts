@@ -11,6 +11,7 @@ test('collaboration setup preserves public folder and transport while accepting 
 
 test('collaboration ancestors require confirmed account identity and remain isolated across accounts and vaults', () => {
   const key = googleCollaborationMappingKey('Account@example.com', 'vault', 'folder', 'Note.md')
+  assert.notEqual(key, googleCollaborationMappingKey('account@example.com', 'vault', 'folder', 'Note.md', 'google_docs'))
   assert.equal(key, googleCollaborationMappingKey('account@example.com', 'vault', 'folder', 'Note.md'))
   assert.notEqual(key, googleCollaborationMappingKey('other@example.com', 'vault', 'folder', 'Note.md'))
   assert.notEqual(key, googleCollaborationMappingKey('account@example.com', 'other-vault', 'folder', 'Note.md'))

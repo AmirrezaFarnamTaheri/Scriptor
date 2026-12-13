@@ -190,7 +190,7 @@ cargo test --workspace
 | Исследователь безопасности | [`SECURITY.ru.md`](SECURITY.ru.md) и [`docs/ENCRYPTION-THREAT-MODEL.ru.md`](docs/ENCRYPTION-THREAT-MODEL.ru.md) |
 | Release manager | [`docs/RELEASE-CHECKLIST.ru.md`](docs/RELEASE-CHECKLIST.ru.md) и [`docs/RELEASE-SECURITY.ru.md`](docs/RELEASE-SECURITY.ru.md) |
 | Архитектор | [`docs/ARCHITECTURE.ru.md`](docs/ARCHITECTURE.ru.md) и [`docs/architecture/`](docs/architecture/) |
-| Аудитор | [`docs/_archived/AUDIT-2026-08-23.md`](docs/_archived/AUDIT-2026-08-23.md) и [`docs/FINAL-REMEDIATION-REPORT.ru.md`](docs/FINAL-REMEDIATION-REPORT.ru.md) |
+| Аудитор | [`docs/VERIFICATION.ru.md`](docs/VERIFICATION.ru.md) |
 
 Полный индекс: [`docs/README.ru.md`](docs/README.ru.md).
 

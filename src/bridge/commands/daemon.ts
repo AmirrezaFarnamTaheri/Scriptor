@@ -242,3 +242,9 @@ export async function daemonExportRunMarkdown(
   })
   return parseExportJobOutput(payload)
 }
+
+export async function daemonReloadConfig(): Promise<void> {
+  requireNative()
+  await ensureVaultBarrier()
+  await invoke<string>('daemon_reload_config')
+}

@@ -17,7 +17,6 @@
 | [`RELEASE-SECURITY.ru.md`](RELEASE-SECURITY.ru.md) | подпись, SBOM, provenance и пользовательская проверка |
 | [`ENCRYPTION-THREAT-MODEL.ru.md`](ENCRYPTION-THREAT-MODEL.ru.md) | критерии допуска экспериментального шифрования |
 | [`OPERATIONS.ru.md`](OPERATIONS.ru.md) | tracing, корреляция, здоровье и инциденты |
-| [`FINAL-REMEDIATION-REPORT.ru.md`](FINAL-REMEDIATION-REPORT.ru.md) | текущая базовая линия продукта v1, schema и релиза |
 | [`VERIFICATION.ru.md`](VERIFICATION.ru.md) | executed/static/pending/release/history proof gates |
 | [`RELEASE-CHECKLIST.ru.md`](RELEASE-CHECKLIST.ru.md) | production go/no-go checklist |
 
@@ -52,10 +51,6 @@
 | [`architecture/TUI_PARITY.ru.md`](architecture/TUI_PARITY.ru.md) | модель функционального паритета TTY TUI с desktop-поверхностью |
 
 Все заявления о возможностях в этих файлах должны соответствовать [`CAPABILITY-MATURITY.ru.md`](CAPABILITY-MATURITY.ru.md). Дизайн-документ сам по себе не доказывает, что функция поставляется.
-
-## Архивные материалы
-
-Исследования до v1 и заменённые оценки дизайна сохранены в [`_archived/`](_archived/) для исторической справки и не входят в текущий контракт продукта или активную область локализации.
 
 ## Материалы о релизах
 

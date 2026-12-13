@@ -17,7 +17,6 @@
 | [`RELEASE-SECURITY.es.md`](RELEASE-SECURITY.es.md) | firma, SBOM, provenance y verificación del consumidor |
 | [`ENCRYPTION-THREAT-MODEL.es.md`](ENCRYPTION-THREAT-MODEL.es.md) | gate de decisión para cifrado experimental |
 | [`OPERATIONS.es.md`](OPERATIONS.es.md) | tracing, correlación, salud e incidentes |
-| [`FINAL-REMEDIATION-REPORT.es.md`](FINAL-REMEDIATION-REPORT.es.md) | línea base actual de producto v1, schema y release |
 | [`VERIFICATION.es.md`](VERIFICATION.es.md) | gates de evidencia ejecutada, estática, pendiente, de release e histórica |
 | [`RELEASE-CHECKLIST.es.md`](RELEASE-CHECKLIST.es.md) | checklist go/no-go de producción |
 
@@ -52,10 +51,6 @@
 | [`architecture/TUI_PARITY.es.md`](architecture/TUI_PARITY.es.md) | modelo de paridad de la TTY TUI con la superficie desktop |
 
 Todas las afirmaciones sobre capacidades en estos archivos deben concordar con [`CAPABILITY-MATURITY.es.md`](CAPABILITY-MATURITY.es.md). Un documento de diseño no demuestra por sí solo que una capacidad se distribuya.
-
-## Material archivado
-
-La investigación previa a v1 y las evaluaciones de diseño sustituidas se conservan en [`_archived/`](_archived/) como referencia histórica y no forman parte del contrato actual del producto ni del alcance activo de localización.
 
 ## Referencias de release
 

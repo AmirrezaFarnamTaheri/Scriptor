@@ -47,8 +47,3 @@ pnpm test:visual
 ```
 
 Findings im Release PR dokumentieren. Keyboard Traps, fehlende Namen primärer Aktionen, Focus Loss, unlesbarer Kontrast und critical/serious axe violations blockieren den Release.
-
-## Bekannte Einschränkungen (v0.1)
-
-- Graph Panel verwendet eine Keyboard Focus Surface mit Arrow Navigation, Enter Activation, Live Node Summary und Modal Focus Containment. Ein Screen-Reader Usability Pass bleibt manuelles Release Gate.
-- Command Palette unterstützt Arrow Keys, Enter und Escape (`CommandPalette.tsx`).

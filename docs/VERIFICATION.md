@@ -18,7 +18,7 @@ Use [automated acceptance](MAT-AUTOMATED-ACCEPTANCE.md) for MAT-001 through MAT-
 | Pending | Required execution or manual evidence has not been established. |
 | Failed | The stated command ran and did not pass. |
 
-Use the [capability ledger](CAPABILITY-MATURITY.md) for product status. [Earlier implementation records](_archived/validation/VERIFICATION-2026.md) preserve previous results and limitations. A simulated provider test cannot verify a publisher OAuth client, a real account or the operating system keychain.
+Use the [capability ledger](CAPABILITY-MATURITY.md) for product status. A simulated provider test cannot verify a publisher OAuth client, a real account or the operating system keychain.
 
 ## Repository-native checks
 

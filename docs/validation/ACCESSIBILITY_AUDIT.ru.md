@@ -47,8 +47,3 @@ pnpm test:visual
 ```
 
 Фиксируйте findings в release PR. Keyboard traps, отсутствующие names у primary actions, потеря focus, нечитаемый contrast и critical/serious axe violations блокируют release.
-
-## Известные ограничения (v0.1)
-
-- Graph panel использует одну keyboard focus surface с arrow navigation, Enter activation, live node summary и modal focus containment. Screen-reader usability pass остаётся ручным release gate.
-- Command palette поддерживает arrow keys, Enter и Escape (`CommandPalette.tsx`).

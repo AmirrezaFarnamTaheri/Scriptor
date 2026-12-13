@@ -218,7 +218,7 @@ export async function indexerUpdateTask(
   patch: { status?: string; dueAt?: string | null },
 ): Promise<void> {
   requireNative()
-  return invoke<void>('indexer_update_task', { taskId, ...patch })
+  return invoke<void>('indexer_update_task', { taskId, ...patch, clearDue: patch.dueAt === null })
 }
 
 /**

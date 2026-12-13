@@ -30,6 +30,10 @@ Los registros JSON de Drive y los registros opacos de Google Docs transportan re
 
 Los documentos normales de Google se exploran dentro de la carpeta seleccionada. Su conversión a texto es un flujo independiente, con aviso explícito de pérdida de formato y revisión del contenido. Exportar crea un documento nuevo, en lugar de reemplazar un documento enriquecido existente. Los archivos multimedia no se replican con estos registros Markdown. Consulte formatos, conflictos y límites de sondeo en el [contrato de colaboración](../validation/COLLABORATION_COMPLETION.md).
 
+Drive, Docs y Overleaf guardan intervalos independientes. El valor inicial es de 10 segundos. Elija 1, 2 o 5 segundos para comprobar más a menudo, o hasta 5 minutos para reducir las solicitudes. La actividad muestra hasta diez eventos de cambios guardados, sin cursores en directo.
+
+Para escribir en equipo, selecciona el documento compartido, revisa la última versión y elige una pestaña. Escribe y confirma el párrafo nuevo. Si alguien modifica el documento antes, actualiza la vista y revisa el final del texto. El borrador se conserva en el panel.
+
 ## Planificar con Calendar y Tasks
 
 En Integrations, descubra calendarios y listas de tareas, seleccione los recursos deseados y guarde. Puede introducir identificadores manualmente si el descubrimiento no encuentra un recurso. Actualice la conexión después de cambiar sus permisos.
@@ -58,4 +62,4 @@ La desconexión local no revoca la autorización global de Google para la aplica
 | Configuración sin guardar | Guarde antes de utilizar un enlace para abrir el espacio de trabajo. |
 | Revisión remota modificada | Vuelva a obtenerla y prepare otra revisión antes de escribir. |
 
-Estas integraciones siguen siendo experimentales. Los datos de prueba del navegador verifican el comportamiento sin acceder a cuentas Google. OAuth real, unidades compartidas y la aplicación de escritorio empaquetada necesitan verificaciones independientes con el proveedor y los dispositivos. Consulte el estado en el [registro de madurez](../CAPABILITY-MATURITY.md) y la evidencia en el [registro de verificación](../_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md).
+Estas integraciones siguen siendo experimentales. Los datos de prueba del navegador verifican el comportamiento sin acceder a cuentas Google. OAuth real, unidades compartidas y la aplicación de escritorio empaquetada necesitan verificaciones independientes con el proveedor y los dispositivos. Consulte el estado en el [registro de madurez](../CAPABILITY-MATURITY.md) y la evidencia en el [registro de verificación](../VERIFICATION.es.md).

@@ -30,3 +30,34 @@ A MAT can be accepted separately from shipping a public release. Release publica
 - **Automated verification pending:** implementation exists, but an applicable exact-head gate has not passed.
 - **MAT accepted:** all objective-level automated acceptance cases are evidenced on an integrated SHA.
 - **Supported product capability:** additionally complies with the capability ledger's release inclusion, security, documentation and tested compatibility contract. A MAT closure does not automatically graduate other capabilities.
+
+## Acceptance criteria by workstream
+
+Each row describes a behavior to verify on the revision under review. The table does not record completion.
+
+| ID | Area | Required behavior |
+| --- | --- | --- |
+| MAT-001 | Restore | Distinguish cancellation before submission from a lost reply. Keep the old draft frozen until a committed restore or uncertain outcome is reconciled. |
+| MAT-002 | Operation receipts | Identify the vault, operation, paths, revisions and known effects so a retry cannot repeat a committed mutation. |
+| MAT-003 | Recovery inventory | Show backup, history, Canvas and conflict records without writing. Distinguish missing data from an empty inventory. |
+| MAT-004 | Recovery actions | Preview the change, verify the originating vault and revision, and require consent before replacement. Test cancellation, crash and reopen. |
+| MAT-005 | Mutation lifecycle | Reject duplicate submissions and stale replies. Keep committed work when a later refresh fails. |
+| MAT-006 | Workspace ownership | Route each navigation and edit through a single owner. Preserve drafts across pane changes and interrupted switches. |
+| MAT-007 | Markdown | Run shared fixtures across readers, renderers and exporters. Preserve frontmatter, line endings, links and non-Latin text. |
+| MAT-008 | Entrypoints | Compare desktop, daemon, CLI and agent outcomes for the same vault, including errors and concurrent changes. |
+| MAT-009 | Database queries | Query the entire vault and discard results when the active vault, view or query changes. |
+| MAT-010 | Schema and batch edits | Validate typed fields and migrated views. Preview affected records and reject changed revisions before applying edits. |
+| MAT-011 | Evidence | Retain source identity and locators through edits and exports. Flag missing sources. |
+| MAT-012 | Research | Exercise capture, citation, linking and publication, including recovery when a referenced file disappears. |
+| MAT-013 | Bibliography | Detect changed or duplicate citation keys and require review before rebinding references. |
+| MAT-014 | Research manifests | Reproduce an export from recorded inputs and identify changed or missing dependencies. |
+| MAT-015 | Connections | Report account, scope and recovery state without causing writes or exposing credentials. |
+| MAT-016 | Task identity | Reject ambiguous remote ownership, including duplicates, renamed sources and claims from another vault. |
+| MAT-017 | Offline use | Open, edit, save and reopen offline. On reconnect, reconcile pending writes without silent overwrite. |
+| MAT-018 | Commands | Keep palette availability, shortcut behavior, Help and capability state consistent. Explain disabled actions. |
+| MAT-019 | Authorization | Identify the operation and target before consent. Distinguish denial, failure, success and unknown results. |
+| MAT-020 | Layout | Check keyboard navigation, focus, contrast and controls at narrow widths, in RTL and at 200% zoom. |
+| MAT-021 | Process control | Use the process broker and verify cancellation before launch, timeouts, output bounds and cleanup. |
+| MAT-022 | Capability status | Require evidence for the exact source revision and reject mismatched, expired or incomplete artifacts. |
+| MAT-023 | Performance | Measure cold and warm runs with representative vault sizes and compare them to the published budgets. |
+| MAT-024 | Platform workflows | Verify native executables, installer contents, writing, export and recovery across supported platforms. |

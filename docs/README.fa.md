@@ -23,7 +23,6 @@
 | [`RELEASE-SECURITY.fa.md`](RELEASE-SECURITY.fa.md) | امضا، <bdi dir="ltr">SBOM</bdi>، <bdi dir="ltr">provenance</bdi> و راستی‌آزمایی توسط مصرف‌کننده |
 | [`ENCRYPTION-THREAT-MODEL.fa.md`](ENCRYPTION-THREAT-MODEL.fa.md) | دروازه تصمیم‌گیری برای رمزگذاری آزمایشی |
 | [`OPERATIONS.fa.md`](OPERATIONS.fa.md) | <bdi dir="ltr">tracing</bdi>، هم‌بستگی، سلامت و رخدادها |
-| [`FINAL-REMEDIATION-REPORT.fa.md`](FINAL-REMEDIATION-REPORT.fa.md) | خط مبنای فعلی محصول <bdi dir="ltr">v1</bdi>، <bdi dir="ltr">schema</bdi> و انتشار |
 | [`VERIFICATION.fa.md`](VERIFICATION.fa.md) | دروازه‌های اثبات اجراشده، ایستا، در انتظار، انتشار و تاریخچه |
 | [`RELEASE-CHECKLIST.fa.md`](RELEASE-CHECKLIST.fa.md) | چک‌لیست <bdi dir="ltr">go/no-go</bdi> انتشار تولیدی |
 
@@ -58,10 +57,6 @@
 | [`architecture/TUI_PARITY.fa.md`](architecture/TUI_PARITY.fa.md) | مدل برابری <bdi dir="ltr">TTY TUI</bdi> با سطح دسکتاپ |
 
 تمام ادعاهای مربوط به قابلیت‌ها در این فایل‌ها باید با [`CAPABILITY-MATURITY.fa.md`](CAPABILITY-MATURITY.fa.md) سازگار باشند. یک سند طراحی به‌تنهایی اثبات نمی‌کند که قابلیتی منتشر شده است.
-
-## مطالب آرشیوی
-
-پژوهش‌های پیش از <bdi dir="ltr">v1</bdi> و ارزیابی‌های طراحی منسوخ‌شده در [`_archived/`](_archived/) برای مراجعه تاریخی نگهداری می‌شوند و بخشی از قرارداد محصول یا دامنه ترجمه فعال نیستند.
 
 ## مراجع انتشار
 

@@ -30,35 +30,6 @@ pub struct TextBundleExportOutput {
     pub asset_count: u32,
 }
 
-/// Open the archive for writing without following a link at the final path
-/// component, and truncate only after confirming it is a regular file. The
-/// caller validated the destination earlier; a link planted since then must not
-/// redirect the truncation.
-fn open_archive_without_following_links(path: &Path) -> std::io::Result<fs::File> {
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(false);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
-    }
-    let file = options.open(path)?;
-    if !file.metadata()?.file_type().is_file() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "TextBundle destination must be a regular file",
-        ));
-    }
-    file.set_len(0)?;
-    Ok(file)
-}
-
 pub fn export_text_bundle(
     vault_id: &str,
     root: &VaultRoot,
@@ -70,7 +41,25 @@ pub fn export_text_bundle(
         fs::create_dir_all(parent).map_err(|source| VaultError::io(parent, source))?;
     }
 
-    let file = open_archive_without_following_links(output_path)
+    let mut total = document.markdown.len() as u64;
+    if total > MAX_TEXTBUNDLE_MARKDOWN_BYTES {
+        return Err(VaultError::InvalidConfig {
+            message: "TextBundle text.md is too large".into(),
+        });
+    }
+    if let Ok(metadata) = fs::symlink_metadata(output_path)
+        && !metadata.file_type().is_file()
+    {
+        return Err(VaultError::InvalidConfig {
+            message: "TextBundle destination must be a regular file".into(),
+        });
+    }
+    // Complete the ZIP beside its destination before replacing an older copy.
+    let directory = output_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let file = tempfile::NamedTempFile::new_in(directory)
         .map_err(|source| VaultError::io(output_path, source))?;
     let mut zip = ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -85,28 +74,46 @@ pub fn export_text_bundle(
         })?;
 
     let mut asset_count = 0u32;
+    let mut assets = std::collections::HashSet::new();
     for asset in extract_local_assets(&document.markdown) {
+        if !assets.insert(asset.clone()) {
+            continue;
+        }
         let asset_path = root.resolve_relative(&RelativeVaultPath::parse(&asset)?)?;
         if asset_path.is_file() {
-            let mut buffer = Vec::new();
-            fs::File::open(&asset_path)
-                .and_then(|mut file| file.read_to_end(&mut buffer))
+            if asset_count as usize + 1 >= MAX_TEXTBUNDLE_ENTRIES {
+                return Err(VaultError::InvalidConfig {
+                    message: "Too many TextBundle assets".into(),
+                });
+            }
+            let source = fs::File::open(&asset_path)
                 .map_err(|source| VaultError::io(&asset_path, source))?;
             zip.start_file(format!("assets/{asset}"), options)
                 .map_err(|error| VaultError::InvalidConfig {
                     message: error.to_string(),
                 })?;
-            zip.write_all(&buffer)
-                .map_err(|error| VaultError::InvalidConfig {
-                    message: error.to_string(),
-                })?;
+            let budget = MAX_TEXTBUNDLE_ASSET_BYTES.min(MAX_TEXTBUNDLE_TOTAL_BYTES - total);
+            let copied = std::io::copy(&mut source.take(budget + 1), &mut zip)
+                .map_err(|error| VaultError::io(&asset_path, error))?;
+            if copied > budget {
+                return Err(VaultError::InvalidConfig {
+                    message: format!("TextBundle asset exceeds size limit: {asset}"),
+                });
+            }
+            total += copied;
             asset_count += 1;
         }
     }
 
-    zip.finish().map_err(|error| VaultError::InvalidConfig {
+    let file = zip.finish().map_err(|error| VaultError::InvalidConfig {
         message: error.to_string(),
     })?;
+
+    file.as_file()
+        .sync_all()
+        .map_err(|source| VaultError::io(output_path, source))?;
+    file.persist(output_path)
+        .map_err(|error| VaultError::io(output_path, error.error))?;
 
     Ok(TextBundleExportOutput {
         bundle_path: output_path.display().to_string(),
@@ -186,7 +193,7 @@ pub fn import_text_bundle(
                 message: format!("TextBundle asset is too large: {name}"),
             });
         }
-        let relative = name.trim_start_matches("assets/");
+        let relative = name.strip_prefix("assets/").expect("checked asset prefix");
         let rel = RelativeVaultPath::parse(relative)?;
         let dest = root.resolve_relative(&rel)?;
         if dest.exists() {

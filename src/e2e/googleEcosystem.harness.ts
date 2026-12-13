@@ -62,18 +62,29 @@ export function createGoogleEcosystemHarness() {
     if (cmd === 'collaboration_poll_start') {
       requireAccount('drive')
       if (body.expectedVaultId !== 'screenshot-vault') throw new Error('Vault changed before starting shared checks')
+      if (body.fileId) {
+        sessionStorage.setItem('e2e:docs-watch', String(body.fileId))
+        return reply({ lease_id: 'docs-fixture-lease', expires_at: new Date(Date.now() + 900_000).toISOString(), remaining_requests: 900 })
+      }
       sessionStorage.setItem('e2e:google-poll-lease', String(body.folderId))
-      return reply({ lease_id: 'google-fixture-lease', expires_at: new Date(Date.now() + 900_000).toISOString(), remaining_requests: 90 })
+      return reply({ lease_id: 'google-fixture-lease', expires_at: new Date(Date.now() + 900_000).toISOString(), remaining_requests: 900 })
     }
     if (cmd === 'collaboration_poll_read') {
       requireAccount('drive')
+      if (body.leaseId === 'docs-fixture-lease') {
+        const revision = sessionStorage.getItem('e2e:docs-revision')
+        return reply({
+          documentId: sessionStorage.getItem('e2e:docs-watch'), title: 'Team draft', revisionId: revision, lastDriveEditor: 'Alex',
+          tabs: [{ tabId: 't.1', title: 'Results', documentTab: { body: { content: [{ paragraph: { elements: [{ textRun: { content: 'Shared ending ' + revision } }] } }] } } }],
+        })
+      }
       if (body.expectedVaultId !== 'screenshot-vault' || sessionStorage.getItem('e2e:google-poll-lease') === null) throw new Error('Polling lease not active')
       // A stable historical listing: no newly created peer revisions and thus
       // no unrequested file saves or provider writes from this fixture.
       return reply({ files: [{ id: 'revision-1', name: 'Shared revision one' }] })
     }
     if (cmd === 'collaboration_poll_stop') {
-      sessionStorage.removeItem('e2e:google-poll-lease')
+      sessionStorage.removeItem(body.leaseId === 'docs-fixture-lease' ? 'e2e:docs-watch' : 'e2e:google-poll-lease')
       return reply(null)
     }
     if (cmd === 'collaboration_read' || cmd === 'collaboration_write') {
@@ -86,6 +97,14 @@ export function createGoogleEcosystemHarness() {
         const created = { id: 'created-folder', name: String(request.name) }; folders.push(created); return reply(created)
       }
       if (request.kind === 'list_docs') return reply({ files: [{ id: 'shared-doc', name: 'Shared Google document' }] })
+      if (request.kind === 'add_docs_text') {
+        if (request.revision_id !== sessionStorage.getItem('e2e:docs-revision')) throw new Error('Google rejected this revision or text.')
+        return reply({ documentId: request.file_id })
+      }
+      if (request.kind === 'read_docs' && sessionStorage.getItem('e2e:docs-revision')) return reply({
+        title: 'Team draft', documentId: request.file_id, revisionId: sessionStorage.getItem('e2e:docs-revision'),
+        tabs: [{ tabId: 't.1', title: 'Results', documentTab: { body: { content: [{ paragraph: { elements: [{ textRun: { content: 'Shared ending' } }] } }] } } }],
+      })
       if (request.kind === 'read_docs') return delayed({ title: 'Shared Google document', body: { content: [{ paragraph: { elements: [{ textRun: { content: 'Remote translated text\n' } }] } }] } }, 'docs')
       if (request.kind === 'append_docs') return reply({ id: 'new-doc', name: String(request.title) })
       if (request.kind === 'list') {
@@ -93,7 +112,7 @@ export function createGoogleEcosystemHarness() {
         return reply({ files: request.page_token ? [{ id: 'revision-1', name: 'Shared revision one' }, { id: 'revision-2', name: 'Shared revision two' }] : [{ id: 'revision-1', name: 'Shared revision one' }], ...(!request.page_token || loop ? { nextPageToken: 'revisions-2' } : {}) })
       }
       if (request.kind === 'read' || request.kind === 'read_docs_record') return reply({ schema: 'scriptor.collaboration.v1', id: 'event-1', document: 'Research Plan.md', peer_id: 'remote-peer', base_markdown: '# Base\n', markdown: '# Remote\n', created_at: '2026-10-09T00:00:00Z' })
-      if (request.kind === 'append' || request.kind === 'append_docs_record') return reply(null)
+      if (request.kind === 'append') return reply(null)
     }
     if (cmd === 'google_calendar_start_auth') { sessionStorage.setItem('e2e:google-calendar-connected', '1'); return reply('calendar@example.com') }
     if (cmd === 'google_calendar_disconnect') { sessionStorage.setItem('e2e:google-calendar-connected', '0'); return reply(null) }

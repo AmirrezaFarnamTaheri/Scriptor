@@ -1,5 +1,6 @@
 import * as Y from 'yjs'
 import {
+  MAX_LIVE_SEED_FRAMES,
   MAX_LIVE_DOCUMENT_BYTES,
   MAX_LIVE_UPDATE_BYTES,
   parseLiveCollaborationScope,
@@ -18,7 +19,6 @@ export interface RemoteCollaborationAuthor {
 }
 
 const MAX_INITIAL_CHUNK_BYTES = 120 * 1024
-const MAX_SEED_FRAMES = 256
 const encoder = new TextEncoder()
 const originForBootstrap = Symbol('trusted-owner-bootstrap')
 const originForRemote = Symbol('authenticated-remote-update')
@@ -57,6 +57,9 @@ export class CollaborativeMarkdown {
   constructor(scope: LiveCollaborationScope) {
     this.scope = parseLiveCollaborationScope(scope)
   }
+
+  private seedFrames = 0
+  get seedFrameCount(): number { return this.seedFrames }
 
   get ready(): boolean {
     return !this.disposed && this.doc !== null
@@ -141,8 +144,9 @@ export class CollaborativeMarkdown {
       }
       appendChunk()
       if (!updates.length) updates.push(checkedUpdate(Y.encodeStateAsUpdate(candidate)))
-      if (updates.length > MAX_SEED_FRAMES) throw new Error('Too many collaboration bootstrap frames')
+      if (updates.length > MAX_LIVE_SEED_FRAMES) throw new Error('Too many collaboration bootstrap frames')
       this.adopt(candidate)
+      this.seedFrames = updates.length
       return updates
     } catch (error) {
       candidate.destroy()
@@ -156,13 +160,14 @@ export class CollaborativeMarkdown {
   hydrate(updates: Uint8Array[]): void {
     if (this.disposed) throw new Error('Collaboration text session has been disposed')
     if (this.doc) throw new Error('Collaboration seed already initialized')
-    if (!Array.isArray(updates) || updates.length === 0 || updates.length > MAX_SEED_FRAMES) {
+    if (!Array.isArray(updates) || updates.length === 0 || updates.length > MAX_LIVE_SEED_FRAMES) {
       throw new Error('Invalid authenticated collaboration bootstrap')
     }
     const candidate = new Y.Doc()
     try {
       for (const update of updates) Y.applyUpdate(candidate, checkedUpdate(update), originForRemote)
       this.adopt(candidate)
+      this.seedFrames = updates.length
     } catch (error) {
       candidate.destroy()
       throw error

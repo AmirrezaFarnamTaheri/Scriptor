@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Drive auto-sync follows new revisions in folders with more than 100 entries and preserves older pages during review.
+- Drive, Docs and Overleaf can check for saved changes every second to every five minutes. Each starts at 10 seconds. Recent activity shows saved updates and available attribution. Unchanged Overleaf projects skip repeat downloads.
+- Co-authors can add a paragraph to a shared Google Docs tab. A newer revision requires another review and keeps the proposed paragraph in the open panel.
+- Tasks can load beyond 500 results. Clearing a due date is now distinct from leaving it unchanged.
+- Portal copies pinned text in one operation and reports clipboard errors. Shifted number shortcuts use the number row.
+- Google Docs text imports leave Drive revision history intact. Changing reviewed text clears approval.
+- Export & publish can save a TextPack with images. Failed exports preserve the previous archive.
+- Canvas checks template availability with the native engine. Daemon settings can reload the vault configuration.
+- Overleaf keeps review drafts across failed shares and forgets automatic sync permission when a link is removed.
+- Collaboration rooms accept complete multi-frame seeds atomically. New edits reserve all seed sequences.
+- Removed superseded audits, task plans, historical screenshots and obsolete translations. Current verification criteria live in the acceptance guide.
+
 ### Collaboration
 
 - Ordinary saves, deletes and renames respect a live writer across processes. Exact projection retries recover a lost success reply.
@@ -353,7 +365,7 @@
 - Canonicalize provider URLs before adding them to Markdown, wrap link destinations explicitly, and escape external calendar titles and locations to prevent injected Markdown structure.
 - Preserve readable CodeMirror wikilinks when light palette accents are used with dark editor appearance. Add browser contrast coverage for the mixed appearance.
 
-- Preserve live canvas edits against late board-list hydration, board reads, and vault transitions; keep failed new-board creations from displacing the current document and disable duplicate creation requests. Treat a failed derived-list refresh as a warning after a successful canvas write, scope selection to the active board, and replace internal save filenames in status text with clear confirmation. Add deterministic regression coverage and a canvas E2E regression for selection ownership. See [verification evidence](docs/_archived/validation/VERIFICATION-2026.md#pr-160-remediation-evidence--october-11-2026) and the linked Canvas design analysis.
+- Preserve live canvas edits against late board-list hydration, board reads, and vault transitions; keep failed new-board creations from displacing the current document and disable duplicate creation requests. Treat a failed derived-list refresh as a warning after a successful canvas write, scope selection to the active board, and replace internal save filenames in status text with clear confirmation. Add deterministic regression coverage and a canvas E2E regression for selection ownership.
 
 - Defer initial toolbar-menu focus until the activating key's focus-restoration microtasks finish, while preserving visible-item retries and user navigation; include dispatch-order regressions in hosted workflow review.
 - Keep Gmail and shortcut-storage errors readable in themed surfaces, retaining a red severity marker with hosted contrast checks; reject citation-like suffixes following supplementary Unicode letters.
@@ -410,7 +422,7 @@
 - Add reviewed weekly task/event planning, Google provider revision checks, and vault-content checks before applying imported task changes.
 - Add an opt-in Typst PDF export profile and bounded compiler preflight through the shared process broker.
 - Add Google Drive collaboration transport with separate read/write consent, immutable revisions, conservative three-way merge previews, and stale-checked local application. Live account verification remains pending.
-- Add the offline mobile kernel and touch-oriented mobile application; see `docs/_archived/validation/REVIEW-PR-STATUS.md` for platform verification status.
+- Add the offline mobile kernel and touch-oriented mobile application.
 
 ### Fixed
 
@@ -428,7 +440,7 @@
 
 - Preserve pending editor drafts before note, tag, section, and block renames; refresh rewritten active backlinks and keep failed rename dialogs open.
 - Bound activity-history reads and compact oversized histories; keep each rename recovery backup immutable instead of overwriting earlier versions.
-- Correct report-confirmed Canvas, Kanban, snippet, graph-label, collection-state, settings, status, RTL navigation, tag-count, and inspector-metric presentation defects. Record current-source dispositions for both review reports in `docs/_archived/validation/REPORT-REVIEW.md`.
+- Correct report-confirmed Canvas, Kanban, snippet, graph-label, collection-state, settings, status, RTL navigation, tag-count, and inspector-metric presentation defects.
 - Format resolved bracket citations in rendered output while preserving missing keys and literal code examples; suppress unopened-vault health metrics and display unknown measurements honestly.
 - Keep custom theme values readable on narrow screens, improve empty-editor text contrast, align triage metrics, and draw writing-history values at their final scale from the first frame.
 

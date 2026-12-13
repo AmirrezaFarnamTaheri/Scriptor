@@ -33,7 +33,7 @@ Dauerhafte MCP-Mutationsprotokolle liegen in `crates/vault/src/mcp_audit.rs` und
 | Arbeitsablauf | Verhalten und Anleitung |
 |---|---|
 | Eigenständige Quelldateien | LaTeX, Code und verwandte Textformate mit geschützten Speichervorgängen; Ausführung und Kompilierung erfolgen ausdrücklich. Siehe [Reifegrad](CAPABILITY-MATURITY.md). |
-| Google-Verbindungen | Unabhängige Kontoverbindungen, geprüfte Drive/Docs-Revisionen, Calendar/Tasks-Planung und optionales Gmail. Siehe [Google-Leitfaden](guides/GOOGLE_INTEGRATIONS.de.md). |
+| Google-Verbindungen | Gemeinsame Google-Anmeldung oder einzelne Verbindungen, geprüfte Drive-Versionen und Docs-Textkopien, Calendar/Tasks-Planung und optionales Gmail. Siehe [Google-Leitfaden](guides/GOOGLE_INTEGRATIONS.de.md). |
 | Overleaf-Austausch | Geprüfter Quelldateiaustausch über Git mit festem Zielhost. Siehe [Architektur](ARCHITECTURE.de.md). |
 | Runtime und semantischer Inspektor | Ausführung mit Berechtigung und anbieterabhängige Embedding-Inspektion. Native, Anbieter- und Paketnachweise bleiben getrennte [Prüfanforderungen](VERIFICATION.de.md). |
 | Arbeitsbereich zusammenstellen | Haupt- und Nebenbereiche, verschiebbare Panels und anpassbare Kurzbefehle; versteckte Einträge bleiben über die Befehlspalette erreichbar. Siehe [Erste Schritte](guides/GETTING_STARTED.de.md). |

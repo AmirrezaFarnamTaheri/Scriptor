@@ -1192,7 +1192,7 @@
     "disconnect": "Disconnect Google Drive",
     "autoTitle": "Check for new versions",
     "autoLimits": "Check limits and stopping conditions",
-    "autoLimitsText": "Each check reads up to 100 revisions. A session permits 90 checks over 15 minutes and renews automatically while connected. Checks pause when hidden and stop after three failures.",
+    "autoLimitsText": "Each check reads up to 100 revisions. A session permits 900 checks over 15 minutes and renews automatically while connected. Checks pause when hidden and stop after three failures.",
     "connected": "Connected as {{account}}",
     "localNote": "Local note",
     "share": "Share saved version",

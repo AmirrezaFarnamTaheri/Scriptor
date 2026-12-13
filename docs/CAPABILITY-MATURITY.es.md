@@ -54,4 +54,4 @@ Una capacidad solo pasa a Supported cuando existen todos estos elementos:
 7. inclusión en release y artifact verification;
 8. changelog entry.
 
-Accesos opcionales a espacios de trabajo: implementados; verificación en trabajadores de GitHub pendiente. Se guardan visibilidad, fijación, orden, nombres y tamaños limitados. Los permisos y la copia de borradores son independientes. Fuentes: `workspaceShortcuts.ts`, `WorkspaceShortcutBar.tsx`; evidencia: `_archived/validation/WORKSPACE-SHORTCUTS-2026-10-08.md`.
+Accesos opcionales a espacios de trabajo: implementados; verificación en trabajadores de GitHub pendiente. Se guardan visibilidad, fijación, orden, nombres y tamaños limitados. Los permisos y la copia de borradores son independientes. Fuentes: `workspaceShortcuts.ts`, `WorkspaceShortcutBar.tsx`; evidencia: `e2e/workspace-shortcuts.spec.ts`.

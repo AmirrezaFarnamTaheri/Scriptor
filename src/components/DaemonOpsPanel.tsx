@@ -8,6 +8,7 @@ import {
   daemonHealthDiagnostics,
   daemonListNoteSummaries,
   daemonRebuildIndex,
+  daemonReloadConfig,
   daemonSearch,
 } from '../bridge/commands'
 import type { BacklinkHit, GraphQueryOutput, RebuildSummary, SearchHit } from '../types/vault'
@@ -29,6 +30,7 @@ function DaemonOpsPanelImpl({
 }: DaemonOpsPanelProps) {
   const [endpoint, setEndpoint] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState('')
   const [status, setStatus] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchHits, setSearchHits] = useState<SearchHit[]>([])
@@ -41,10 +43,11 @@ function DaemonOpsPanelImpl({
   const run = useCallback(async (label: string, task: () => Promise<void>) => {
     setBusy(label)
     setStatus(null)
+    setErrorMessage('')
     try {
       await task()
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error))
+      setErrorMessage(error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(null)
     }
@@ -76,6 +79,13 @@ function DaemonOpsPanelImpl({
         <button type="button" className="toolbar-button" disabled={Boolean(busy)} onClick={onStart}>
           <Server size={14} />
           Start daemon
+        </button>
+        <button type="button" className="toolbar-button" disabled={!daemonVersion || Boolean(busy)} onClick={() =>
+          void run('reload', async () => {
+            await daemonReloadConfig()
+            setStatus('Reloaded the saved vault configuration.')
+          })}>
+          Reload configuration
         </button>
         <button
           type="button"
@@ -202,7 +212,8 @@ function DaemonOpsPanelImpl({
       </form>
 
       {busy ? <p className="health-subtitle">Running: {busy}…</p> : null}
-      {status ? <p className="settings-status ok">{status}</p> : null}
+      {errorMessage && <p role="alert" className="error-state">{errorMessage}</p>}
+      {status ? <p role="status" className="settings-status ok">{status}</p> : null}
 
       {rebuildSummary ? (
         <p className="health-subtitle">

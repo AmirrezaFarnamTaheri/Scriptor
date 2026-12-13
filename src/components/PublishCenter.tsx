@@ -4,6 +4,7 @@ import { FileOutput, FolderOutput, Globe, History, Loader2 } from 'lucide-react'
 import type { ExportProfile } from '@scriptor/core/contracts/export'
 import type { DqlResultRow, CodeChunkRunResult } from '@scriptor/renderer'
 
+import { exportTextPack } from '../bridge/commands/export'
 import { ExportPreflightPreview } from './ExportPreflightPreview'
 import { OfflinePdfNotices } from './OfflinePdfNotices'
 import { ExportPrintPreview } from './ExportPrintPreview'
@@ -14,6 +15,7 @@ import type { ExportJobOutput, ExportJobRecord } from '../types/vault'
 import { useLatexCompiler, type LatexCompilerConfig } from '../hooks/useLatexCompiler'
 
 interface PublishCenterProps {
+  vaultId?: string
   activePath: string | null
   draftMarkdown: string
   previewProps: {
@@ -47,6 +49,7 @@ function formatStatus(entry: ExportJobRecord): string {
 
 /** Renders note export and LaTeX compilation; site publishing lives in the Publishing studio. */
 export const PublishCenter = memo(function PublishCenter({
+  vaultId,
   activePath,
   draftMarkdown,
   previewProps,
@@ -61,6 +64,21 @@ export const PublishCenter = memo(function PublishCenter({
   onCancelExport,
   onOpenPublishingStudio,
 }: PublishCenterProps) {
+  const [packing, setPacking] = useState(false)
+  const [packMessage, setPackMessage] = useState('')
+  const [packError, setPackError] = useState('')
+  const pack = async () => {
+    if (!activePath || !vaultId || packing) return
+    setPacking(true)
+    setPackError('')
+    setPackMessage('')
+    try {
+      const count = await exportTextPack(activePath, vaultId)
+      if (count !== null) setPackMessage(`Saved a TextPack with ${count} ${count === 1 ? 'image' : 'images'}.`)
+    } catch (error) {
+      setPackError(error instanceof Error ? error.message : String(error))
+    } finally { setPacking(false) }
+  }
   const latex = useLatexCompiler({ config: latexConfig ?? undefined })
   const [selectedProfileId, setSelectedProfileId] = useState('pdf-offline')
   const selectedProfile = exportProfiles.find(profile => profile.id === selectedProfileId)
@@ -176,6 +194,15 @@ export const PublishCenter = memo(function PublishCenter({
               </div>
             ) : <p role="status">No export formats are available.</p>}
           </div>
+          <details>
+            <summary>TextBundle with images</summary>
+            <p>Package the saved Markdown file and its local images. Save any pending edits first.</p>
+            <button type="button" className="toolbar-button" disabled={!nativeReady || !activePath || !vaultId || packing || isExporting} onClick={() => void pack()}>
+              {packing ? 'Preparing TextPack…' : 'Save TextPack…'}
+            </button>
+            {packMessage && <p role="status">{packMessage}</p>}
+            {packError && <p role="alert">{packError}</p>}
+          </details>
           {exportProfiles.some(profile => profile.id === 'pdf-offline') ? <OfflinePdfNotices /> : null}
           {offlineRunning ? <p role="status">Typesetting offline PDF. The compiler finishes its current document before controls unlock.</p> : null}
           {translationRunning ? <p role="status">Translating PDF. The translation tool finishes its current document before controls unlock.</p> : null}

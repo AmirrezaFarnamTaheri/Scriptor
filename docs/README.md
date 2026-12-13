@@ -13,7 +13,6 @@
 | [`RELEASE-SECURITY.md`](RELEASE-SECURITY.md) | signing, SBOM, provenance, consumer verification |
 | [`ENCRYPTION-THREAT-MODEL.md`](ENCRYPTION-THREAT-MODEL.md) | experimental encryption decision gate |
 | [`OPERATIONS.md`](OPERATIONS.md) | tracing, correlation, health and incidents |
-| [`FINAL-REMEDIATION-REPORT.md`](FINAL-REMEDIATION-REPORT.md) | current v1 product, schema, and release baseline |
 | [`VERIFICATION.md`](VERIFICATION.md) | executed, static, pending, release, and history proof gates |
 | [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md) | production go/no-go checklist |
 
@@ -48,10 +47,6 @@
 | [`architecture/TUI_PARITY.md`](architecture/TUI_PARITY.md) | TTY TUI parity model with the desktop surface |
 
 All capability claims in these files must agree with [`CAPABILITY-MATURITY.md`](CAPABILITY-MATURITY.md). A design document is not proof that a capability ships.
-
-## Archived material
-
-The [archive](_archived/README.md) contains earlier plans, audits and research. For past test results, see the [implementation records](_archived/validation/VERIFICATION-2026.md).
 
 ## Release references
 

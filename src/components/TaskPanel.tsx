@@ -78,12 +78,14 @@ const TaskRowItem = memo(function TaskRowItem({
   const handleDueSave = () => {
     setEditingDue(false)
     const trimmed = dueValue.trim()
-    onPatchDue(task.id, trimmed || null)
+    if (trimmed !== (task.dueAt ?? '')) onPatchDue(task.id, trimmed || null)
   }
 
-  const handleDueKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleDueSave()
+  const handleDueKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
     if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
       setDueValue(task.dueAt ?? '')
       setEditingDue(false)
     }
@@ -289,7 +291,7 @@ export const TaskPanel = memo(function TaskPanel({
   const [allVaultTasks, setAllVaultTasks] = useState<TaskRow[]>([])
   const [vaultTasksComplete, setVaultTasksComplete] = useState(false)
   const taskRevision = store.tasks
-    .map((task) => `${task.id}:${task.updatedAt}:${task.status}:${task.dueAt ?? ''}`)
+    .map(task => JSON.stringify([task.id, task.title, task.updatedAt, task.status, task.dueAt]))
     .sort()
     .join('|')
 
@@ -447,8 +449,8 @@ export const TaskPanel = memo(function TaskPanel({
       />
 
       {store.isLoading && <p className="health-subtitle">{t('tasks.loading')}</p>}
-      {store.error && <p className="error-state">{store.error}</p>}
-      {store.mutationError && <p className="error-state">{store.mutationError}</p>}
+      {store.error && <p className="error-state" role="alert">{store.error}</p>}
+      {store.mutationError && <p className="error-state" role="alert">{store.mutationError}</p>}
 
       {!store.isLoading && !store.error && (
         <ul className="task-list">
@@ -469,6 +471,9 @@ export const TaskPanel = memo(function TaskPanel({
             ))
           )}
         </ul>
+      )}
+      {!store.isLoading && !store.error && store.hasMore && (
+        <button className="toolbar-button" type="button" onClick={store.loadMore}>Load more tasks</button>
       )}
     </>
   )

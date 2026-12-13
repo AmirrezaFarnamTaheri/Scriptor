@@ -22,7 +22,7 @@ remains a separate release requirement.
 
 ## Active exceptions
 
-The table gives the next review date for each exception. Earlier assessments from [October](../_archived/validation/RUSTSEC-2026-10-02.md) and [November](../_archived/validation/RUSTSEC-2026-11-02.md) describe previous lockfiles.
+The table gives the next review date for each exception.
 
 | Advisory | Dependency family | Reachability | Owner | Upstream | Review by | Exit condition |
 | --- | --- | --- | --- | --- | --- | --- |

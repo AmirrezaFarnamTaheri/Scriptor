@@ -53,3 +53,48 @@ test('duplicated provider IDs cannot enqueue the same incoming revision twice', 
   inbox.markHandled('peer-a')
   assert.deepEqual(inbox.observe(['peer-a','peer-a','peer-b']), ['peer-b'])
 })
+
+test('paged history only considers revisions above the anchor, oldest first', () => {
+  const inbox = new AutoRevisionInbox()
+  assert.deepEqual(inbox.observeNewest(['anchor', 'old'], true), [])
+  assert.deepEqual(inbox.observeNewest(['latest', 'first', 'anchor', 'older'], true), ['first', 'latest'])
+  inbox.markHandled('first')
+  assert.deepEqual(inbox.observeNewest(['latest', 'first', 'anchor'], true), ['latest'])
+  inbox.markHandled('latest')
+  assert.deepEqual(inbox.observeNewest(['latest', 'first', 'anchor'], true), [])
+  assert.deepEqual(inbox.observeNewest(['next', 'latest'], true), ['next'])
+  assert.equal(inbox.canPublish, true)
+})
+
+test('a missing page boundary blocks transfers until a new baseline is established', () => {
+  const inbox = new AutoRevisionInbox()
+  inbox.observeNewest(['anchor'], false)
+  assert.deepEqual(inbox.observeNewest(['unseen'], true), [])
+  assert.equal(inbox.missingHistory, true)
+  assert.equal(inbox.canPublish, false)
+  inbox.releaseReview()
+  assert.equal(inbox.canPublish, false)
+  inbox.reset()
+  assert.deepEqual(inbox.observeNewest(['unseen'], true), [])
+  assert.equal(inbox.canPublish, true)
+})
+
+test('rows exposed below the anchor after a page shrinks stay historical', () => {
+  const inbox = new AutoRevisionInbox()
+  inbox.observeNewest(['anchor'], true)
+  assert.deepEqual(inbox.observeNewest(['anchor', 'old'], false), [])
+  assert.deepEqual(inbox.observeNewest(['anchor', 'old'], false), [])
+})
+
+test('continuous arrivals advance the boundary without requiring a quiet poll', () => {
+  const inbox = new AutoRevisionInbox()
+  inbox.observeNewest(['initial'], true)
+  let previous = 'initial'
+  for (let i = 1; i <= 200; i++) {
+    const next = String(i)
+    assert.deepEqual(inbox.observeNewest([next, previous], true), [next])
+    inbox.markHandled(next)
+    previous = next
+  }
+  assert.equal(inbox.missingHistory, false)
+})

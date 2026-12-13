@@ -329,6 +329,7 @@ test('Overleaf connection requirements, remote comparison, consent and conflict 
   await expect(alert).toContainText('Overleaf changed since review')
   await expect(alert).toContainText('Latest share was not pushed')
   await expect(dialog.getByRole('button', { name: 'Fetch latest remote preview' })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: /^Fetch .*preview$/ })).toHaveCount(1, { timeout: 1500 })
   await expect(dialog.getByText('Previous successful share')).toBeVisible()
   // A stale remote revision invalidates consent; sharing must be impossible
   // until a fresh remote preview is fetched and reviewed.

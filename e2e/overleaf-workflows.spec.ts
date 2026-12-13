@@ -19,6 +19,7 @@ async function open(page: Page) {
         return { vault_id: args.expectedVaultId, path: args.path, content, content_hash: hash, language: 'latex' }
       }
       if (command === 'overleaf_read') {
+        if (args.knownHead === 'c'.repeat(40) && sessionStorage.getItem('e2e:unchanged-head')) return null
         if (sessionStorage.getItem('e2e:overleaf-delay') === '1') await new Promise(resolve => setTimeout(resolve, 5000))
         // Like the real remote, a read after a successful push returns what was pushed
         // until a co-author update is simulated.
@@ -35,7 +36,7 @@ async function open(page: Page) {
               : sessionStorage.getItem('e2e:overleaf-lf') === '1'
                 ? content.replaceAll('\r\n', '\n')
                 : '\\section{Remote}\r\n'
-        return { head: 'c'.repeat(40), content: remoteSource, content_hash: 'd'.repeat(64) }
+        return { watch_id: args.watch ? 'overleaf_test' : undefined, head: 'c'.repeat(40), content: remoteSource, content_hash: 'd'.repeat(64) }
       }
       if (command === 'overleaf_push') {
         if (sessionStorage.getItem('e2e:overleaf-stale') === '1') throw new Error('Overleaf changed since review. Fetch a new preview before sharing; no files were pushed.')
@@ -208,7 +209,7 @@ test('A saved local edit reaches Overleaf automatically when the remote baseline
   await dialog.getByRole('button', { name: 'Fetch remote source preview', exact: true }).click()
   await dialog.getByRole('checkbox', { name: 'Auto-sync with Overleaf' }).check()
   await dialog.getByRole('button', { name: 'Close Overleaf sync', exact: true }).click()
-  await page.clock.fastForward(1_100)
+  // Edit immediately, before the background watch has had a chance to read.
   await editor.getByLabel('Source file content', { exact: true }).fill('\\section{Saved edit}\n')
   await editor.getByRole('button', { name: 'Save file', exact: true }).click()
   await expect(editor.getByText('Saved. The previous version has a recovery copy.')).toBeVisible()
@@ -276,4 +277,54 @@ test('Overleaf remembers a confirmed project link and explicitly forgets it', as
   await expect(linked.getByRole('checkbox', { name: 'Auto-sync with Overleaf' })).not.toBeChecked()
   await linked.getByRole('button', { name: 'Forget saved Overleaf link', exact: true }).click()
   await expect(linked.getByLabel('Overleaf project ID or official URL', { exact: true })).toHaveValue('')
+})
+
+test('Overleaf keeps a review draft after a rejected share but requires fresh consent', async ({ page }) => {
+  const { dialog } = await open(page)
+  await dialog.getByRole('button', { name: 'Fetch remote source preview' }).click()
+  const draft = dialog.getByLabel('Reviewed source to apply locally or share')
+  const consent = dialog.getByRole('checkbox', { name: /I compared/ })
+  await draft.fill('Local review draft')
+  await consent.check()
+  await page.evaluate(() => sessionStorage.setItem('e2e:overleaf-stale', '1'))
+  await dialog.getByRole('button', { name: 'Share reviewed source with Overleaf' }).click()
+  await dialog.getByRole('button', { name: 'Fetch latest remote preview' }).click()
+  await expect(draft).toHaveValue('Local review draft')
+  await expect(consent).not.toBeChecked()
+  await dialog.getByLabel('Remote project source path').fill('other.tex')
+  await expect(draft).toHaveCount(0)
+  await expect(dialog.getByRole('status')).toContainText('Fetch a remote preview')
+})
+
+test('Overleaf forgets auto-sync consent when a saved link is cleared', async ({ page }) => {
+  const { dialog } = await open(page)
+  await dialog.getByRole('button', { name: 'Fetch remote source preview' }).click()
+  const toggle = dialog.getByRole('checkbox', { name: 'Auto-sync with Overleaf' })
+  await toggle.check()
+  await dialog.getByRole('button', { name: 'Forget saved Overleaf link' }).click()
+  await dialog.getByLabel('Overleaf project ID or official URL').fill('abcdef123456')
+  await expect(toggle).not.toBeChecked()
+})
+
+test('Overleaf changes check interval without losing the approved read watch', async ({ page }) => {
+  await page.clock.install()
+  const { dialog } = await open(page)
+  await page.evaluate(() => sessionStorage.setItem('e2e:overleaf-matching', '1'))
+  await dialog.getByLabel('Auto-sync with Overleaf').check()
+  await page.clock.fastForward(1_100)
+  await expect(dialog.locator('.overleaf-current-status')).toContainText('Auto-sync')
+  await dialog.getByLabel('Check Overleaf every').selectOption('60')
+  await page.evaluate(() => sessionStorage.setItem('e2e:overleaf-live-update', '1'))
+  await page.clock.fastForward(31_000)
+  const reads = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e:overleaf-calls') ?? '[]').filter((call: {command: string}) => call.command === 'overleaf_read'))
+  expect(await reads()).toHaveLength(1)
+  await page.clock.fastForward(30_000)
+  await expect(dialog.getByText(/Recent activity/)).toBeVisible()
+  expect((await reads())[1].args).toMatchObject({ watchId: 'overleaf_test', authorizationToken: null })
+  await page.evaluate(() => sessionStorage.setItem('e2e:unchanged-head', '1'))
+  await dialog.getByLabel('Check Overleaf every').selectOption('1')
+  await page.clock.fastForward(1100)
+  await expect.poll(reads).toHaveLength(3)
+  expect((await reads())[2].args).toMatchObject({ watchId: 'overleaf_test', knownHead: 'c'.repeat(40) })
+  await expect(dialog.locator('.overleaf-current-status')).toContainText('Auto-sync')
 })

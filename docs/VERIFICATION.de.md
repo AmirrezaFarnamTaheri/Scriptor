@@ -16,10 +16,6 @@ Lokale Prüfungen helfen, Fehler nachzustellen. GitHub Actions dokumentiert die 
 | Ausstehend | Erforderliche Ausführung oder manuelle Evidenz fehlt. |
 | Fehlgeschlagen | Der genannte Befehl lief und bestand nicht. |
 
-Der [Google-Nachweis](_archived/validation/GOOGLE-INTEGRATIONS-2026-10-09.md) enthält den Umfang der fünf Dienste, Worker-Ergebnisse und Anbietergrenzen. [Abhängigkeitsgrenzen](_archived/validation/SUPPLY-CHAIN-2026-10-04.md) bleiben offen, bis der betroffene Audit oder Release-Gate selbst besteht.
-
-Aktuelle Belege gehören in datierte Nachweise: [Produktreview](_archived/validation/CROSS-PRODUCT-REVIEW-2026-10-04.md), [Zoomreview](_archived/validation/LEGACY-DIALOG-ZOOM-2026-10-08.md), [Screenshot-Herkunft](_archived/validation/SCREENSHOT-REFRESH-2026-10-08.md), [Arbeitsbereich-Anpassung](_archived/validation/WORKSPACE-SHORTCUTS-2026-10-08.md) und [historische Verifikation](_archived/validation/HISTORICAL_VERIFICATION.md). Die frühere deutsche Fassung bleibt als [historischer Text mit angepassten Linkzielen archiviert](_archived/validation/localized-verification-history/VERIFICATION.de.md). Historische Zahlen sind Herkunftsnachweise, keine aktuelle Freigabe. Aktive Anleitungen unterliegen der Lokalisierung; provenance-sensitive Auditarchive bleiben ausgenommen.
-
 ## Repository-Prüfungen
 
 GitHub-Worker führen vom Repository-Stamm aus:

@@ -444,7 +444,38 @@ pub async fn authorize_sensitive_operation(
     }
 
     let title = operation.title().to_string();
-    let impact = operation.impact().to_string();
+    let impact = match (operation, scope.as_deref()) {
+        (SensitiveOperation::GoogleDriveRead, Some(value))
+            if value.starts_with("drive:docs:poll:") =>
+        {
+            "Check the selected Google document for changes up to 900 times over 15 minutes. This does not allow writes."
+        }
+        (SensitiveOperation::GoogleDriveRead, Some(value))
+            if value.starts_with("drive:poll:")
+                || value.starts_with("drive:docs-records:poll:") =>
+        {
+            "Check the selected folder for shared revisions up to 900 times over 15 minutes. This does not allow writes."
+        }
+        (SensitiveOperation::GitPull, Some(value)) if value.starts_with("overleaf:watch:") => {
+            "Check this Overleaf project file up to 900 times over 15 minutes. Sharing still requires separate approval."
+        }
+        (SensitiveOperation::GoogleDriveWrite, Some(value))
+            if value.starts_with("drive:docs:add:") =>
+        {
+            "Add the reviewed text to the end of the selected Google Docs tab. People with access will see this change."
+        }
+        (SensitiveOperation::GoogleDriveWrite, Some(value))
+            if value.starts_with("drive:docs:create:") =>
+        {
+            "Create a new Google document containing the saved note as plain text in the selected folder."
+        }
+        (SensitiveOperation::GoogleDriveWrite, Some(value))
+            if value.starts_with("drive:folders:create:") =>
+        {
+            "Create the requested Google Drive folder."
+        }
+        _ => operation.impact(),
+    };
     let display_scope = scope
         .as_deref()
         .map(|value| display_sensitive_scope(operation, value))

@@ -70,3 +70,10 @@ test('shortcutMatches detects combo', () => {
   } as KeyboardEvent
   assert.equal(shortcutMatches(event, parsed), true)
 })
+
+test('number row shortcuts work with Shift and invalid chords are rejected', () => {
+  const shortcut = parseShortcut('shift+1')!
+  assert.equal(shortcutMatches({ shiftKey: true, ctrlKey: false, altKey: false, metaKey: false, code: 'Digit1', key: '!' } as KeyboardEvent, shortcut), true)
+  assert.equal(parseShortcut('mod+k+p'), null)
+  assert.equal(parseShortcut('mod++p'), null)
+})
