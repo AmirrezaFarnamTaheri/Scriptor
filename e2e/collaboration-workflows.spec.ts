@@ -213,3 +213,15 @@ test('Drive interval can slow and resume polling without requesting a second lea
   await expect.poll(() => calls(page, 'collaboration_poll_read')).toHaveLength(2)
   expect(await calls(page, 'collaboration_poll_start')).toHaveLength(1)
 })
+
+test('a paginated Drive folder keeps older pages open while processing new revisions', async ({ page }) => {
+  await page.clock.install()
+  const panel = await open(page)
+  await page.evaluate(() => sessionStorage.setItem('e2e:paged-drive', '1'))
+  await panel.getByLabel('Auto-sync this shared note').check()
+  await panel.getByRole('button', { name: 'Load next page' }).click()
+  await expect(panel.getByText('Older revision')).toBeVisible()
+  await page.clock.fastForward(11_000)
+  await expect.poll(async () => (await calls(page, 'collaboration_read')).map(call => call.payload.request)).toContainEqual(expect.objectContaining({ file_id: 'latest' }))
+  await expect(panel.getByText('Older revision')).toBeVisible()
+})

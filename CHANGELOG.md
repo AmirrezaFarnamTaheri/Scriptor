@@ -2,8 +2,8 @@
 
 ## Unreleased
 
+- Drive auto-sync follows new revisions in folders with more than 100 entries and preserves older pages during review.
 - Drive, Docs and Overleaf can check for saved changes every second to every five minutes. Each starts at 10 seconds. Recent activity shows saved updates and available attribution. Unchanged Overleaf projects skip repeat downloads.
-
 - Co-authors can add a paragraph to a shared Google Docs tab. A newer revision requires another review and keeps the proposed paragraph in the open panel.
 - Tasks can load beyond 500 results. Clearing a due date is now distinct from leaving it unchanged.
 - Portal copies pinned text in one operation and reports clipboard errors. Shifted number shortcuts use the number row.

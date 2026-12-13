@@ -61,6 +61,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
   const folderTokens = useRef(new Set<string>())
   const documentTokens = useRef(new Set<string>())
   const revisionTokens = useRef(new Set<string>())
+  const [historyGap, setHistoryGap] = useState(false)
   const autoInbox = useRef(new AutoRevisionInbox())
   const autoUploadPaused = useRef(false)
   const autoKey = (() => {
@@ -71,12 +72,14 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
   const autoEnabledRef = useRef(autoEnabled)
   useEffect(() => { autoEnabledRef.current = autoEnabled }, [autoEnabled])
   const polling = useCollaborationPolling(folderId, vaultId, path, transport, result => {
-    revisionTokens.current.clear(); revisionTokens.current.add('')
-    setRows(appendGoogleResources([], result.files)); setPageToken(result.nextPageToken)
-    if (preview || docsPreview || !autoEnabled || !account || !vaultId || !path || !folderId || result.nextPageToken) return
-    // The first page is historical context, never permission to import it.
-    // Only mark a later candidate handled after a successful read/decision.
-    const fresh = autoInbox.current.observe(result.files.map(item => item.id))
+    // A background check must not replace the older pages a writer is reviewing.
+    if (!occupied.current && revisionTokens.current.size <= 1) {
+      revisionTokens.current.add('')
+      setRows(appendGoogleResources([], result.files)); setPageToken(result.nextPageToken)
+    }
+    if (preview || docsPreview || !autoEnabled || !account || !vaultId || !path || !folderId) return
+    const fresh = autoInbox.current.observeNewest(result.files.map(item => item.id), !!result.nextPageToken)
+    setHistoryGap(autoInbox.current.missingHistory)
     if (occupied.current || !autoInbox.current.canPublish) return
     if (!fresh.length) {
       if (transport === 'drive_json' && !autoUploadPaused.current && autoInbox.current.canPublish && base.current?.path === path) {
@@ -89,8 +92,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
       }
       return
     }
-    const candidates = new Set(fresh)
-    const batch = result.files.filter(item => candidates.has(item.id))
+    const batch = fresh.map(id => result.files.find(row => row.id === id)!)
     void run(async current => {
       try {
       for (const row of batch) {
@@ -176,7 +178,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
       setFolders(null); setFolderPage(undefined); setDocuments(null); setDocumentPage(undefined)
       setPageToken(undefined); setDocsId(''); setDocsConsent(false)
       folderTokens.current.clear(); documentTokens.current.clear(); revisionTokens.current.clear()
-      autoInbox.current.reset(); autoUploadPaused.current = false
+      autoInbox.current.reset(); setHistoryGap(false); autoUploadPaused.current = false
       base.current = null; peer.current = crypto.randomUUID()
       setMessage(copy.accountChanged)
       loadAccount()
@@ -191,7 +193,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
     epoch.current++
     operation.current++; occupied.current = false; setBusy(false)
     setRows([]); setPageToken(undefined); setPreview(null); setDocsPreview(null)
-    autoInbox.current.reset(); autoUploadPaused.current = false
+    autoInbox.current.reset(); setHistoryGap(false); autoUploadPaused.current = false
     setDocuments(null); setDocumentPage(undefined); setDocsId(''); setDocsConsent(false)
     documentTokens.current.clear(); revisionTokens.current.clear()
     base.current = null
@@ -297,7 +299,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
     epoch.current++; operation.current++; occupied.current = false; setBusy(false)
     polling.stop()
     setFolderId(id); setPreview(null); setRows([]); setPageToken(undefined)
-    autoInbox.current.reset()
+    autoInbox.current.reset(); setHistoryGap(false)
     setDocsConsent(false); setDocsPreview(null); setDocsId('')
     setDocuments(null); setDocumentPage(undefined); documentTokens.current.clear()
   }
@@ -329,7 +331,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
         <p>The last shared ancestor and this note’s peer identity are cached on this device, scoped to the confirmed Google account, vault and Drive folder. This cache includes note text; it is separate from your Markdown files and credentials.</p>
         <p>Revisions preserve local, base and remote text so overlapping changes can be resolved before applying them.</p>
       </details>
-      <label>{t('collaborationUi.format')}<select aria-label={t('collaborationUi.format')} value={transport} disabled={busy || polling.starting} onChange={event => { polling.stop(); autoInbox.current.reset(); setTransport(event.target.value as CollaborationTransport); setRows([]); setPageToken(undefined); setPreview(null) }}><option value="drive_json">{t('collaborationUi.driveFiles')}</option><option value="google_docs">{t('collaborationUi.legacyDocs')}</option></select></label>
+      <label>{t('collaborationUi.format')}<select aria-label={t('collaborationUi.format')} value={transport} disabled={busy || polling.starting} onChange={event => { polling.stop(); autoInbox.current.reset(); setHistoryGap(false); setTransport(event.target.value as CollaborationTransport); setRows([]); setPageToken(undefined); setPreview(null) }}><option value="drive_json">{t('collaborationUi.driveFiles')}</option><option value="google_docs">{t('collaborationUi.legacyDocs')}</option></select></label>
       {!hasPackagedGoogleOAuthClient() && import.meta.env.DEV && <details className="google-developer-setup">
         <summary>{t('integrations.google.developerSetup')}</summary>
         <label>Google OAuth desktop client ID<input value={clientIdOverride ?? googleConfig?.google_client_id ?? ''} onChange={event => setClientIdOverride(event.target.value)} disabled={busy} autoComplete="off" /></label>
@@ -357,7 +359,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
           setFolders(null); setFolderPage(undefined); setDocuments(null); setDocumentPage(undefined); setDocsId('')
           setDocsConsent(false)
           folderTokens.current.clear(); documentTokens.current.clear(); revisionTokens.current.clear()
-          autoInbox.current.reset(); autoUploadPaused.current = false
+          autoInbox.current.reset(); setHistoryGap(false); autoUploadPaused.current = false
           base.current = null; peer.current = crypto.randomUUID()
           await persistSetup()
           if (current === epoch.current) { setMessage(copy.saved); await onApplied() }
@@ -375,7 +377,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
           setFolderPage(undefined); setDocumentPage(undefined); setPageToken(undefined); setDocsId('')
           setDocsConsent(false); folderTokens.current.clear(); documentTokens.current.clear(); revisionTokens.current.clear()
           base.current = null; peer.current = crypto.randomUUID()
-          autoInbox.current.reset(); autoUploadPaused.current = false
+          autoInbox.current.reset(); setHistoryGap(false); autoUploadPaused.current = false
           setMessage(copy.removed)
           })
         }}>{t('collaborationUi.disconnect')}</button> : null}
@@ -430,10 +432,14 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
           try {
             writeAutoSyncEnabled(localStorage, autoKey, enabled)
             autoEnabledRef.current = enabled
-            if (enabled) autoUploadPaused.current = false
+            if (enabled) {
+              autoUploadPaused.current = false
+              if (autoInbox.current.missingHistory) { autoInbox.current.reset(); setHistoryGap(false) }
+            }
             setAutoChoice({ key: autoKey, enabled })
           } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)) }
         }} />{copy.autoSyncLabel}</label>
+        {historyGap && <p role="alert">Automatic transfers paused because the last known revision is missing from this page. Review the history, then turn auto-sync off and on to start from the latest revision.</p>}
         {autoEnabled && <SyncMonitor monitor={polling.monitor} />}
         {polling.status && <p role="status">{polling.status}</p>}{polling.error && <p role="alert">{polling.error}</p>}
         <details className="collaboration-guidance"><summary>{t('collaborationUi.autoLimits')}</summary><p>{t('collaborationUi.autoLimitsText')}</p></details>
