@@ -30,6 +30,8 @@ Los registros JSON de Drive y los registros opacos de Google Docs transportan re
 
 Los documentos normales de Google se exploran dentro de la carpeta seleccionada. Su conversión a texto es un flujo independiente, con aviso explícito de pérdida de formato y revisión del contenido. Exportar crea un documento nuevo, en lugar de reemplazar un documento enriquecido existente. Los archivos multimedia no se replican con estos registros Markdown. Consulte formatos, conflictos y límites de sondeo en el [contrato de colaboración](../validation/COLLABORATION_COMPLETION.md).
 
+Drive, Docs y Overleaf guardan intervalos independientes. El valor inicial es de 10 segundos. Elija 1, 2 o 5 segundos para comprobar más a menudo, o hasta 5 minutos para reducir las solicitudes. La actividad muestra hasta diez eventos de cambios guardados, sin cursores en directo.
+
 Para escribir en equipo, selecciona el documento compartido, revisa la última versión y elige una pestaña. Escribe y confirma el párrafo nuevo. Si alguien modifica el documento antes, actualiza la vista y revisa el final del texto. El borrador se conserva en el panel.
 
 ## Planificar con Calendar y Tasks

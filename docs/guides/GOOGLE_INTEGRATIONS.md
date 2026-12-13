@@ -66,6 +66,8 @@ history separate. Export creates a new document and leaves the original intact. 
 For transport formats, conflict handling and polling limits, see the
 [collaboration contract](../validation/COLLABORATION_COMPLETION.md).
 
+Enable **Watch this Google Doc** to review saved changes while you write. Drive, Docs and Overleaf remember separate intervals. The default is 10 seconds. Choose 1, 2 or 5 seconds for faster checks or up to 5 minutes for fewer requests. Each check waits for the previous one to finish. Recent activity shows up to ten events and the last editor when available. It cannot show live cursors or every keystroke.
+
 To write with a co-author, select the shared document and open **Add text to a shared Google Doc**. Review the latest document, choose a tab, then enter and approve a paragraph. If someone edits first, refresh and check the ending before trying again. Your paragraph stays in the panel. This action only adds text to the end of the selected tab.
 
 ## Plan with Calendar and Tasks

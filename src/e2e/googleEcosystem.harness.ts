@@ -62,18 +62,29 @@ export function createGoogleEcosystemHarness() {
     if (cmd === 'collaboration_poll_start') {
       requireAccount('drive')
       if (body.expectedVaultId !== 'screenshot-vault') throw new Error('Vault changed before starting shared checks')
+      if (body.fileId) {
+        sessionStorage.setItem('e2e:docs-watch', String(body.fileId))
+        return reply({ lease_id: 'docs-fixture-lease', expires_at: new Date(Date.now() + 900_000).toISOString(), remaining_requests: 900 })
+      }
       sessionStorage.setItem('e2e:google-poll-lease', String(body.folderId))
-      return reply({ lease_id: 'google-fixture-lease', expires_at: new Date(Date.now() + 900_000).toISOString(), remaining_requests: 90 })
+      return reply({ lease_id: 'google-fixture-lease', expires_at: new Date(Date.now() + 900_000).toISOString(), remaining_requests: 900 })
     }
     if (cmd === 'collaboration_poll_read') {
       requireAccount('drive')
+      if (body.leaseId === 'docs-fixture-lease') {
+        const revision = sessionStorage.getItem('e2e:docs-revision')
+        return reply({
+          documentId: sessionStorage.getItem('e2e:docs-watch'), title: 'Team draft', revisionId: revision, lastDriveEditor: 'Alex',
+          tabs: [{ tabId: 't.1', title: 'Results', documentTab: { body: { content: [{ paragraph: { elements: [{ textRun: { content: 'Shared ending ' + revision } }] } }] } } }],
+        })
+      }
       if (body.expectedVaultId !== 'screenshot-vault' || sessionStorage.getItem('e2e:google-poll-lease') === null) throw new Error('Polling lease not active')
       // A stable historical listing: no newly created peer revisions and thus
       // no unrequested file saves or provider writes from this fixture.
       return reply({ files: [{ id: 'revision-1', name: 'Shared revision one' }] })
     }
     if (cmd === 'collaboration_poll_stop') {
-      sessionStorage.removeItem('e2e:google-poll-lease')
+      sessionStorage.removeItem(body.leaseId === 'docs-fixture-lease' ? 'e2e:docs-watch' : 'e2e:google-poll-lease')
       return reply(null)
     }
     if (cmd === 'collaboration_read' || cmd === 'collaboration_write') {

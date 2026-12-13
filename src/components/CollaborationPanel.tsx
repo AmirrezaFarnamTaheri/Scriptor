@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { collaborationAppend, collaborationConnect, collaborationDisconnect, collaborationList, collaborationRead, vaultReadNote, vaultSaveNote } from '../bridge/commands'
 import { hasUnresolvedSharedConflict, hasPossibleMergeMarkers, mergeSharedRevision, sharedRevisionBase, parseCollaborationMapping, finishPendingSharedRevision, preparePendingSharedRevision, pendingSharedRevisionKey, type SharedRevision } from '../lib/collaboration'
+import { SyncMonitor } from './SyncMonitor'
 import { DocsContribution } from './DocsContribution'
 import { UnifiedPanelShell } from './chrome/UnifiedPanelShell'
 import { collaborationReadDocs, collaborationCreateDocs, collaborationGenerateRevisionId } from '../bridge/commands/collaboration'
@@ -112,12 +113,14 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
           if (current !== epoch.current || !autoEnabledRef.current) return
           if (!saved) throw new Error('An unsaved editor draft prevented automatic import. Save it and review the incoming revision.')
           autoInbox.current.markHandled(row.id)
+          polling.monitor.record(`Applied a saved revision from ${record.peer_id}`)
           setMessage(`Incoming shared revision automatically applied from ${record.peer_id}.${remember(record.markdown)}`)
           await onApplied()
         } else {
           autoInbox.current.markHandled(row.id)
           autoInbox.current.blockForReview()
           setPreview({ record, ...merged, hash: local.metadata.content_hash, lineChanges: alignReviewedSource(local.markdown, record.markdown).summary })
+          polling.monitor.record(`${record.peer_id} shared changes that need review`)
           setMessage('Concurrent shared changes need a manual merge. Nothing was overwritten.')
           return
         }
@@ -267,6 +270,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
     }
     autoUploadPaused.current = false
     const warning = remember(record.markdown)
+    polling.monitor.record('You shared a saved revision')
     setMessage(t(automatic ? 'collaborationUi.autoShared' : 'collaborationUi.shared') + warning)
   }
 
@@ -430,6 +434,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
             setAutoChoice({ key: autoKey, enabled })
           } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)) }
         }} />{copy.autoSyncLabel}</label>
+        {autoEnabled && <SyncMonitor monitor={polling.monitor} />}
         {polling.status && <p role="status">{polling.status}</p>}{polling.error && <p role="alert">{polling.error}</p>}
         <details className="collaboration-guidance"><summary>{t('collaborationUi.autoLimits')}</summary><p>{t('collaborationUi.autoLimitsText')}</p></details>
       </section>
@@ -460,6 +465,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
           })
           if (!applied) throw new Error('The editor could not save its draft. Save it and review the incoming revision again.')
           if (current === epoch.current) {
+            polling.monitor.record(`Merged changes from ${preview.record.peer_id}`)
             const warning = remember(preview.markdown)
             autoInbox.current.releaseReview()
             setPreview(null); setMessage(`Reviewed merge saved.${warning}`); await onApplied()
@@ -473,7 +479,7 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
         <label>Google document ID<input value={docsId} disabled={busy || !!docsPreview} onChange={event => { setDocsId(event.target.value.trim()); setDocsPreview(null); setDocsConsent(false) }} autoComplete="off" /></label>
         {account && vaultId && folderId && docsId && <DocsContribution
           key={JSON.stringify([account, vaultId, folderId, docsId])} vaultId={vaultId} folderId={folderId}
-          fileId={docsId} busy={busy || !!preview || !!docsPreview} run={run} current={generation => generation === epoch.current} />}
+          fileId={docsId} account={account} busy={busy || !!preview || !!docsPreview} run={run} current={generation => generation === epoch.current} />}
         <button disabled={busy || !!preview || !!docsPreview || !folderId || !docsId || !path || !vaultId || !account} onClick={() => void run(async current => {
           // A Docs text copy has no verified common ancestor with Drive revision files.
           const translated = translateGoogleDoc(await collaborationReadDocs(vaultId!, folderId, docsId))

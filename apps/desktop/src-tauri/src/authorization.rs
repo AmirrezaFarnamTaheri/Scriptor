@@ -445,6 +445,20 @@ pub async fn authorize_sensitive_operation(
 
     let title = operation.title().to_string();
     let impact = match (operation, scope.as_deref()) {
+        (SensitiveOperation::GoogleDriveRead, Some(value))
+            if value.starts_with("drive:docs:poll:") =>
+        {
+            "Check the selected Google document for changes up to 900 times over 15 minutes. This does not allow writes."
+        }
+        (SensitiveOperation::GoogleDriveRead, Some(value))
+            if value.starts_with("drive:poll:")
+                || value.starts_with("drive:docs-records:poll:") =>
+        {
+            "Check the selected folder for shared revisions up to 900 times over 15 minutes. This does not allow writes."
+        }
+        (SensitiveOperation::GitPull, Some(value)) if value.starts_with("overleaf:watch:") => {
+            "Check this Overleaf project file up to 900 times over 15 minutes. Sharing still requires separate approval."
+        }
         (SensitiveOperation::GoogleDriveWrite, Some(value))
             if value.starts_with("drive:docs:add:") =>
         {

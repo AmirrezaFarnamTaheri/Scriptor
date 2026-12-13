@@ -629,13 +629,13 @@ fn check_plain_doc(
     token: &str,
     folder_id: &str,
     file_id: &str,
-) -> Result<(), String> {
+) -> Result<Value, String> {
     let metadata = bounded_json(
         client
             .get(format!("{API}/{file_id}"))
             .bearer_auth(token)
             .query(&[
-                ("fields", "parents,mimeType,trashed,appProperties"),
+                ("fields", "parents,mimeType,trashed,appProperties,lastModifyingUser(displayName),modifiedTime"),
                 ("supportsAllDrives", "true"),
             ])
             .send()
@@ -651,7 +651,7 @@ fn check_plain_doc(
     {
         return Err("Managed collaboration records must be opened from the revision list".into());
     }
-    Ok(())
+    Ok(metadata)
 }
 
 fn exchange(request: DriveRequest) -> Result<Value, String> {
@@ -743,8 +743,8 @@ fn exchange(request: DriveRequest) -> Result<Value, String> {
             Ok(json!({"documentId":file_id}))
         }
         DriveRequest::ReadDocs { folder_id, file_id } => {
-            check_plain_doc(&client, &token, &folder_id, &file_id)?;
-            bounded_json(
+            let metadata = check_plain_doc(&client, &token, &folder_id, &file_id)?;
+            let mut document = bounded_json(
                 client
                     .get(format!(
                         "https://docs.googleapis.com/v1/documents/{file_id}"
@@ -753,7 +753,22 @@ fn exchange(request: DriveRequest) -> Result<Value, String> {
                     .query(&[("includeTabsContent", "true")])
                     .send()
                     .map_err(|error| error.to_string())?,
-            )
+            )?;
+            let fields = document
+                .as_object_mut()
+                .ok_or("Invalid Google Docs response")?;
+            fields.insert(
+                "lastDriveEditor".into(),
+                metadata
+                    .pointer("/lastModifyingUser/displayName")
+                    .cloned()
+                    .unwrap_or(Value::Null),
+            );
+            fields.insert(
+                "lastDriveChange".into(),
+                metadata.get("modifiedTime").cloned().unwrap_or(Value::Null),
+            );
+            Ok(document)
         }
         DriveRequest::AppendDocs {
             folder_id,
@@ -1047,6 +1062,8 @@ fn validate_docs_metadata(metadata: &Value, folder_id: &str) -> Result<(), Strin
 }
 
 struct PollLease {
+    file_id: Option<String>,
+    account: Option<String>,
     vault_id: String,
     folder_id: String,
     deadline: Instant,
@@ -1071,20 +1088,29 @@ pub fn collaboration_poll_start(
     expected_vault_id: String,
     authorization_token: String,
     transport: Option<CollaborationTransport>,
+    file_id: Option<String>,
 ) -> Result<PollSession, String> {
     validate_id(&folder_id)?;
     let session = active_session(&state)?;
     if session.descriptor.id != expected_vault_id {
         return Err("Vault changed; reopen collaboration".into());
     }
+    let scope = if let Some(id) = file_id.as_deref() {
+        validate_id(id)?;
+        format!("drive:docs:poll:{folder_id}:{id}")
+    } else {
+        match transport.unwrap_or_default() {
+            CollaborationTransport::DriveJson => format!("drive:poll:{folder_id}"),
+            CollaborationTransport::GoogleDocs => format!("drive:docs-records:poll:{folder_id}"),
+        }
+    };
+    let account =
+        super::google_calendar::authorization_account_binding(SensitiveOperation::GoogleDriveRead)?;
     require_sensitive_operation(
         &state,
         &authorization_token,
         SensitiveOperation::GoogleDriveRead,
-        Some(&match transport.unwrap_or_default() {
-            CollaborationTransport::DriveJson => format!("drive:poll:{folder_id}"),
-            CollaborationTransport::GoogleDocs => format!("drive:docs-records:poll:{folder_id}"),
-        }),
+        Some(&scope),
         Some(&expected_vault_id),
     )?;
     let now = Instant::now();
@@ -1099,18 +1125,20 @@ pub fn collaboration_poll_start(
     leases.insert(
         lease_id.clone(),
         PollLease {
+            file_id,
+            account,
             vault_id: expected_vault_id,
             folder_id,
             deadline: now + Duration::from_secs(900),
             next_request: now,
-            remaining: 90,
+            remaining: 900,
             transport: transport.unwrap_or_default(),
         },
     );
     Ok(PollSession {
         lease_id,
         expires_at: (chrono::Utc::now() + chrono::Duration::minutes(15)).to_rfc3339(),
-        remaining_requests: 90,
+        remaining_requests: 900,
     })
 }
 
@@ -1126,44 +1154,63 @@ fn take_poll_request(
         return Err("Polling session ended. Start a new session explicitly.".into());
     }
     if lease.next_request > now {
-        return Err("Polling requests must be at least 10 seconds apart".into());
+        return Err("Polling requests must be at least one second apart".into());
     }
     lease.remaining -= 1;
-    lease.next_request = now + Duration::from_secs(10);
+    lease.next_request = now + Duration::from_secs(1);
     Ok(lease.folder_id.clone())
 }
 
 #[tauri::command]
-pub fn collaboration_poll_read(
-    state: tauri::State<AppState>,
+pub async fn collaboration_poll_read(
+    app: tauri::AppHandle,
     lease_id: String,
     expected_vault_id: String,
 ) -> Result<Value, String> {
-    validate_id(&lease_id)?;
-    let session = active_session(&state)?;
-    if session.descriptor.id != expected_vault_id {
-        return Err("Vault changed; polling stopped".into());
-    }
-    let (folder_id, transport) = {
-        let mut leases = POLL_LEASES
-            .lock()
-            .map_err(|_| "Polling session lock failed")?;
-        let lease = leases.get_mut(&lease_id).ok_or("Polling session ended")?;
-        (
-            take_poll_request(lease, &expected_vault_id, Instant::now())?,
-            lease.transport,
-        )
-    };
-    exchange(DriveRequest::List {
-        folder_id,
-        page_token: None,
-        transport: Some(transport),
+    // Keep the vault guard for the entire exchange without blocking the editor.
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let state = app.state::<AppState>();
+        validate_id(&lease_id)?;
+        let session = active_session(&state)?;
+        if session.descriptor.id != expected_vault_id {
+            return Err("Vault changed; polling stopped".into());
+        }
+        let operation = SensitiveOperation::GoogleDriveRead;
+        let account = super::google_calendar::authorization_account_binding(operation)?;
+        let (folder_id, transport, file_id) = {
+            let mut leases = POLL_LEASES
+                .lock()
+                .map_err(|_| "Polling session lock failed")?;
+            let lease = leases.get_mut(&lease_id).ok_or("Polling session ended")?;
+            if lease.account != account {
+                return Err("Google account changed. Start a new polling session.".into());
+            }
+            (
+                take_poll_request(lease, &expected_vault_id, Instant::now())?,
+                lease.transport,
+                lease.file_id.clone(),
+            )
+        };
+        if let Some(file_id) = file_id {
+            return exchange(DriveRequest::ReadDocs { folder_id, file_id });
+        }
+        exchange(DriveRequest::List {
+            folder_id,
+            page_token: None,
+            transport: Some(transport),
+        })
     })
+    .await
+    .map_err(|_| "Collaboration polling worker failed")?
 }
 
 #[tauri::command]
 pub fn collaboration_poll_stop(lease_id: String, expected_vault_id: String) -> Result<(), String> {
     validate_id(&lease_id)?;
+    if lease_id.starts_with("overleaf_") {
+        return super::overleaf::stop_watch(&lease_id, &expected_vault_id);
+    }
     let mut leases = POLL_LEASES
         .lock()
         .map_err(|_| "Polling session lock failed")?;
@@ -1373,6 +1420,8 @@ mod tests {
     fn polling_lease_is_vault_bound_rate_limited_and_finite() {
         let now = Instant::now();
         let mut lease = PollLease {
+            file_id: None,
+            account: None,
             vault_id: "vault-a".into(),
             folder_id: "folder".into(),
             deadline: now + Duration::from_secs(900),
@@ -1386,8 +1435,10 @@ mod tests {
             take_poll_request(&mut lease, "vault-a", now).unwrap(),
             "folder"
         );
-        assert!(take_poll_request(&mut lease, "vault-a", now + Duration::from_secs(9)).is_err());
-        assert!(take_poll_request(&mut lease, "vault-a", now + Duration::from_secs(10)).is_ok());
+        assert!(
+            take_poll_request(&mut lease, "vault-a", now + Duration::from_millis(999)).is_err()
+        );
+        assert!(take_poll_request(&mut lease, "vault-a", now + Duration::from_secs(1)).is_ok());
         assert!(take_poll_request(&mut lease, "vault-a", now + Duration::from_secs(60)).is_err());
         lease.remaining = 1;
         assert!(take_poll_request(&mut lease, "vault-a", now + Duration::from_secs(900)).is_err());

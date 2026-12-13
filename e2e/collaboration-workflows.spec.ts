@@ -198,3 +198,18 @@ test('keep local closes a shared review without writing either copy', async ({ p
   await revision.click()
   await expect(panel.locator('.collaboration-revision-provenance')).toBeVisible()
 })
+
+test('Drive interval can slow and resume polling without requesting a second lease', async ({ page }) => {
+  await page.clock.install()
+  const panel = await open(page)
+  await panel.getByLabel('Auto-sync this shared note').check()
+  await expect.poll(() => calls(page, 'collaboration_poll_read')).toHaveLength(1)
+  const frequency = panel.getByLabel('Check Drive every')
+  await frequency.selectOption('60')
+  await page.clock.fastForward(31_000)
+  expect(await calls(page, 'collaboration_poll_read')).toHaveLength(1)
+  await frequency.selectOption('5')
+  await page.clock.fastForward(100)
+  await expect.poll(() => calls(page, 'collaboration_poll_read')).toHaveLength(2)
+  expect(await calls(page, 'collaboration_poll_start')).toHaveLength(1)
+})

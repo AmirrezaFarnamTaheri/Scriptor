@@ -1,3 +1,4 @@
+import { createOverleafBaseline } from '../lib/overleaf'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { sourceFileCreate, sourceFileRead, sourceFileSave } from '../bridge/commands/source_files'
 import { SOURCE_FILE_LIMIT, sourceLanguage, type SourceDocument } from '../lib/sourceFile'
@@ -33,6 +34,8 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
   const [status, setStatus] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
   const [compileConfirmed, setCompileConfirmed] = useState(false)
+  // Keep the last confirmed common copy when switching between review and background checks.
+  const [overleafBase] = useState(createOverleafBaseline)
   const [overleafOpen, setOverleafOpen] = useState(false)
   const [overleafPreferenceVersion, setOverleafPreferenceVersion] = useState(0)
   // An unconfirmed target is ephemeral UI state, not an authorized sync binding.
@@ -225,6 +228,7 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
 
     {document && !overleafOpen && /\.(tex|ltx|bib)$/i.test(document.path) && <OverleafBackgroundSync
       key={`${document.vault_id}:${document.path}`}
+      baseline={overleafBase}
       enabled={linkedOverleaf?.enabled ?? false}
       document={document}
       canTransfer={() => !current.current.dirty && !current.current.busy && !current.current.pending}
@@ -240,7 +244,7 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
       onStatus={setStatus}
     />}
 
-    {overleafOpen && document && <OverleafPanel document={document} onClose={() => setOverleafOpen(false)}
+    {overleafOpen && document && <OverleafPanel baseline={overleafBase} document={document} onClose={() => setOverleafOpen(false)}
       initialTarget={overleafDraftTarget?.vaultId === document.vault_id && overleafDraftTarget.path === document.path
         ? { project: overleafDraftTarget.project, remotePath: overleafDraftTarget.remotePath } : null}
       onDraftTargetChange={(project, remotePath) => setOverleafDraftTarget({

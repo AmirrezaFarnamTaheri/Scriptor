@@ -1,4 +1,5 @@
 import { parseGoogleAccountEmail } from '../../lib/googleResourceContracts.ts'
+import { MAX_POLL_REQUESTS } from '../../lib/collaborationPolling.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { requireNative } from '../native.ts'
 import { authorizeSensitiveOperation } from './authorization.ts'
@@ -95,16 +96,19 @@ export function parseDriveListing(value: unknown): { files: Array<{ id: string; 
   return { files, nextPageToken: result.nextPageToken as string | undefined }
 }
 export interface CollaborationPollSession { lease_id: string; expires_at: string; remaining_requests: number }
-export async function collaborationPollStart(folderId: string, expectedVaultId: string, transport: CollaborationTransport = 'drive_json'): Promise<CollaborationPollSession> {
+export async function collaborationPollStart(folderId: string, expectedVaultId: string, transport: CollaborationTransport = 'drive_json', fileId?: string): Promise<CollaborationPollSession> {
   requireNative()
-  const authorizationToken = await authorizeSensitiveOperation('google_drive_read', transport === 'google_docs' ? `drive:docs-records:poll:${folderId}` : `drive:poll:${folderId}`)
-  const session = await invoke<CollaborationPollSession>('collaboration_poll_start', { folderId, expectedVaultId, authorizationToken, transport })
-  if (!session || !/^[A-Za-z0-9_-]{1,200}$/.test(session.lease_id) || !Number.isFinite(Date.parse(session.expires_at)) || session.remaining_requests !== 90) throw new Error('Invalid polling session')
+  const authorizationToken = await authorizeSensitiveOperation('google_drive_read', fileId ? `drive:docs:poll:${folderId}:${fileId}` : transport === 'google_docs' ? `drive:docs-records:poll:${folderId}` : `drive:poll:${folderId}`)
+  const session = await invoke<CollaborationPollSession>('collaboration_poll_start', { folderId, expectedVaultId, authorizationToken, transport, fileId })
+  if (!session || !/^[A-Za-z0-9_-]{1,200}$/.test(session.lease_id) || !Number.isFinite(Date.parse(session.expires_at)) || session.remaining_requests !== MAX_POLL_REQUESTS) throw new Error('Invalid polling session')
   return session
 }
-export async function collaborationPollRead(leaseId: string, expectedVaultId: string) {
+export async function collaborationPollSnapshot(leaseId: string, expectedVaultId: string): Promise<unknown> {
   requireNative()
-  return parseDriveListing(await invoke('collaboration_poll_read', { leaseId, expectedVaultId }))
+  return invoke('collaboration_poll_read', { leaseId, expectedVaultId })
+}
+export async function collaborationPollRead(leaseId: string, expectedVaultId: string) {
+  return parseDriveListing(await collaborationPollSnapshot(leaseId, expectedVaultId))
 }
 export async function collaborationPollStop(leaseId: string, expectedVaultId: string): Promise<void> {
   requireNative()

@@ -32,6 +32,8 @@ Drive-JSON-Datensätze und opake Google-Docs-Datensätze enthalten unveränderli
 
 Normale Google-Dokumente können im ausgewählten Ordner durchsucht werden. Die Textkonvertierung ist ein separater Ablauf mit ausdrücklicher Warnung vor Formatverlust und Inhaltsprüfung. Ein Export erstellt ein neues Dokument, statt ein bestehendes Rich-Text-Dokument zu ersetzen. Mediendateien werden mit diesen Markdown-Datensätzen nicht repliziert. Transportformate, Konfliktbehandlung und Abfragelimits beschreibt der [Zusammenarbeitsvertrag](../validation/COLLABORATION_COMPLETION.md).
 
+Drive, Docs und Overleaf speichern das Prüfintervall getrennt. Standard sind 10 Sekunden. Für schnellere Prüfungen stehen 1, 2 oder 5 Sekunden zur Wahl, für weniger Anfragen bis zu 5 Minuten. Die letzten zehn Ereignisse beziehen sich auf gespeicherte Änderungen. Live-Cursor werden nicht angezeigt.
+
 Um gemeinsam zu schreiben, das geteilte Dokument auswählen, die aktuelle Fassung prüfen und einen Tab wählen. Den neuen Absatz eingeben und bestätigen. Wenn jemand zuvor etwas ändert, die Ansicht aktualisieren und das Ende des Texts erneut prüfen. Der Entwurf bleibt im Fenster.
 
 ## Mit Calendar und Tasks planen

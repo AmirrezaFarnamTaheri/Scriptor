@@ -86,5 +86,6 @@ export function docsContributionTarget(value: unknown, fileId: string) {
   }
   visit(document.tabs, 0)
   if (!tabs.length) throw new Error('Select a Google document with an editable tab.')
-  return { revision, tabs, title: typeof document.title === 'string' ? document.title : fileId }
+  const editor = typeof document.lastDriveEditor === 'string' ? document.lastDriveEditor.trim().slice(0, 100) : ''
+  return { revision, tabs, editor, title: typeof document.title === 'string' ? document.title : fileId }
 }

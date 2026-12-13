@@ -371,7 +371,9 @@ pub(crate) fn authorization_account_binding(
         SensitiveOperation::GoogleGmailWrite | SensitiveOperation::GoogleGmailSend => {
             GMAIL_TOKEN_KEYCHAIN_ACCOUNT
         }
-        SensitiveOperation::GoogleDriveWrite => DRIVE_TOKEN_KEYCHAIN_ACCOUNT,
+        SensitiveOperation::GoogleDriveWrite | SensitiveOperation::GoogleDriveRead => {
+            DRIVE_TOKEN_KEYCHAIN_ACCOUNT
+        }
         _ => return Ok(None),
     };
     let tokens = require_tokens(keychain_account)?;

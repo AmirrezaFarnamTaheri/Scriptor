@@ -4,7 +4,7 @@ These capabilities remain experimental and explicitly opted in. No live account,
 
 ## Polling
 
-Automatic checks require explicit opt-in for the account, vault, folder, transport and open note. The native authorization covers a finite lease of up to 90 requests over 15 minutes, at least 10 seconds apart. A visible panel can request another lease when the previous one ends. Each new lease still requires native authorization.
+Automatic checks require explicit opt-in for the account, vault, folder, transport and open note. The native authorization covers a finite lease of up to 900 checks over 15 minutes, at least one second apart. Drive, Docs and Overleaf each remember an independent interval (1, 2, 5, 10, 15, 30, 60, 120 or 300 seconds). The default is 10 seconds. Each interval starts after the previous check finishes. Network delays, throttling and failures can extend it. A visible panel can request another lease when the previous one ends. Each new lease still requires native authorization.
 
 The first complete listing establishes a baseline. A partial listing requires manual pagination. For later revisions, a matching known ancestor and unchanged local copy permit a guarded fast-forward. A saved local change can be shared as an immutable Drive JSON revision. Concurrent edits or an unknown base require review. Keeping the local version dismisses the proposal without writing either copy. A reviewer can reopen the revision from the list.
 

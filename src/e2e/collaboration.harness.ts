@@ -15,7 +15,7 @@ export function createCollaborationHarness() {
       case 'collaboration_get_account': return reply('collaboration@example.invalid')
       case 'collaboration_poll_start': {
         stopped = false
-        const session = { lease_id: 'poll-session', expires_at: new Date(Date.now() + 900_000).toISOString(), remaining_requests: 90 }
+        const session = { lease_id: 'poll-session', expires_at: new Date(Date.now() + 900_000).toISOString(), remaining_requests: 900 }
         return sessionStorage.getItem('e2e:poll-start-delay') === '1'
           ? reply(new Promise(resolve => setTimeout(() => resolve(session), 5000)))
           : reply(session)

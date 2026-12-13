@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { collaborationPollRead, collaborationPollStart, collaborationPollStop } from '../bridge/commands/collaboration'
+import { useSyncMonitor } from './useSyncMonitor'
+import { collaborationPollSnapshot, collaborationPollRead, collaborationPollStart, collaborationPollStop } from '../bridge/commands/collaboration'
 import type { CollaborationTransport } from '../bridge/commands/collaboration'
 import { MAX_POLL_REQUESTS, pollingDelay } from '../lib/collaborationPolling'
 
 type Listing = Awaited<ReturnType<typeof collaborationPollRead>>
 /** A visible panel owns a finite native lease; stopping invalidates late results. */
-export function useCollaborationPolling(folderId: string, vaultId: string | null, path: string | null, transport: CollaborationTransport, onListing: (listing: Listing) => void, autoStart = false, accountScope = '') {
+export function useCollaborationPolling(folderId: string, vaultId: string | null, path: string | null, transport: CollaborationTransport, onListing: (listing: Listing) => void, autoStart = false, accountScope = '', doc?: { id: string; receive: (snapshot: unknown) => void }) {
+  const fileId = doc?.id
+  const monitor = useSyncMonitor(fileId ? 'Docs' : 'Drive', JSON.stringify([vaultId, folderId, accountScope, transport, path, fileId]))
+  const { cancel, record, schedule } = monitor
+  const seconds = useRef(monitor.seconds)
+  useEffect(() => { seconds.current = monitor.seconds }, [monitor.seconds])
+  const docReceiver = useRef(doc?.receive)
+  useEffect(() => { docReceiver.current = doc?.receive }, [doc?.receive])
   const [active, setActive] = useState(false)
   const [starting, setStarting] = useState(false)
   const [status, setStatus] = useState('')
@@ -24,10 +32,11 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
     const current = ++generation.current
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
+    cancel()
     const previous = lease.current
     lease.current = null
     if (previous) void collaborationPollStop(previous.id, previous.vaultId).catch(reason => { if (current === generation.current) setError(`Polling stopped locally, but native cleanup failed: ${String(reason)}`) })
-  }, [])
+  }, [cancel])
   const stop = useCallback(() => {
     release(); setActive(false); setStarting(pending.current)
     setStatus(pending.current ? 'Automatic checks were cancelled. Waiting for the submitted authorization to finish before another session can start.' : 'Automatic checks stopped.')
@@ -42,14 +51,14 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
     }
     document.addEventListener('visibilitychange', hidden)
     return () => { release(); document.removeEventListener('visibilitychange', hidden) }
-  }, [folderId, vaultId, path, transport, accountScope, stop, release])
+  }, [folderId, vaultId, path, transport, accountScope, fileId, stop, release])
   const start = useCallback(async () => {
     if (!accountScope.trim() || !folderId || !vaultId || !path || document.hidden || pending.current || lease.current) return
     pending.current = true
     const current = ++generation.current
     setStarting(true); setError('')
     try {
-      const session = await collaborationPollStart(folderId, vaultId, transport)
+      const session = await collaborationPollStart(folderId, vaultId, transport, fileId)
       if (current !== generation.current) { await collaborationPollStop(session.lease_id, vaultId); return }
       lease.current = { id: session.lease_id, vaultId }
       setActive(true); setStarting(false)
@@ -66,17 +75,24 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
         }
         requests++
         try {
-          const listing = await collaborationPollRead(session.lease_id, vaultId)
-          if (current !== generation.current) return
-          failures = 0; setError(''); receive.current(listing)
-          setStatus(`Checked shared revisions. ${MAX_POLL_REQUESTS - requests} checks remain; session ends at ${new Date(session.expires_at).toLocaleTimeString()}. Conflicting changes require review.`)
+          if (fileId) {
+            const snapshot = await collaborationPollSnapshot(session.lease_id, vaultId)
+            if (current !== generation.current) return
+            docReceiver.current?.(snapshot)
+          } else {
+            const listing = await collaborationPollRead(session.lease_id, vaultId)
+            if (current !== generation.current) return
+            receive.current(listing)
+          }
+          failures = 0; setError(''); record()
+          setStatus(fileId ? 'Watching this document for saved changes.' : `Checked shared revisions. ${MAX_POLL_REQUESTS - requests} checks remain; session ends at ${new Date(session.expires_at).toLocaleTimeString()}. Conflicting changes require review.`)
         } catch (reason) {
           if (current !== generation.current) return
           failures++; setError(`Shared revisions could not be checked: ${String(reason)}`)
           if (failures >= 3) { stop(); setStatus('Polling stopped after three consecutive failures. Check the connection and start a new session explicitly.'); return }
-          setStatus(`Check failed; next attempt in ${pollingDelay(failures) / 1000} seconds.`)
+          setStatus(`Check failed; next attempt in ${pollingDelay(failures, seconds.current) / 1000} seconds.`)
         }
-        if (current === generation.current) timer.current = setTimeout(() => { void tick() }, pollingDelay(failures))
+        if (current === generation.current) schedule(() => { void tick() }, failures)
       }
       void tick()
     } catch (reason) { if (current === generation.current) { setError(String(reason)); setStarting(false) } }
@@ -93,7 +109,7 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
         })
       }
     }
-  }, [folderId, vaultId, path, transport, accountScope, stop, release])
+  }, [folderId, vaultId, path, transport, accountScope, fileId, stop, release, record, schedule])
   useEffect(() => { startRef.current = start }, [start])
   useEffect(() => { autoEnabledRef.current = autoStart }, [autoStart])
   useEffect(() => {
@@ -102,5 +118,5 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
     void Promise.resolve().then(() => { if (live) void start() })
     return () => { live = false }
   }, [autoStart, folderId, vaultId, path, transport, accountScope, start])
-  return { active, starting, status, error, start, stop }
+  return { active, starting, status, error, start, stop, monitor }
 }

@@ -1,16 +1,20 @@
+import { type OverleafBaseline } from '../lib/overleaf'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { alignReviewedSource, sourceLineEndingStyle } from '../lib/reviewDiff'
-import { overleafRead, overleafPush } from '../bridge/commands/overleaf'
+import { SyncMonitor } from './SyncMonitor'
+import { useSyncMonitor } from '../hooks/useSyncMonitor'
+import { overleafRead, overleafPush, watchOverleafFile } from '../bridge/commands/overleaf'
 import { sourceFileRead, sourceFileSave } from '../bridge/commands/source_files'
 import { type SourceDocument } from '../lib/sourceFile'
-import { type OverleafSnapshot, overleafProjectId, overleafFilePath } from '../lib/overleaf'
+import { projectRevision, type OverleafSnapshot, overleafProjectId, overleafFilePath } from '../lib/overleaf'
 import { autoSyncPreferenceKey, browserAutoSyncEnabled, writeAutoSyncEnabled, decideAutoSync } from '../lib/autoSyncPreference'
 import { overleafBindingKey, readOverleafBinding, saveOverleafBinding, forgetOverleafBinding } from '../lib/overleafBinding'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
 import '../styles/components/overleaf.css'
 export interface OverleafPanelProps {
+  baseline: OverleafBaseline
   document: SourceDocument
   onClose: () => void
   onApplied: (document: SourceDocument, keepWatching?: boolean) => void
@@ -19,7 +23,7 @@ export interface OverleafPanelProps {
 }
 const previewPrompt = 'Fetch a remote preview to compare it with the saved local source.'
 
-export function OverleafPanel({ document, onClose, onApplied, initialTarget, onDraftTargetChange }: OverleafPanelProps) {
+export function OverleafPanel({ baseline, document, onClose, onApplied, initialTarget, onDraftTargetChange }: OverleafPanelProps) {
   const bindingKey = useMemo(() => {
     try { return overleafBindingKey(document.vault_id, document.path) }
     catch { return null }
@@ -33,7 +37,6 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
   const [error, setError] = useState<string | null>(null)
   const [previousShare, setPreviousShare] = useState<string | null>(null)
   const dialog = useRef<HTMLDivElement>(null); const generation = useRef(0); const pending = useRef(false)
-  const baseline = useRef<{ key: string; content: string } | null>(null)
   const reviewEdited = useRef(false)
   // The remote head, remote hash and local text the user last saw. A background
   // check withdraws consent only when one of them changes; an unchanged poll must
@@ -52,6 +55,10 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
       return { projectId, key: autoSyncPreferenceKey('overleaf', document.vault_id, projectId, remotePath, document.path) }
     } catch { return null }
   }, [project, remotePath, document.vault_id, document.path])
+  const monitor = useSyncMonitor('Overleaf', autoTarget?.key ?? '')
+  const { schedule: scheduleCheck, cancel: cancelCheck, record } = monitor
+  const applied = useRef(onApplied)
+  useEffect(() => { applied.current = onApplied }, [onApplied])
   const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : browserAutoSyncEnabled(autoTarget.key)))
   const [refreshGeneration, setRefreshGeneration] = useState(0)
   const autoEnabledRef = useRef(autoEnabled)
@@ -98,7 +105,7 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
   }
   const changeTarget = () => {
     generation.current++
-    baseline.current = null
+    baseline.clear()
     lastSeen.current = null
     reviewEdited.current = false
     setSnapshot(null)
@@ -114,9 +121,11 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
     if (current !== generation.current) return
     const result = await overleafRead(document.vault_id, project, remotePath)
     if (current !== generation.current) return
+    record('Fetched ' + projectRevision(result))
     setSnapshot(result); sawSame(result, local.content)
     if (bindingKey && autoTarget) { try { saveOverleafBinding(localStorage, bindingKey, autoTarget.projectId, remotePath) } catch { /* Keep a working session even when preference storage is full. */ } }
-    baseline.current = autoTarget && result.content === local.content ? { key: autoTarget.key, content: local.content } : null
+    if (autoTarget && result.content === local.content) baseline.set(autoTarget.key, local.content)
+    else baseline.clear()
     if (!reviewEdited.current) setReviewed(result.content ?? local.content)
     if (autoEnabled) setRefreshGeneration(value => value + 1)
     setAccepted(false)
@@ -125,24 +134,27 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
   })
   useEffect(() => {
     if (!autoEnabled || !autoTarget) return
+    const watch = watchOverleafFile(document.vault_id, project, remotePath)
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | null = null
     const epoch = generation.current
     const current = () => !stopped && autoEnabledRef.current && epoch === generation.current
-    const schedule = (delay: number) => { if (current()) timer = setTimeout(() => { void tick() }, delay) }
+    const schedule = () => { if (current()) scheduleCheck(() => { void tick() }) }
     const tick = async () => {
       if (!current()) return
-      if (window.document.hidden || pending.current) { schedule(30_000); return }
+      if (window.document.hidden || pending.current) { schedule(); return }
       pending.current = true
       try {
         const local = await sourceFileRead(document.vault_id, document.path)
         if (!current()) return
-        const remote = await overleafRead(document.vault_id, project, remotePath)
+        const remote = await watch.read()
         if (!current()) return
         if (bindingKey) { try { saveOverleafBinding(localStorage, bindingKey, autoTarget.projectId, remotePath) } catch { /* Sync remains available even when optional link storage fails. */ } }
-        const common = baseline.current?.key === autoTarget.key ? baseline.current.content : null
+        const common = baseline.read(autoTarget.key)
         const direction = decideAutoSync(common, local.content, remote.content)
+        const previousHead = lastSeen.current?.head
         const unchanged = sawSame(remote, local.content)
+        record(previousHead && previousHead !== remote.head ? projectRevision(remote) : undefined)
         if (reviewEdited.current) {
           if (unchanged) return
           setSnapshot(remote); setAccepted(false)
@@ -150,7 +162,7 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
           return
         }
         if (direction === 'equal') {
-          baseline.current = { key: autoTarget.key, content: local.content }
+          baseline.set(autoTarget.key, local.content)
           setSnapshot(remote)
           if (!unchanged) { setReviewed(local.content); setAccepted(false) }
           setStatus('Auto-sync active: the saved local and Overleaf copies match.')
@@ -158,16 +170,18 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
           if (!current()) return
           const updated = await sourceFileSave(local, remote.content)
           if (!current()) return
-          baseline.current = { key: autoTarget.key, content: remote.content }
+          baseline.set(autoTarget.key, remote.content)
           setSnapshot(remote); setReviewed(remote.content); setAccepted(false); sawSame(remote, remote.content)
           setStatus('Auto-sync imported an unchanged-base update from Overleaf.')
-          onApplied(updated, true)
+          record('Imported a co-author update from ' + remote.head.slice(0, 10))
+          applied.current(updated, true)
         } else if (direction === 'push' && remote.content !== null) {
           if (!current()) return
           const result = await overleafPush(document.vault_id, project, remotePath, local.content, remote)
           if (!current()) return
-          baseline.current = { key: autoTarget.key, content: local.content }
+          baseline.set(autoTarget.key, local.content)
           setSnapshot(result); setReviewed(local.content); setAccepted(false); sawSame(result, local.content)
+          record('Shared saved changes in ' + result.head.slice(0, 10))
           setStatus('Auto-sync shared saved local changes with Overleaf.')
         } else {
           if (unchanged) return
@@ -183,23 +197,25 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
         }
       } finally {
         pending.current = false
-        if (current()) schedule(30_000)
+        if (current()) schedule()
       }
     }
     const resumed = () => {
       if (!window.document.hidden && current()) {
         if (timer) clearTimeout(timer)
-        schedule(1_000)
+        schedule()
       }
     }
     window.document.addEventListener('visibilitychange', resumed)
-    schedule(1_000)
+    timer = setTimeout(() => { void tick() }, 1_000)
     return () => {
       stopped = true
+      watch.stop()
+      cancelCheck()
       if (timer) clearTimeout(timer)
       window.document.removeEventListener('visibilitychange', resumed)
     }
-  }, [refreshGeneration, autoEnabled, autoTarget, bindingKey, document.vault_id, document.path, project, remotePath, onApplied])
+  }, [baseline, refreshGeneration, autoEnabled, autoTarget, bindingKey, document.vault_id, document.path, project, remotePath, record, scheduleCheck, cancelCheck])
   const comparison = useMemo(() => snapshot ? alignReviewedSource(document.content, snapshot.content ?? '') : null, [document.content, snapshot])
   const localEndings = useMemo(() => sourceLineEndingStyle(document.content), [document.content])
   const remoteEndings = useMemo(() => snapshot?.content == null ? null : sourceLineEndingStyle(snapshot.content), [snapshot])
@@ -244,7 +260,8 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
         if (!enabled) setStatus('Overleaf auto-sync is off for this project file. Manual review and sharing remain available.')
       } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)) }
     }} />Auto-sync with Overleaf</label>}
-    {autoTarget && <p className="health-subtitle">When enabled, checks every 30 seconds while the linked source is open. Each check may ask for approval. Saved changes can sync in either direction.</p>}
+    {(autoEnabled || monitor.events.length > 0) && <SyncMonitor monitor={monitor} />}
+    {autoTarget && <p className="health-subtitle">Checks saved changes while this file is open. Read access lasts up to 15 minutes. Sharing needs separate approval.</p>}
     {error && <div className="overleaf-operation-error" role="alert">
       <strong dir="auto">{error}</strong>
     </div>}
@@ -258,6 +275,7 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
     </details>}
     {snapshot && <>
       <h3 className="overleaf-step-heading">2. Compare and review changes</h3>
+      {snapshot.author && <small>Latest project commit by <bdi>{snapshot.author}</bdi></small>}
       <p className="overleaf-diff-legend">Aligned line review · {comparison?.summary.added ?? 0} added · {comparison?.summary.removed ?? 0} removed · {comparison?.summary.changed ?? 0} changed. Local content check <code>{document.content_hash.slice(0, 10)}</code> · Remote revision <code>{snapshot.head.slice(0, 10)}</code>. {comparison?.simplified ? 'Large comparison: simplified alignment; review both full copies before sharing.' : null}</p>
       {remoteEndings && localEndings !== 'none' && remoteEndings !== 'none' && localEndings !== remoteEndings ? <p className="overleaf-diff-legend" role="note">Line-ending formats differ: saved source uses {localEndings}, remote source uses {remoteEndings}. Line counts describe visible text; preserving the chosen source formatting requires checking the exact source.</p> : null}
       <div className="overleaf-comparison">
@@ -274,6 +292,9 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
         if (current !== generation.current) return
         const updated = await sourceFileSave(local, reviewed)
         if (current !== generation.current) return
+        record('Applied reviewed changes locally')
+        if (autoTarget && snapshot.content === reviewed) baseline.set(autoTarget.key, reviewed)
+        else baseline.clear()
         setStatus('Reviewed source saved locally. Remote source remains unchanged.'); onApplied(updated)
       }, 'local')} aria-label="Apply reviewed source locally"><span className="overleaf-action-full">Apply reviewed source locally</span><span className="overleaf-action-compact" aria-hidden="true">Save locally</span></button>
       <button type="button" disabled={busy || !accepted} onClick={() => void run(async () => {
@@ -282,7 +303,9 @@ export function OverleafPanel({ document, onClose, onApplied, initialTarget, onD
         if (current !== generation.current) return
         const result = await overleafPush(document.vault_id, project, remotePath, reviewed, snapshot)
         if (current !== generation.current) return
-        baseline.current = autoTarget && result.content === document.content ? { key: autoTarget.key, content: document.content } : null
+        if (autoTarget && result.content === document.content) baseline.set(autoTarget.key, document.content)
+        else baseline.clear()
+        record('You shared revision ' + result.head.slice(0, 10))
         reviewEdited.current = false
         setSnapshot(result); sawSame(result, document.content); setAccepted(false); setPreviousShare(new Date().toLocaleString()); setStatus('Reviewed source shared with Overleaf. Local source remains unchanged.')
       }, 'share')} aria-label="Share reviewed source with Overleaf"><span className="overleaf-action-full">Share reviewed source with Overleaf</span><span className="overleaf-action-compact" aria-hidden="true">Share with Overleaf</span></button>

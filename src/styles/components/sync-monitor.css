@@ -1,0 +1,7 @@
+.sync-monitor { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.sync-monitor label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sync-monitor label select { width: auto; max-width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--ink); background: var(--bg); }
+.sync-monitor summary { cursor: pointer; padding-block: 8px; }
+.sync-monitor ol { padding-inline-start: 1.4em; margin: 0; max-height: 12rem; overflow: auto; }
+.sync-monitor li { margin-block: 6px; }
+.sync-monitor time { font-variant-numeric: tabular-nums; }
