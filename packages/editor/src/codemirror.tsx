@@ -1,3 +1,4 @@
+import { liveSelectionField, setLiveSelections } from './live-selections.ts'
 import { autocompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language'
@@ -178,6 +179,7 @@ class CodeMirrorAdapter implements EditorAdapter {
           backgroundColor: 'var(--primary-soft) !important',
         },
       }),
+      liveSelectionField,
       collaborationReadOnlyCompartment.of(EditorState.readOnly.of(Boolean(options.readOnly))),
       EditorState.changeFilter.of(tr =>
         !tr.docChanged || this.applyingRemote || !this.collaborationReadOnly,
@@ -261,6 +263,10 @@ class CodeMirrorAdapter implements EditorAdapter {
     this.collaborationError = binding.onError
     const connection = binding.connect({
       getValue: () => this.getValue(),
+      selection: () => this.view.state.selection.main,
+      showSelections: ranges => {
+        if (!this.destroyed) this.view.dispatch({ effects: setLiveSelections.of(ranges) })
+      },
       setReadOnly: (value) => {
         this.collaborationReadOnly = value
         // A CodeMirror view must not dispatch during its own update listener.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { collaborationAppend, collaborationConnect, collaborationDisconnect, collaborationList, collaborationRead, vaultReadNote, vaultSaveNote } from '../bridge/commands'
 import { hasUnresolvedSharedConflict, hasPossibleMergeMarkers, mergeSharedRevision, sharedRevisionBase, parseCollaborationMapping, finishPendingSharedRevision, preparePendingSharedRevision, pendingSharedRevisionKey, type SharedRevision } from '../lib/collaboration'
 import { SyncMonitor } from './SyncMonitor'
@@ -20,7 +20,10 @@ import { getGoogleOAuthClientId, hasPackagedGoogleOAuthClient } from '../lib/goo
 import type { VaultConfig } from '../types/vault'
 import { CollaborationResources } from './CollaborationResources'
 
+const LiveWriting = lazy(() => import('./LiveWriting'))
+
 export interface CollaborationPanelProps {
+  claim: import('./LiveWriting').ClaimNote
   path: string | null
   vaultId: string | null
   googleConfig?: VaultConfig['calendar_sync']
@@ -30,7 +33,8 @@ export interface CollaborationPanelProps {
 }
 
 /** Every remote transfer is authorized by the native broker; previews never write notes. */
-export default function CollaborationPanel({ path, vaultId, googleConfig, onClose, onApplied, runSourceNoteMutation }: CollaborationPanelProps) {
+export default function CollaborationPanel({ claim, path, vaultId, googleConfig, onClose, onApplied, runSourceNoteMutation }: CollaborationPanelProps) {
+  const [live, setLive] = useState(false)
   const { locale, t } = useI18n()
   const copy = GOOGLE_COLLABORATION_COPY[locale]
   const [initial] = useState(() => {
@@ -322,8 +326,11 @@ export default function CollaborationPanel({ path, vaultId, googleConfig, onClos
     parseGoogleCollaborationSetup({ google_drive_folder_id: folderId, google_drive_transport: transport })
     await mutateVaultConfig(current => ({ ...current, calendar_sync: { ...DEFAULT_VAULT_CONFIG.calendar_sync!, ...current.calendar_sync, google_client_id: hasPackagedGoogleOAuthClient() ? (current.calendar_sync?.google_client_id ?? null) : (clientId.trim() || current.calendar_sync?.google_client_id || null), google_drive_folder_id: folderId || null, google_drive_transport: transport } }), vaultId)
   }
-  return <UnifiedPanelShell title="Drive collaboration" ariaLabel="Drive collaboration" helpTopic="integrations" onClose={onClose} wide>
+  return <UnifiedPanelShell title="Drive collaboration" ariaLabel="Drive collaboration" helpTopic="integrations" closeOnEscape={!live} onClose={onClose} wide>
     <div className="collaboration-panel">
+      <button type="button" disabled={!path || busy || autoEnabled || live || !!preview || !!docsPreview} onClick={() => setLive(true)}>Write together live</button>
+      {autoEnabled && <small>Turn off Drive auto-sync before joining a live writing room.</small>}
+      {live && <Suspense fallback={<p role="status">Opening live writing…</p>}><LiveWriting claim={claim} dismiss={() => setLive(false)} /></Suspense>}
       <p className="collaboration-next-step">{t(!account ? 'collaborationUi.signInHint' : !folderId ? 'collaborationUi.folderHint' : !path ? 'collaborationUi.noteHint' : preview ? 'collaborationUi.reviewHeading' : 'collaborationUi.syncHint')}</p>
       <details className="collaboration-guidance">
         <summary>How sharing works and where data is stored</summary>
