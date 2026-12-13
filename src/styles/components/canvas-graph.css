@@ -454,15 +454,23 @@
   .graph-controls {
     order: 3;
     width: 100%;
-    margin-left: 0;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    padding-bottom: 2px;
+    margin-inline: 0;
+    gap: 6px;
   }
 
-  .graph-controls button,
+  .graph-controls > *,
+  .graph-controls select,
+  .graph-controls input[type="range"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .graph-controls label {
-    flex: none;
+    flex: 1 1 auto;
+  }
+
+  .graph-controls select {
+    flex: 1;
   }
 }
 

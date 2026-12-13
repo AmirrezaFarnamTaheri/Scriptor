@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The graph now saves custom depths and fits phone screens. Saved searches and collections keep local drafts separate by vault. Shared preset writes detect changed or deleted files.
+
 - Connect external MCP clients from Plugins → AI agents. Eight tools read saved vault data. Switching access off blocks subsequent calls. Plugin tools follow the same vault permissions as their commands.
 - Drafts stay with their original vault and revision. Failed approvals appear in the audit trail.
 - Overleaf background sync pauses for unreviewed disk changes. Calendar stops polling after authorization expires. Drive and Docs respect a pause after repeated failures when the window regains focus.

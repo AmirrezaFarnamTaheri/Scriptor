@@ -290,7 +290,8 @@
     "closeGraph": "Close graph",
     "view": "View",
     "custom": "Custom",
-    "saveViews": "Save views",
+    "saveViews": "Save this view",
+    "presetError": "Could not read or save vault presets.",
     "legendAria": "Graph legend",
     "currentNote": "Current note",
     "findNotes": "Find a note",
@@ -1223,6 +1224,7 @@
     "docsCreate": "Create a new Google Doc with plain text"
   },
   "collectionsUi": {
+    "saved": "Saved to vault",
     "title": "Smart collections",
     "intro": "Save searches for notes you want to revisit. Refresh to find new matches.",
     "save": "Save groups to this vault",

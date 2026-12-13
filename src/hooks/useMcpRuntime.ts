@@ -117,7 +117,7 @@ export function useMcpRuntime(
       notesForTag: (tag, limit) => indexerNotesForTag(tag.replace(/^#/, '')).then((notes) =>
         limit && limit > 0 ? notes.slice(0, limit) : notes,
       ),
-      exportGraph: (focusPath, depth) => indexerGraph(focusPath, depth ?? 1),
+      exportGraph: (focusPath, depth) => indexerGraph(focusPath, depth ?? 1, vaultId),
       traverseGraph: (focusPath, depth) => indexerTraverseGraph(focusPath, depth ?? 2),
       listOrphans: () => indexerListOrphans(),
       listDeadEnds: () => indexerListDeadEnds(),

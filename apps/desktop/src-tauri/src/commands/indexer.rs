@@ -115,8 +115,10 @@ pub fn indexer_graph(
     state: tauri::State<AppState>,
     focus_path: Option<String>,
     depth: Option<u32>,
+    expected_vault_id: Option<String>,
 ) -> Result<GraphQueryOutput, String> {
     let session = require_graph_capability(&state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     if use_headless_engine(&state) {
         let json = bridge_graph(&state, focus_path, depth.unwrap_or(1))?;
         return parse_daemon_json(&json);
@@ -137,8 +139,10 @@ pub fn indexer_graph(
 pub fn indexer_execute_dql(
     state: tauri::State<AppState>,
     query: String,
+    expected_vault_id: Option<String>,
 ) -> Result<Vec<DqlResultRow>, String> {
     let session = active_session(&state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     execute_dql_query(&cache, &session, &query).map_err(|error| error.to_string())
 }

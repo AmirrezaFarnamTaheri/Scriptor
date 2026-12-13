@@ -290,7 +290,8 @@
     "closeGraph": "Graph schließen",
     "view": "Ansicht",
     "custom": "Benutzerdefiniert",
-    "saveViews": "Ansichten speichern",
+    "saveViews": "Ansicht speichern",
+    "presetError": "Vorlagen konnten nicht gelesen oder gespeichert werden.",
     "legendAria": "Graph-Legende",
     "currentNote": "Aktuelle Notiz",
     "findNotes": "Notiz suchen",
@@ -1223,6 +1224,7 @@
     "docsCreate": "Neues Google-Dokument mit Klartext erstellen"
   },
   "collectionsUi": {
+    "saved": "Im Tresor gespeichert",
     "title": "Gespeicherte Notizgruppen",
     "intro": "Suchen für häufig benötigte Notizen speichern. Aktualisieren zeigt neue Treffer.",
     "save": "Gruppen in diesem Tresor speichern",

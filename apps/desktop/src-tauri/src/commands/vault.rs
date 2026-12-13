@@ -516,6 +516,7 @@ pub fn vault_save_asset(
     relative_path: String,
     bytes: Vec<u8>,
     require_missing: Option<bool>,
+    expected_text: Option<String>,
     expected_vault_id: Option<String>,
 ) -> Result<String, String> {
     let session = active_session(&state)?;
@@ -525,6 +526,7 @@ pub fn vault_save_asset(
         &relative_path,
         &bytes,
         require_missing.unwrap_or(false),
+        expected_text.as_deref(),
     )
 }
 
@@ -610,8 +612,10 @@ pub fn vault_list_view_notes(
     filter_json: String,
     after_path: Option<String>,
     page_size: Option<usize>,
+    expected_vault_id: Option<String>,
 ) -> Result<Vec<ViewNoteHit>, String> {
     let session = active_session(&state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     match page_size {
         Some(size) => {

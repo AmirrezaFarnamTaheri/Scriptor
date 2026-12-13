@@ -101,6 +101,7 @@ export const KnowledgeWorkbench = memo(function KnowledgeWorkbench({
 
       {tab === 'views' ? (
         <SavedViewsPanel
+          key={vaultId}
           embedded
           vaultOpen={vaultOpen}
           vaultId={vaultId}
@@ -112,7 +113,7 @@ export const KnowledgeWorkbench = memo(function KnowledgeWorkbench({
       ) : null}
 
       {tab === 'collections' ? (
-        <SmartCollectionsPanel embedded vaultOpen={vaultOpen} vaultId={vaultId} onOpenNote={handleOpenNote} />
+        <SmartCollectionsPanel key={vaultId} embedded vaultOpen={vaultOpen} vaultId={vaultId} onOpenNote={handleOpenNote} />
       ) : null}
 
       {tab === 'tags' ? (

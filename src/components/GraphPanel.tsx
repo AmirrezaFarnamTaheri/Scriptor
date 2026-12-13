@@ -7,12 +7,11 @@ import GraphLayoutWorker from '../workers/graph-layout.worker.ts?worker'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { usePluginState } from '../context/PluginStateContext.tsx'
-import { loadVaultPresetJson, saveVaultPresetJson, VAULT_GRAPH_PRESETS_PATH } from '../lib/vaultPresets'
+import { useVaultPresets, VAULT_GRAPH_PRESETS_PATH } from '../lib/vaultPresets'
 import type { GraphQueryOutput } from '../types/vault'
 import { GraphCanvas, type CanvasNode } from './GraphCanvas'
 import { useI18n } from '../lib/i18n'
 import { expectArray, expectBoolean, expectNumber, expectRecord, expectString } from '../lib/runtimeSchema'
-import { readVersionedStorage, writeVersionedStorage } from '../lib/versionedStorage'
 import { seedGraphLayout } from '../lib/graphLayout'
 import { frameGraph } from '../lib/graphViewport'
 
@@ -23,8 +22,6 @@ interface GraphPreset {
   fullVault: boolean
 }
 
-const GRAPH_PRESETS_KEY = 'scriptor.graph.presets'
-
 const FOLDER_COLORS = ['#6366f1', '#0ea5e9', '#14b8a6', '#f59e0b', '#ef4444', '#a855f7', '#22c55e']
 
 function validateGraphPresets(value: unknown): GraphPreset[] {
@@ -34,20 +31,11 @@ function validateGraphPresets(value: unknown): GraphPreset[] {
     return {
       id: expectString(record, 'id', context),
       label: expectString(record, 'label', context),
-      depth: Math.max(1, Math.min(5, expectNumber(record, 'depth', context))),
+      depth: Math.max(1, Math.min(5, Math.round(expectNumber(record, 'depth', context)))),
       fullVault: expectBoolean(record, 'fullVault', context),
     }
   })
   return mergeGraphPresets(parsed)
-}
-
-function loadGraphPresets(): GraphPreset[] {
-  return readVersionedStorage({
-    key: GRAPH_PRESETS_KEY,
-    schemaVersion: 1,
-    fallback: defaultGraphPresets(),
-    validate: validateGraphPresets,
-  })
 }
 
 function defaultGraphPresets(): GraphPreset[] {
@@ -90,7 +78,8 @@ interface GraphPanelProps {
   onSelectNode: (path: string) => void
   onClose: () => void
   onDepthChange: (depth: number) => void
-  onRefresh: (fullVault: boolean) => void
+  onRefresh: () => void
+  onScopeChange: (fullVault: boolean) => void
   onOpenWorkbench?: () => void
   depth: number
   fullVault: boolean
@@ -152,6 +141,7 @@ export const GraphPanel = memo(function GraphPanel({
   onClose,
   onDepthChange,
   onRefresh,
+  onScopeChange,
   onOpenWorkbench,
   depth,
   fullVault,
@@ -164,7 +154,8 @@ export const GraphPanel = memo(function GraphPanel({
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null)
   const [graphSearch, setGraphSearch] = useState('')
   const [highlightConnectedOnly, setHighlightConnectedOnly] = useState(true)
-  const [presets, setPresets] = useState<GraphPreset[]>(() => loadGraphPresets())
+  const store = useVaultPresets(VAULT_GRAPH_PRESETS_PATH, vaultOpen ? vaultId : null, defaultGraphPresets, validateGraphPresets)
+  const presets = store.items
   const dialogRef = useRef<HTMLDivElement>(null)
   const graphStageRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -182,23 +173,6 @@ export const GraphPanel = memo(function GraphPanel({
 
   useEscapeToClose(true, onClose)
   useFocusTrap(dialogRef, { active: true })
-
-  useEffect(() => {
-    if (!vaultOpen || !vaultId) return
-    let cancelled = false
-    void loadVaultPresetJson<GraphPreset[]>(VAULT_GRAPH_PRESETS_PATH).then((stored) => {
-      if (!cancelled && stored) {
-        try {
-          setPresets(validateGraphPresets(stored))
-        } catch {
-          setPresets(defaultGraphPresets())
-        }
-      }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [vaultId, vaultOpen])
 
   const useCanvas = (graph?.nodes.length ?? 0) >= USE_CANVAS_THRESHOLD
 
@@ -408,7 +382,7 @@ export const GraphPanel = memo(function GraphPanel({
           <div className="graph-disabled-actions">
             <button type="button" className="primary-button" onClick={() => {
               void enablePlugin('scriptor.graph')
-                .then(() => onRefresh(fullVault))
+                .then(() => onRefresh())
                 .catch(() => {
                   // PluginStateContext surfaces the persistence failure and
                   // rolls the optimistic toggle back to the disabled state.
@@ -471,7 +445,7 @@ export const GraphPanel = memo(function GraphPanel({
           <h2>{t('graph.title')}</h2>
           <span>
             {t('graph.nodeCount', { count: graph.nodes.length })} · {t('graph.edgeCount', { count: graph.edges.length })}
-            {focusPath ? ` · ${t('graph.focus', { path: focusPath })}` : fullVault ? ` · ${t('graph.vaultView')}` : ''}
+            {!fullVault && focusPath ? ` · ${t('graph.focus', { path: focusPath })}` : fullVault ? ` · ${t('graph.vaultView')}` : ''}
           </span>
         </div>
         <div className="graph-controls">
@@ -488,7 +462,7 @@ export const GraphPanel = memo(function GraphPanel({
                 const preset = presets.find((candidate) => candidate.id === event.target.value)
                 if (!preset) return
                 onDepthChange(preset.depth)
-                onRefresh(preset.fullVault)
+                onScopeChange(preset.fullVault)
               }}
             >
               {presets.map((preset) => (
@@ -507,18 +481,19 @@ export const GraphPanel = memo(function GraphPanel({
               ) : null}
             </select>
           </label>
-          {vaultOpen ? (
+          {store.native && !fullVault && !presets.some(preset => !preset.fullVault && preset.depth === depth) ? (
             <button
               type="button"
               className="toolbar-button"
-              onClick={() => {
-                void saveVaultPresetJson(VAULT_GRAPH_PRESETS_PATH, presets)
-                writeVersionedStorage(GRAPH_PRESETS_KEY, 1, presets)
-              }}
+              disabled={store.locked}
+              onClick={() => void store.save([...presets, {
+                id: crypto.randomUUID(), label: t('graph.neighborhood', { depth }), depth, fullVault,
+              }])}
             >
               {t('graph.saveViews')}
             </button>
           ) : null}
+          {store.status === 'failed' || store.status === 'blocked' ? <span role="alert">{t('graph.presetError')}</span> : null}
           {!fullVault ? (
             <label>
               {t('settings.graphDepth')}

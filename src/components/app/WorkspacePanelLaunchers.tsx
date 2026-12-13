@@ -323,25 +323,18 @@ function WorkspacePanelLaunchersImpl({
         >
           <Suspense fallback={<PanelFallback />}>
             <GraphPanel
+              key={workspace.vault?.id}
               graph={workspace.graph}
-              focusPath={workspace.activePath}
+              focusPath={graphFullVault ? null : workspace.activePath}
               graphGroups={workspace.vaultConfig.graph_groups ?? []}
               vaultOpen={Boolean(workspace.vault)}
               vaultId={workspace.vault?.id}
               depth={graphDepth}
               fullVault={graphFullVault}
               onDepthChange={(depth) => setGraphDepth?.(depth)}
-              onRefresh={(fullVault) => {
-                setGraphFullVault?.(fullVault)
-                void workspace.loadGraph(fullVault ? null : workspace.activePath, {
-                  depth: graphDepth,
-                  fullVault,
-                })
-              }}
-              onSelectNode={(path) => {
-                void onOpenNote(path)
-                void workspace.loadGraph(path, { depth: graphDepth, fullVault: graphFullVault })
-              }}
+              onScopeChange={(fullVault) => setGraphFullVault?.(fullVault)}
+              onRefresh={() => void workspace.loadGraph(workspace.activePath, { depth: graphDepth, fullVault: graphFullVault })}
+              onSelectNode={(path) => void onOpenNote(path)}
               onClose={onCloseGraph ?? (() => {})}
               onOpenWorkbench={() => {
                 onCloseGraph?.()

@@ -91,6 +91,7 @@ export function useWorkspaceDiagnostics({
         const data = await indexerGraph(
           options?.fullVault ? undefined : (focusPath ?? undefined),
           options?.depth ?? 2,
+          vault?.id,
         )
         if (graphGuard.isCurrent(ticket)) setGraph(data)
       } catch (caught) {
@@ -99,7 +100,7 @@ export function useWorkspaceDiagnostics({
         setGraph(null)
       }
     },
-    [setError, graphGuard],
+    [setError, graphGuard, vault?.id],
   )
 
   const rebuildIndex = useCallback(async () => {

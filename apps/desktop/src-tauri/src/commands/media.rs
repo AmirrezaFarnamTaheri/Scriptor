@@ -152,6 +152,7 @@ pub fn save_vault_asset(
     relative_path: &str,
     bytes: &[u8],
     require_missing: bool,
+    expected_text: Option<&str>,
 ) -> Result<String, String> {
     if bytes.len() as u64 > MAX_ASSET_BYTES {
         return Err("Asset exceeds 64 MiB".into());
@@ -178,12 +179,19 @@ pub fn save_vault_asset(
         }
         Ok(_) => {
             let existing = bounded_regular_file(&absolute, MAX_ASSET_BYTES)?;
+            if expected_text.is_some_and(|value| value.as_bytes() != existing.as_slice()) {
+                return Err("The file changed. Reopen it before saving.".into());
+            }
             if existing == bytes {
                 return Ok(relative.to_string());
             }
             backup_asset_for_recovery(root, relative.as_str(), &existing)?;
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            if expected_text.is_some() {
+                return Err("The file was removed. Reopen the vault before saving.".into());
+            }
+        }
         Err(error) => {
             return Err(format!(
                 "Cannot inspect existing asset before replacement: {error}"
@@ -218,9 +226,12 @@ mod tests {
     fn bounds_existing_files_and_keeps_each_recovery_version() {
         let dir = tempfile::tempdir().unwrap();
         let root = VaultRoot::open(dir.path()).unwrap();
-        save_vault_asset(&root, "refs.bib", b"one", false).unwrap();
-        save_vault_asset(&root, "refs.bib", b"two", false).unwrap();
-        save_vault_asset(&root, "refs.bib", b"three", false).unwrap();
+        save_vault_asset(&root, "refs.bib", b"one", false, None).unwrap();
+        save_vault_asset(&root, "refs.bib", b"two", false, None).unwrap();
+        save_vault_asset(&root, "refs.bib", b"three", false, Some("two")).unwrap();
+        assert!(save_vault_asset(&root, "refs.bib", b"stale", false, Some("two")).is_err());
+        assert!(save_vault_asset(&root, "deleted.json", b"new", false, Some("old")).is_err());
+        assert!(!dir.path().join("deleted.json").exists());
         let mut recovered: Vec<_> = fs::read_dir(dir.path().join(".scriptor/recovery/assets"))
             .unwrap()
             .map(|item| fs::read(item.unwrap().path()).unwrap())
@@ -228,7 +239,7 @@ mod tests {
         recovered.sort();
         assert_eq!(recovered, vec![b"one".to_vec(), b"two".to_vec()]);
         assert!(bounded_regular_file(&dir.path().join("refs.bib"), 3).is_err());
-        assert!(save_vault_asset(&root, "refs.bib", b"replacement", true).is_err());
+        assert!(save_vault_asset(&root, "refs.bib", b"replacement", true, None).is_err());
         assert_eq!(fs::read(dir.path().join("refs.bib")).unwrap(), b"three");
     }
 }

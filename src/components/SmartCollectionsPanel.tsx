@@ -4,14 +4,12 @@ import { Database, RefreshCw, Plus, Trash2 } from 'lucide-react'
 import { indexerExecuteDql } from '../bridge/commands'
 import { isNativeBridgeAvailable } from '../bridge/platform'
 import {
-  loadVaultPresetJson,
-  saveVaultPresetJson,
+  useVaultPresets,
   VAULT_SMART_COLLECTIONS_PATH,
 } from '../lib/vaultPresets'
 import { VirtualKnowledgeNoteList } from './app/VirtualKnowledgeNoteList'
 import type { KnowledgeNoteSummary } from '../types/vault'
 import { expectArray, expectRecord, expectString } from '../lib/runtimeSchema'
-import { readVersionedStorage, writeVersionedStorage } from '../lib/versionedStorage'
 import { useI18n } from '../lib/i18n'
 import { MutationConfirmation } from './chrome/MutationConfirmation'
 
@@ -20,8 +18,6 @@ export interface SmartCollection {
   label: string
   query: string
 }
-
-const STORAGE_KEY = 'scriptor:smart-collections'
 
 const DEFAULT_COLLECTIONS: SmartCollection[] = [
   { id: 'recent-research', label: 'Research notes', query: 'path has #research' },
@@ -39,21 +35,10 @@ function validateCollections(value: unknown): SmartCollection[] {
       query: expectString(record, 'query', context),
     }
   })
-  return parsed.length > 0 ? parsed : DEFAULT_COLLECTIONS
+  return parsed
 }
 
-function loadCollections(): SmartCollection[] {
-  return readVersionedStorage({
-    key: STORAGE_KEY,
-    schemaVersion: 1,
-    fallback: DEFAULT_COLLECTIONS,
-    validate: validateCollections,
-  })
-}
-
-function saveCollections(collections: SmartCollection[]) {
-  writeVersionedStorage(STORAGE_KEY, 1, collections)
-}
+function defaultCollections() { return DEFAULT_COLLECTIONS }
 
 interface SmartCollectionsPanelProps {
   embedded?: boolean
@@ -64,8 +49,9 @@ interface SmartCollectionsPanelProps {
 
 export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embedded = false, vaultOpen, vaultId = null, onOpenNote }: SmartCollectionsPanelProps) {
   const { t } = useI18n()
-  const canQuery = vaultOpen && isNativeBridgeAvailable()
-  const [collections, setCollections] = useState<SmartCollection[]>(() => loadCollections())
+  const canQuery = vaultOpen && Boolean(vaultId) && isNativeBridgeAvailable()
+  const store = useVaultPresets(VAULT_SMART_COLLECTIONS_PATH, vaultOpen ? vaultId : null, defaultCollections, validateCollections)
+  const collections = store.items
   const [activeId, setActiveId] = useState(collections[0]?.id ?? '')
   const [results, setResults] = useState<KnowledgeNoteSummary[]>([])
   const [queryState, setQueryState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
@@ -75,20 +61,6 @@ export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embed
   const [draftQuery, setDraftQuery] = useState('path has #tag')
   const requestIdRef = useRef(0)
 
-  useEffect(() => {
-    if (!vaultOpen || !vaultId) return
-    let cancelled = false
-    void loadVaultPresetJson<SmartCollection[]>(VAULT_SMART_COLLECTIONS_PATH).then((stored) => {
-      if (!cancelled && stored && stored.length > 0) {
-        setCollections(stored)
-        setActiveId(stored[0]?.id ?? '')
-      }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [vaultId, vaultOpen])
-
   const activeCollection = useMemo(
     () => collections.find((entry) => entry.id === activeId) ?? collections[0] ?? null,
     [activeId, collections],
@@ -96,7 +68,7 @@ export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embed
 
   const executeQuery = useCallback(async (collection: SmartCollection, requestId: number) => {
     try {
-      const rows = await indexerExecuteDql(collection.query)
+      const rows = await indexerExecuteDql(collection.query, vaultId)
       if (requestId !== requestIdRef.current) return
       const mapped: KnowledgeNoteSummary[] = rows.map((row) => ({
         path: row.path,
@@ -113,7 +85,7 @@ export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embed
       setQueryState('error')
       setStatus(error instanceof Error ? `${t('collectionsUi.searchError')} ${error.message}` : t('collectionsUi.searchError'))
     }
-  }, [t])
+  }, [t, vaultId])
 
   const runQuery = useCallback(
     (collection: SmartCollection) => {
@@ -150,19 +122,17 @@ export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embed
   const addCollection = () => {
     const label = draftLabel.trim()
     const query = draftQuery.trim()
-    if (!label || !query) return
+    if (store.locked || !label || !query) return
     const entry: SmartCollection = { id: crypto.randomUUID(), label, query }
     const next = [...collections, entry]
-    setCollections(next)
-    saveCollections(next)
+    store.edit(next)
     setActiveId(entry.id)
     setDraftLabel('')
   }
 
   const removeCollection = (id: string) => {
     const next = collections.filter((entry) => entry.id !== id)
-    setCollections(next)
-    saveCollections(next)
+    store.edit(next)
     if (activeId === id) setActiveId(next[0]?.id ?? '')
     setPendingRemoval(null)
   }
@@ -176,18 +146,6 @@ export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embed
             {t('collectionsUi.title')}
           </h3>
           <p className="health-subtitle">{t('collectionsUi.intro')}</p>
-          {vaultOpen ? (
-            <button
-              type="button"
-              className="toolbar-button"
-              onClick={() => {
-                void saveVaultPresetJson(VAULT_SMART_COLLECTIONS_PATH, collections)
-                saveCollections(collections)
-              }}
-            >
-              {t('collectionsUi.save')}
-            </button>
-          ) : null}
         </header>
       ) : (
         <p className="health-subtitle" role={queryState === 'error' ? 'alert' : 'status'}>{status}</p>
@@ -196,7 +154,7 @@ export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embed
       <div className="smart-collections-layout">
         <aside className="smart-collections-sidebar" aria-label={t('collectionsUi.list')}>
           {collections.map((collection) => (
-            <div key={collection.id} className={`smart-collection${activeId === collection.id ? ' active' : ''}${pendingRemoval === collection.id ? ' is-confirming' : ''}`}>
+            <div key={collection.id} className={`smart-collection${activeCollection?.id === collection.id ? ' active' : ''}${pendingRemoval === collection.id ? ' is-confirming' : ''}`}>
               <button type="button" className="toolbar-button smart-collection-select" onClick={() => setActiveId(collection.id)}>
                 {collection.label}
               </button>
@@ -204,7 +162,7 @@ export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embed
                 type="button"
                 className="icon-button"
                 aria-label={t('collectionsUi.remove', { name: collection.label })}
-                onClick={() => setPendingRemoval(collection.id)}
+                disabled={store.locked} onClick={() => setPendingRemoval(collection.id)}
               >
                 <Trash2 size={14} />
               </button>
@@ -263,10 +221,16 @@ export const SmartCollectionsPanel = memo(function SmartCollectionsPanel({ embed
               <input value={draftQuery} onChange={(event) => setDraftQuery(event.target.value)} placeholder="path has #review" />
               <small className="health-subtitle">{t('collectionsUi.queryHelp')}</small>
             </label>
-            <button type="submit" className="primary-button">
+            <button type="submit" className="primary-button" disabled={store.locked}>
               <Plus size={14} />
               {t('collectionsUi.add')}
             </button>
+            {store.native ? (
+              <button type="button" className="toolbar-button" disabled={store.locked} onClick={() => void store.save()}>
+                {store.status === 'saved' ? t('collectionsUi.saved') : t('collectionsUi.save')}
+              </button>
+            ) : null}
+            {store.status === 'failed' || store.status === 'blocked' ? <span role="alert">{t('graph.presetError')}</span> : null}
           </form>
         </div>
       </div>

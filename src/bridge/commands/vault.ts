@@ -249,9 +249,9 @@ export async function vaultLoadSnippets(): Promise<VaultSnippet[]> {
   return invoke<VaultSnippet[]>('vault_load_snippets')
 }
 
-export async function vaultListViewNotes(filterJson: string): Promise<ViewNoteHit[]> {
+export async function vaultListViewNotes(filterJson: string, expectedVaultId?: string | null): Promise<ViewNoteHit[]> {
   requireNative()
-  return invoke<ViewNoteHit[]>('vault_list_view_notes', { filterJson })
+  return invoke<ViewNoteHit[]>('vault_list_view_notes', { filterJson, expectedVaultId })
 }
 
 /** Request a bounded, path-keyset page from the native indexed view evaluator. */
@@ -259,13 +259,14 @@ export async function vaultListViewNotesPage(
   filterJson: string,
   afterPath: string | null = null,
   pageSize = 201,
+  expectedVaultId?: string | null,
 ): Promise<ViewNoteHit[]> {
   requireNative()
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 201) {
     throw new Error('Database page size must be between 1 and 201.')
   }
   // Unknown native input is verified by selectDatabasePage at the caller.
-  return invoke<ViewNoteHit[]>('vault_list_view_notes', { filterJson, afterPath, pageSize })
+  return invoke<ViewNoteHit[]>('vault_list_view_notes', { filterJson, afterPath, pageSize, expectedVaultId })
 }
 
 export interface StatsHistoryEntry {

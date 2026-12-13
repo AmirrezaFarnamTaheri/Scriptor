@@ -6,13 +6,11 @@ import { matchesShortcut } from '../lib/keyboardShortcuts'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 
 interface UseAppKeyboardShortcutsOptions {
-  activePath: string | null
   chooseVaultFolder: () => Promise<unknown> | unknown
   setSidebarView: (view: 'vault' | 'inbox') => void
   setMobilePane: (pane: 'vault') => void
   vaultSidebarCollapsed: boolean
   createDailyNote: () => Promise<unknown> | unknown
-  loadGraph: (path: string | null) => Promise<unknown> | unknown
   reopenClosedTab: () => void
   openNoteHistory: () => void
   openSnippets: () => void
@@ -42,13 +40,11 @@ function isEditingTarget(target: EventTarget | null): boolean {
 
 /** Owns configured global workspace shortcuts and keeps their dependencies explicit. */
 export function useAppKeyboardShortcuts({
-  activePath,
   chooseVaultFolder,
   setSidebarView,
   setMobilePane,
   vaultSidebarCollapsed,
   createDailyNote,
-  loadGraph,
   reopenClosedTab,
   openNoteHistory,
   openSnippets,
@@ -95,10 +91,7 @@ export function useAppKeyboardShortcuts({
       if (run('manage-snippets', openSnippets)) return
       if (openTemplates && run('open-templates', openTemplates)) return
       if (run('open-knowledge-workbench', openKnowledgeWorkbench)) return
-      if (run('open-graph', () => {
-        openGraph()
-        void loadGraph(activePath)
-      })) return
+      if (run('open-graph', openGraph)) return
       if (run('open-canvas', openCanvas)) return
       if (run('reopen-closed-tab', reopenClosedTab)) return
       if (run('open-git', openGit)) return
@@ -126,12 +119,10 @@ export function useAppKeyboardShortcuts({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [
-    activePath,
     chooseVaultFolder,
     commands,
     createDailyNote,
     getShortcut,
-    loadGraph,
     openCanvas,
     openGit,
     openKanban,

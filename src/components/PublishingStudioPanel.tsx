@@ -39,7 +39,7 @@ export function PublishingStudioPanel({ vaultId, onClose, onOpenNote, runSourceN
   useEffect(() => {
     mounted.current = true
     let active = true
-    void vaultListViewNotes('{}').then(rows => { if (active) setNotes(rows) }).catch(reason => { if (active) setError(String(reason)) })
+    void vaultListViewNotes('{}', vaultId).then(rows => { if (active) setNotes(rows) }).catch(reason => { if (active) setError(String(reason)) })
     return () => { active = false; mounted.current = false; if (currentJob.current) void publishingCancelJob(currentJob.current, vaultId).catch(() => undefined) }
   }, [vaultId])
   const site = review?.requested === output.trim() ? review.site : null
