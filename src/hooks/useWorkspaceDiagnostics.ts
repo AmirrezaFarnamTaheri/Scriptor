@@ -84,6 +84,7 @@ export function useWorkspaceDiagnostics({
     }
   }, [activePathRef, backlinkGuard])
 
+  const graphVaultId = vault?.id
   const loadGraph = useCallback(
     async (focusPath?: string | null, options?: { depth?: number; fullVault?: boolean }) => {
       const ticket = graphGuard.issue()
@@ -91,7 +92,7 @@ export function useWorkspaceDiagnostics({
         const data = await indexerGraph(
           options?.fullVault ? undefined : (focusPath ?? undefined),
           options?.depth ?? 2,
-          vault?.id,
+          graphVaultId,
         )
         if (graphGuard.isCurrent(ticket)) setGraph(data)
       } catch (caught) {
@@ -100,7 +101,7 @@ export function useWorkspaceDiagnostics({
         setGraph(null)
       }
     },
-    [setError, graphGuard, vault?.id],
+    [setError, graphGuard, graphVaultId],
   )
 
   const rebuildIndex = useCallback(async () => {
