@@ -12,8 +12,11 @@ export async function overleafPush(vaultId: string, project: string, path: strin
   requireNative()
   const projectId = overleafProjectId(project); overleafFilePath(path); parseOverleafSnapshot(snapshot)
   if (new TextEncoder().encode(content).length > 2 * 1024 * 1024 || content.includes('\0')) throw new Error('Source exceeds 2 MiB or contains binary data')
-  const authorizationToken = await authorizeSensitiveOperation('git_push', `overleaf:push:${projectId}:${path}:${snapshot.head}`)
-  return parseOverleafSnapshot(await invoke('overleaf_push', { projectId, path, content, expectedHead: snapshot.head, expectedRemoteHash: snapshot.content_hash, expectedVaultId: vaultId, authorizationToken }))
+  const authorName = readByline(vaultId, projectId).trim() || 'Scriptor'
+  if (!/^[\p{L}\p{N} _-]+$/u.test(authorName) || new TextEncoder().encode(authorName).length > 100)
+    throw new Error('Use a shorter public byline with letters, numbers, spaces, underscores or hyphens.')
+  const authorizationToken = await authorizeSensitiveOperation('git_push', `overleaf:push:${projectId}:${path}:${snapshot.head}:${authorName}`)
+  return parseOverleafSnapshot(await invoke('overleaf_push', { projectId, path, content, authorName, expectedHead: snapshot.head, expectedRemoteHash: snapshot.content_hash, expectedVaultId: vaultId, authorizationToken }))
 }
 
 /** One approval covers read checks for this exact file only. A push always needs a separate grant. */
@@ -47,4 +50,11 @@ export function watchOverleafFile(vaultId: string, project: string, remotePath: 
     return previous
   }
   return { read, stop }
+}
+
+export function bylineKey(vaultId: string, projectId: string) {
+  return 'scriptor:overleaf-byline:' + JSON.stringify([vaultId, projectId])
+}
+export function readByline(vaultId: string, projectId: string) {
+  try { return localStorage.getItem(bylineKey(vaultId, projectId)) ?? '' } catch { return '' }
 }

@@ -71,3 +71,26 @@ test('the CLI runs when its install path needs percent-encoding', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('operator can generate a private reusable seed and register a second writer', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'scriptor-room-'))
+  try {
+    const input = join(dir, 'request.json')
+    const env = { SCRIPTOR_RELAY_DATA_DIR: join(dir, 'store'), SCRIPTOR_RELAY_REQUEST: input,
+      SCRIPTOR_RELAY_BOOTSTRAP_FILE: join(dir, 'seed.json') }
+    writeFileSync(input, JSON.stringify({ ...room, ownerPeerId: 'alice', ownerPublicKey: key,
+      markdown: 'Team draft' }), { mode: 0o600 })
+    await executeRelayCommand('prepare', env)
+    await assert.rejects(executeRelayCommand('prepare', env), /EEXIST/)
+    await executeRelayCommand('bootstrap', env)
+    assert.equal((await executeRelayCommand('bootstrap', env)).duplicate, true)
+    const publicKey = generateKeyPairSync('ed25519').publicKey.export({ format: 'pem', type: 'spki' })
+    writeFileSync(input, JSON.stringify({ ...room, actorPeerId: 'alice', targetPeerId: 'bob', publicKey, role: 'editor' }))
+    await executeRelayCommand('grant', env)
+    const store = new RelayRoomStore(env.SCRIPTOR_RELAY_DATA_DIR)
+    try {
+      assert.equal(store.getRegisteredKey({ ...room, peerId: 'bob' }), publicKey)
+      assert.equal(store.getRole({ ...room, peerId: 'bob' }), 'editor')
+    } finally { store.close() }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

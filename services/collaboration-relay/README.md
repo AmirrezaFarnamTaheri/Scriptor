@@ -1,6 +1,28 @@
 # Scriptor collaboration relay — experimental WSS service
 
-**Experimental multi-author transport.** The relay forwards opaque updates between authenticated peers. The desktop journal, Yjs codec and editor bindings have separate tests. End-to-end recovery across multiple installed clients remains unverified. This service does not provide live editing inside Google Docs or Overleaf.
+**Experimental multi-author transport.** The relay forwards opaque updates between authenticated peers. The desktop journal feeds a live Markdown editor. A three-peer TLS test covers relay convergence and a separate two-browser test covers editing, cursors, receipt times and viewer permissions with simulated desktop IPC. End-to-end recovery across multiple installed clients remains unverified. This service does not provide live editing inside Google Docs or Overleaf.
+
+## Join from Scriptor
+
+Save the active Markdown note, open **Drive collaboration**, turn off Drive auto-sync and choose **Write together live**. The room does not need a Google account. Enter the room, document, epoch and writer ID agreed with the operator. Select **Prepare saved note** and give only the public registration key under **Register this device** to the operator. Verify it over a trusted channel. Each writer needs a unique ID and key. After registration, enter the trusted WSS address ending in `/v1/live`. If the copies differ, compare them before accepting the room copy. **Save and leave** waits for the journal and file. If relay delivery is uncertain, reconnect to the same room with the same writer ID to replay pending work.
+
+The editor shows live selections and up to 30 recent events. Names identify authenticated room keys, not verified personal identities. Times come from the receiving device. Bursts from the same peer on the same line are grouped. Activity is not an audit log. Cursor messages are transient and expire after 12 seconds without a heartbeat. Internet delay, disk speed and document size affect latency.
+
+## Register a room and members
+
+In the service directory set `SCRIPTOR_RELAY_DATA_DIR` and `SCRIPTOR_RELAY_BOOTSTRAP_FILE` as below. Set `SCRIPTOR_RELAY_REQUEST` to a private JSON file (0600). Use these fields with the owner's actual registration key and the initial Markdown.
+
+```json
+{"roomId":"team","documentId":"paper","epoch":1,"ownerPeerId":"Alice","ownerPublicKey":"-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n","markdown":"Shared draft"}
+```
+
+Run `node --experimental-sqlite --experimental-strip-types src/cli.mjs prepare` once to generate the private seed, then run `pnpm bootstrap`. Reuse that seed for retries. For each other writer, replace the request file contents with their registration details.
+
+```json
+{"roomId":"team","documentId":"paper","epoch":1,"actorPeerId":"Alice","targetPeerId":"Bob","role":"editor","publicKey":"-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n"}
+```
+
+Run `node --experimental-sqlite --experimental-strip-types src/cli.mjs grant` as the local operator. Use `viewer` for read-only access. For revocation use `revoked` and omit the public key. Stop the service before changing membership offline and restart afterwards so clients reauthenticate. The request and seed files contain sensitive data. Protect them like the room database.
 
 ## Editing and recovery
 
@@ -16,7 +38,7 @@ A relay receipt confirms delivery. The local journal still holds the updates nee
 - `src/challenge-auth.mjs`: one-time Ed25519 challenges cryptographically bound to room, document, epoch, peer identity and a server-generated nonce; unused attempts expire.
 - `src/session-hub.mjs`: challenge/authentication state machine for WebSocket connections. Every read, update, grant and presence event checks the **current** membership and public key in SQLite. Trusted session identity is derived from a verified signature, never taken from request JSON. A committed update gets a durable ACK; it is broadcast to authorized live sockets without the sender's private local vault ID. Reconnecting clients retrieve durable cursor pages.
 - `src/server.mjs`: explicit HTTPS/WSS listener using the audited `ws` package. Production requires a real TLS certificate and group/world-unreadable private key; only `/v1/live` and exact subprotocol `scriptor-live-v1` are accepted. Browser Origins must match an operator-provided allowlist, with no wildcard. Message size, WebSocket compression and session counts are bounded. Inbound binary frames, unexpected messages and unapproved clients fail closed.
-- `src/cli.mjs`: explicit operator-only `bootstrap` and `serve` commands. Neither runs automatically when Scriptor starts. A bootstrap file must be private (`0600` on POSIX). The server does not provide a remote room-creation endpoint.
+- `src/cli.mjs`: explicit operator-only `prepare`, `bootstrap`, `grant` and `serve` commands. Neither runs automatically when Scriptor starts. A bootstrap file must be private (`0600` on POSIX). The server does not provide a remote room-creation endpoint.
 
 The operator of this non-end-to-end-encrypted relay **can read collaboration content**. TLS secures the transport, not the contents against the operator. Never place long-lived private signing keys, Google access tokens, Overleaf cookies or vault paths in the server database or URLs.
 

@@ -197,6 +197,7 @@ fn push(
     content: &str,
     expected_head: &str,
     expected_hash: Option<&str>,
+    author: &str,
 ) -> Result<OverleafSnapshot, String> {
     let before = snapshot(root, path)?;
     if before.head != expected_head || before.content_hash.as_deref() != expected_hash {
@@ -205,12 +206,17 @@ fn push(
     if before.content.as_deref() == Some(content) {
         return Ok(before);
     }
-    stage_reviewed_source(root, path, content)?;
+    stage_reviewed_source(root, path, content, author)?;
     // Non-fast-forward rejection also protects advances after the fresh checkout.
     git(root, &["push", "origin", "HEAD"], true)?;
     snapshot(root, path)
 }
-fn stage_reviewed_source(root: &Path, path: &str, content: &str) -> Result<(), String> {
+fn stage_reviewed_source(
+    root: &Path,
+    path: &str,
+    content: &str,
+    author: &str,
+) -> Result<(), String> {
     // A no-checkout clone has no initialized index. Preserve the complete
     // remote tree before replacing the one reviewed source entry.
     git(root, &["read-tree", "HEAD"], false)?;
@@ -249,7 +255,7 @@ fn stage_reviewed_source(root: &Path, path: &str, content: &str) -> Result<(), S
         root,
         &[
             "-c",
-            "user.name=Scriptor",
+            &format!("user.name={author}"),
             "-c",
             "user.email=scriptor@localhost",
             "-c",
@@ -413,10 +419,21 @@ pub async fn overleaf_push(
     content: String,
     expected_head: String,
     expected_remote_hash: Option<String>,
+    author_name: Option<String>,
     expected_vault_id: String,
     authorization_token: String,
 ) -> Result<OverleafSnapshot, String> {
     validate(&project_id, &path)?;
+    let author = author_name.unwrap_or_else(|| "Scriptor".into());
+    if author.is_empty()
+        || author.len() > 100
+        || author.trim() != author
+        || !author
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+    {
+        return Err("Invalid public Overleaf byline".into());
+    }
     if content.len() > LIMIT
         || content.contains('\0')
         || !matches!(expected_head.len(), 40 | 64)
@@ -437,7 +454,7 @@ pub async fn overleaf_push(
             &authorization_token,
             SensitiveOperation::GitPush,
             Some(&format!(
-                "overleaf:push:{project_id}:{path}:{expected_head}"
+                "overleaf:push:{project_id}:{path}:{expected_head}:{author}"
             )),
             Some(&expected_vault_id),
         )?;
@@ -450,6 +467,7 @@ pub async fn overleaf_push(
             &content,
             &expected_head,
             expected_remote_hash.as_deref(),
+            &author,
         )
     })
     .await
@@ -557,6 +575,7 @@ mod tests {
             "replacement",
             &"0".repeat(40),
             remote.content_hash.as_deref(),
+            "Alice",
         )
         .unwrap_err();
         assert!(error.contains("changed since review"));
@@ -594,7 +613,11 @@ mod tests {
                 .contains("unchanged UTF-8 bytes")
         );
         let reviewed_crlf = "Reviewed byte-preserved source\r\n";
-        stage_reviewed_source(root, "main.tex", reviewed_crlf).unwrap();
+        stage_reviewed_source(root, "main.tex", reviewed_crlf, "Bob").unwrap();
+        assert_eq!(
+            snapshot(root, "main.tex").unwrap().author.as_deref(),
+            Some("Bob")
+        );
         assert_eq!(
             snapshot(root, "main.tex").unwrap().content.as_deref(),
             Some(reviewed_crlf)
@@ -628,7 +651,7 @@ mod tests {
         // Model --no-checkout: an empty index and absent unselected worktree file.
         git(root, &["read-tree", "--empty"], false).unwrap();
         fs::remove_file(root.join("references.bib")).unwrap();
-        stage_reviewed_source(root, "main.tex", "reviewed selected source").unwrap();
+        stage_reviewed_source(root, "main.tex", "reviewed selected source", "Alice").unwrap();
         assert_eq!(
             git(root, &["rev-parse", "HEAD:references.bib"], false).unwrap(),
             sibling_before
