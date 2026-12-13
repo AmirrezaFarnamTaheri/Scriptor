@@ -66,6 +66,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
   const documentTokens = useRef(new Set<string>())
   const revisionTokens = useRef(new Set<string>())
   const [historyGap, setHistoryGap] = useState(false)
+  const [failedRevision, setFailedRevision] = useState<string | null>(null)
   const autoInbox = useRef(new AutoRevisionInbox())
   const autoUploadPaused = useRef(false)
   const autoKey = (() => {
@@ -75,7 +76,8 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
   const autoEnabled = autoKey !== null && (autoChoice?.key === autoKey ? autoChoice.enabled : browserAutoSyncEnabled(autoKey))
   const autoEnabledRef = useRef(autoEnabled)
   useEffect(() => { autoEnabledRef.current = autoEnabled }, [autoEnabled])
-  const polling = useCollaborationPolling(folderId, vaultId, path, transport, result => {
+  const polling = useCollaborationPolling(folderId, vaultId, path, transport, (result, isCurrent) => {
+    const allowed = () => isCurrent() && autoEnabledRef.current && !!autoKey && browserAutoSyncEnabled(autoKey)
     // A background check must not replace the older pages a writer is reviewing.
     if (!occupied.current && revisionTokens.current.size <= 1) {
       revisionTokens.current.add('')
@@ -88,52 +90,56 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
     if (!fresh.length) {
       if (transport === 'drive_json' && !autoUploadPaused.current && autoInbox.current.canPublish && base.current?.path === path) {
         const current = epoch.current
-        void vaultReadNote(path).then(note => {
-          if (current !== epoch.current || !autoEnabledRef.current || occupied.current || autoUploadPaused.current) return
+        void vaultReadNote(path, vaultId).then(note => {
+          if (current !== epoch.current || !allowed() || occupied.current || autoUploadPaused.current) return
           if (note.markdown !== base.current?.markdown && !hasPossibleMergeMarkers(note.markdown))
-            void run(async generation => { await autoPublishSaved(generation) })
+            void run(async generation => { await autoPublishSaved(generation, allowed) })
         }).catch(() => { /* Local changes will be inspected during the next bounded check. */ })
       }
       return
     }
-    const batch = fresh.map(id => result.files.find(row => row.id === id)!)
     void run(async current => {
-      try {
-      for (const row of batch) {
-        const record = await collaborationRead(vaultId, folderId, row.id, transport)
-        if (current !== epoch.current || !autoEnabledRef.current) return
-        if (record.document !== path || record.peer_id === peer.current) { autoInbox.current.markHandled(row.id); continue }
-        const local = await vaultReadNote(path)
-        if (current !== epoch.current || !autoEnabledRef.current) return
-        if (local.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen collaboration.')
-        const trustedBase = base.current?.path === path ? base.current.markdown : null
-        const decision = safeIncomingDecision(trustedBase, record.base_markdown, local.markdown, record.markdown)
-        if (decision === 'equal') { remember(local.markdown); autoInbox.current.markHandled(row.id); continue }
-        const merged = mergeSharedRevision(record.base_markdown, local.markdown, record.markdown)
-        if (decision === 'pull' && !hasPossibleMergeMarkers(record.markdown)) {
-          if (!autoEnabledRef.current) return
-          const saved = await runSourceNoteMutation(path, async () => {
-            if (!autoEnabledRef.current || current !== epoch.current) return
-            await vaultSaveNote(path, record.markdown, local.metadata.content_hash, false, vaultId)
-          })
-          if (current !== epoch.current || !autoEnabledRef.current) return
-          if (!saved) throw new Error('An unsaved editor draft prevented automatic import. Save it and review the incoming revision.')
-          autoInbox.current.markHandled(row.id)
-          polling.monitor.record(`Applied a saved revision from ${record.peer_id}`)
-          setMessage(`Incoming shared revision automatically applied from ${record.peer_id}.${remember(record.markdown)}`)
-          await onApplied()
-        } else {
-          autoInbox.current.markHandled(row.id)
+      for (const id of fresh) {
+        if (current !== epoch.current || !allowed()) return
+        try {
+          const record = await collaborationRead(vaultId, folderId, id, transport)
+          if (current !== epoch.current || !allowed()) return
+          if (record.document !== path || record.peer_id === peer.current) { autoInbox.current.markHandled(id); continue }
+          const local = await vaultReadNote(path, vaultId)
+          if (current !== epoch.current || !allowed()) return
+          if (local.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen collaboration.')
+          const trustedBase = base.current?.path === path ? base.current.markdown : null
+          const decision = safeIncomingDecision(trustedBase, record.base_markdown, local.markdown, record.markdown)
+          if (decision === 'equal') { remember(local.markdown); autoInbox.current.markHandled(id); continue }
+          const merged = mergeSharedRevision(record.base_markdown, local.markdown, record.markdown)
+          if (decision === 'pull' && !hasPossibleMergeMarkers(record.markdown)) {
+            if (!allowed()) return
+            let committed = false
+            const saved = await runSourceNoteMutation(path, async () => {
+              if (!allowed() || current !== epoch.current) return
+              await vaultSaveNote(path, record.markdown, local.metadata.content_hash, false, vaultId)
+              committed = true
+            })
+            if (current !== epoch.current || (!committed && !allowed())) return
+            if (!saved || !committed) throw new Error('An unsaved editor draft prevented automatic import. Save it and review the incoming revision.')
+            autoInbox.current.markHandled(id)
+            polling.monitor.record(`Applied a saved revision from ${record.peer_id}`)
+            setMessage(`Incoming shared revision automatically applied from ${record.peer_id}.${remember(record.markdown)}`)
+            await onApplied()
+          } else {
+            autoInbox.current.markHandled(id)
+            autoInbox.current.blockForReview()
+            setPreview({ record, ...merged, hash: local.metadata.content_hash, lineChanges: alignReviewedSource(local.markdown, record.markdown).summary })
+            polling.monitor.record(`${record.peer_id} shared changes that need review`)
+            setMessage('Concurrent shared changes need a manual merge. Nothing was overwritten.')
+            return
+          }
+        } catch (reason) {
+          if (current !== epoch.current || !allowed()) return
           autoInbox.current.blockForReview()
-          setPreview({ record, ...merged, hash: local.metadata.content_hash, lineChanges: alignReviewedSource(local.markdown, record.markdown).summary })
-          polling.monitor.record(`${record.peer_id} shared changes that need review`)
-          setMessage('Concurrent shared changes need a manual merge. Nothing was overwritten.')
-          return
+          setFailedRevision(id)
+          throw reason
         }
-      }
-      } catch (reason) {
-        if (current === epoch.current && autoEnabledRef.current) autoInbox.current.blockForReview()
-        throw reason
       }
     })
   }, autoEnabled, account)
@@ -182,7 +188,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
       setFolders(null); setFolderPage(undefined); setDocuments(null); setDocumentPage(undefined)
       setPageToken(undefined); setDocsId(''); setDocsConsent(false)
       folderTokens.current.clear(); documentTokens.current.clear(); revisionTokens.current.clear()
-      autoInbox.current.reset(); setHistoryGap(false); autoUploadPaused.current = false
+      autoInbox.current.reset(); setHistoryGap(false); setFailedRevision(null); autoUploadPaused.current = false
       base.current = null; peer.current = crypto.randomUUID()
       setMessage(copy.accountChanged)
       loadAccount()
@@ -197,7 +203,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
     epoch.current++
     operation.current++; occupied.current = false; setBusy(false)
     setRows([]); setPageToken(undefined); setPreview(null); setDocsPreview(null)
-    autoInbox.current.reset(); setHistoryGap(false); autoUploadPaused.current = false
+    autoInbox.current.reset(); setHistoryGap(false); setFailedRevision(null); autoUploadPaused.current = false
     setDocuments(null); setDocumentPage(undefined); setDocsId(''); setDocsConsent(false)
     documentTokens.current.clear(); revisionTokens.current.clear()
     base.current = null
@@ -245,11 +251,12 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
   }
   /** An immutable new revision is safe to append only after an owned base exists.
    * An uncertain prior attempt keeps its original ID; no remote document is overwritten. */
-  async function publishSaved(current: number, automatic: boolean) {
+  async function publishSaved(current: number, allowed?: () => boolean) {
     if (!account || !vaultId || !folderId || !path || transport !== 'drive_json' || preview) return
-    const valid = () => current === epoch.current && (!automatic || (autoEnabledRef.current && !!autoKey && browserAutoSyncEnabled(autoKey)))
+    const automatic = !!allowed
+    const valid = () => current === epoch.current && (!allowed || allowed())
     if (!valid() || (automatic && (autoUploadPaused.current || base.current?.path !== path))) return
-    const note = await vaultReadNote(path)
+    const note = await vaultReadNote(path, vaultId)
     if (!valid()) return
     if (note.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen collaboration.')
     if (hasPossibleMergeMarkers(note.markdown)) {
@@ -280,9 +287,9 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
     setMessage(t(automatic ? 'collaborationUi.autoShared' : 'collaborationUi.shared') + warning)
   }
 
-  async function autoPublishSaved(current: number) {
+  async function autoPublishSaved(current: number, allowed: () => boolean) {
     try {
-      await publishSaved(current, true)
+      await publishSaved(current, allowed)
     } catch (caught) {
       autoUploadPaused.current = true
       throw new Error(`Automatic sharing paused. Review this attempt before retrying: ${caught instanceof Error ? caught.message : String(caught)}`, { cause: caught })
@@ -298,12 +305,35 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
     setRows(previous => appendGoogleResources(next ? previous : [], result.files))
     setPageToken(result.nextPageToken)
   }
+  function reviewRevision(id: string) {
+    if (!vaultId || !path || !account || !folderId) return
+    void run(async current => {
+      const record = await collaborationRead(vaultId, folderId, id, transport)
+      if (current !== epoch.current) return
+      if (record.document !== path) {
+        if (failedRevision !== id) throw new Error(`This revision maps to ${record.document}. Select that local note to review it.`)
+        autoInbox.current.markHandled(id)
+        autoInbox.current.releaseReview()
+        setFailedRevision(null)
+        setMessage('This revision belongs to another note. Automatic checks can continue.')
+        return
+      }
+      const local = await vaultReadNote(path, vaultId)
+      if (current !== epoch.current) return
+      if (local.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen collaboration.')
+      const merged = mergeSharedRevision(record.base_markdown, local.markdown, record.markdown)
+      autoInbox.current.markHandled(id)
+      autoInbox.current.blockForReview()
+      if (failedRevision === id) setFailedRevision(null)
+      setPreview({ record, ...merged, hash: local.metadata.content_hash, lineChanges: alignReviewedSource(local.markdown, record.markdown).summary })
+    })
+  }
   function selectFolder(id: string) {
     if (id === folderId) return
     epoch.current++; operation.current++; occupied.current = false; setBusy(false)
     polling.stop()
     setFolderId(id); setPreview(null); setRows([]); setPageToken(undefined)
-    autoInbox.current.reset(); setHistoryGap(false)
+    autoInbox.current.reset(); setHistoryGap(false); setFailedRevision(null)
     setDocsConsent(false); setDocsPreview(null); setDocsId('')
     setDocuments(null); setDocumentPage(undefined); documentTokens.current.clear()
   }
@@ -338,7 +368,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
         <p>The last shared ancestor and this note’s peer identity are cached on this device, scoped to the confirmed Google account, vault and Drive folder. This cache includes note text; it is separate from your Markdown files and credentials.</p>
         <p>Revisions preserve local, base and remote text so overlapping changes can be resolved before applying them.</p>
       </details>
-      <label>{t('collaborationUi.format')}<select aria-label={t('collaborationUi.format')} value={transport} disabled={busy || polling.starting} onChange={event => { polling.stop(); autoInbox.current.reset(); setHistoryGap(false); setTransport(event.target.value as CollaborationTransport); setRows([]); setPageToken(undefined); setPreview(null) }}><option value="drive_json">{t('collaborationUi.driveFiles')}</option><option value="google_docs">{t('collaborationUi.legacyDocs')}</option></select></label>
+      <label>{t('collaborationUi.format')}<select aria-label={t('collaborationUi.format')} value={transport} disabled={busy || polling.starting} onChange={event => { polling.stop(); autoInbox.current.reset(); setHistoryGap(false); setFailedRevision(null); setTransport(event.target.value as CollaborationTransport); setRows([]); setPageToken(undefined); setPreview(null) }}><option value="drive_json">{t('collaborationUi.driveFiles')}</option><option value="google_docs">{t('collaborationUi.legacyDocs')}</option></select></label>
       {!hasPackagedGoogleOAuthClient() && import.meta.env.DEV && <details className="google-developer-setup">
         <summary>{t('integrations.google.developerSetup')}</summary>
         <label>Google OAuth desktop client ID<input value={clientIdOverride ?? googleConfig?.google_client_id ?? ''} onChange={event => setClientIdOverride(event.target.value)} disabled={busy} autoComplete="off" /></label>
@@ -366,7 +396,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
           setFolders(null); setFolderPage(undefined); setDocuments(null); setDocumentPage(undefined); setDocsId('')
           setDocsConsent(false)
           folderTokens.current.clear(); documentTokens.current.clear(); revisionTokens.current.clear()
-          autoInbox.current.reset(); setHistoryGap(false); autoUploadPaused.current = false
+          autoInbox.current.reset(); setHistoryGap(false); setFailedRevision(null); autoUploadPaused.current = false
           base.current = null; peer.current = crypto.randomUUID()
           await persistSetup()
           if (current === epoch.current) { setMessage(copy.saved); await onApplied() }
@@ -384,7 +414,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
           setFolderPage(undefined); setDocumentPage(undefined); setPageToken(undefined); setDocsId('')
           setDocsConsent(false); folderTokens.current.clear(); documentTokens.current.clear(); revisionTokens.current.clear()
           base.current = null; peer.current = crypto.randomUUID()
-          autoInbox.current.reset(); setHistoryGap(false); autoUploadPaused.current = false
+          autoInbox.current.reset(); setHistoryGap(false); setFailedRevision(null); autoUploadPaused.current = false
           setMessage(copy.removed)
           })
         }}>{t('collaborationUi.disconnect')}</button> : null}
@@ -409,21 +439,11 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
       {transport === 'google_docs' && <p role="note">{t('collaborationAtomic.legacyDocsReadOnly')}</p>}
       <div className="collaboration-actions">
         <button disabled={busy || !!preview || !!docsPreview || !folderId || !path || !vaultId || !account || transport === 'google_docs'}
-          onClick={() => void run(current => publishSaved(current, false))}>{t('collaborationUi.share')}</button>
+          onClick={() => void run(current => publishSaved(current))}>{t('collaborationUi.share')}</button>
         <button disabled={busy || !folderId || !vaultId || !account} onClick={() => void run(current => list(current))}>{t('collaborationUi.refresh')}</button>
         {pageToken && <button disabled={busy || rows.length >= 1000} onClick={() => void run(current => list(current, pageToken))}>Load next page</button>}
       </div>
-      <ul>{rows.map(row => <li key={row.id}><button disabled={busy || !!preview || !!docsPreview || !path} onClick={() => void run(async current => {
-        const record = await collaborationRead(vaultId!, folderId, row.id, transport)
-        if (record.document !== path) throw new Error(`This revision maps to ${record.document}. Select that local note to review it.`)
-        const local = await vaultReadNote(path!)
-        if (local.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen collaboration.')
-        if (current !== epoch.current) return
-        const merged = mergeSharedRevision(record.base_markdown, local.markdown, record.markdown)
-        autoInbox.current.markHandled(row.id)
-        autoInbox.current.blockForReview()
-        setPreview({ record, ...merged, hash: local.metadata.content_hash, lineChanges: alignReviewedSource(local.markdown, record.markdown).summary })
-      })}><bdi>{row.name}</bdi></button></li>)}</ul>
+      <ul>{rows.map(row => <li key={row.id}><button disabled={busy || !!preview || !!docsPreview || !path} onClick={() => reviewRevision(row.id)}><bdi>{row.name}</bdi></button></li>)}</ul>
       {rows.length >= 1000 && pageToken && <p>Listing reached 1,000 revisions. Use a smaller shared folder.</p>}
       <section className="collaboration-auto-checks" aria-label={t('collaborationUi.autoTitle')}>
         <h3>{t('collaborationUi.autoTitle')}</h3>
@@ -441,11 +461,15 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
             autoEnabledRef.current = enabled
             if (enabled) {
               autoUploadPaused.current = false
-              if (autoInbox.current.missingHistory) { autoInbox.current.reset(); setHistoryGap(false) }
+              if (autoInbox.current.missingHistory) { autoInbox.current.reset(); setHistoryGap(false); setFailedRevision(null) }
             }
             setAutoChoice({ key: autoKey, enabled })
           } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)) }
         }} />{copy.autoSyncLabel}</label>
+        {failedRevision && <div className="collaboration-error">
+          <p>Automatic transfers paused. Review the pending revision before continuing.</p>
+          <button type="button" disabled={busy || !!preview || !!docsPreview} onClick={() => reviewRevision(failedRevision)}>Retry incoming revision</button>
+        </div>}
         {historyGap && <p role="alert">Automatic transfers paused because the last known revision is missing from this page. Review the history, then turn auto-sync off and on to start from the latest revision.</p>}
         {autoEnabled && <SyncMonitor monitor={polling.monitor} />}
         {polling.status && <p role="status">{polling.status}</p>}{polling.error && <p role="alert">{polling.error}</p>}
@@ -466,7 +490,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
         <label>{t('collaborationUi.reviewLabel')}<textarea rows={16} value={preview.markdown} disabled={busy} onChange={event => setPreview({ ...preview, markdown: event.target.value })} /></label>
         <div className="collaboration-actions">
         <button type="button" disabled={busy} onClick={() => {
-          autoInbox.current.releaseReview()
+          if (!failedRevision) autoInbox.current.releaseReview()
           setPreview(null)
           setError('')
           setMessage(t('collaborationUi.keptLocal'))
@@ -480,7 +504,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
           if (current === epoch.current) {
             polling.monitor.record(`Merged changes from ${preview.record.peer_id}`)
             const warning = remember(preview.markdown)
-            autoInbox.current.releaseReview()
+            if (!failedRevision) autoInbox.current.releaseReview()
             setPreview(null); setMessage(`Reviewed merge saved.${warning}`); await onApplied()
           }
         })}>{t('collaborationUi.saveReviewed')}</button>
@@ -497,7 +521,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
           // A Docs text copy has no verified common ancestor with Drive revision files.
           const translated = translateGoogleDoc(await collaborationReadDocs(vaultId!, folderId, docsId))
           if (current !== epoch.current) return
-          const local = await vaultReadNote(path!)
+          const local = await vaultReadNote(path!, vaultId)
           if (local.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen collaboration.')
           if (current !== epoch.current) return
           const merged = mergeSharedRevision('', local.markdown, translated.markdown)
@@ -519,7 +543,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
         })}>{t('collaborationUi.docsSave')}</button>}
         <button disabled={busy || !docsConsent || !folderId || !path || !vaultId || !account} onClick={() => void run(async current => {
           if (current !== epoch.current) return
-          const local = await vaultReadNote(path!)
+          const local = await vaultReadNote(path!, vaultId)
           if (local.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen collaboration.')
           if (current !== epoch.current) return
           const result = await collaborationCreateDocs(vaultId!, folderId, `${path} — text copy`, docsPlainTextExport(local.markdown))

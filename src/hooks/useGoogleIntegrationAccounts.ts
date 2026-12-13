@@ -13,7 +13,7 @@ interface AccountState {
 }
 const disconnected: AccountState = { status: 'disconnected', email: null, error: null, busy: false }
 
-/** Independent credential lanes; configuration stores only the shared public client ID. */
+/** Track each service link, including links backed by a shared workspace grant. */
 export function useGoogleIntegrationAccounts({ vaultId, clientId, persistClientId, gmailEnabled = true }: {
   vaultId: string
   clientId: string

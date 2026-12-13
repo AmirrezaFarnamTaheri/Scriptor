@@ -45,6 +45,9 @@ export function createGoogleEcosystemHarness() {
     if (cmd === 'google_calendar_start_auth' && Array.isArray(body.workspaceTokens) && body.workspaceTokens.length === 2) {
       sessionStorage.setItem('e2e:workspace-grant', '1')
       for (const service of ['google-calendar', 'google-drive', 'gmail']) sessionStorage.setItem('e2e:' + service + '-connected', '1')
+      if (sessionStorage.getItem('e2e:google-delay-grant')) {
+        return reply(new Promise(resolve => window.addEventListener('e2e:finish-google-grant', () => resolve('workspace@example.com'), { once: true })))
+      }
       return reply('workspace@example.com')
     }
     if (sessionStorage.getItem('e2e:workspace-grant') && ['google_calendar_get_authed_email', 'google_gmail_get_authed_email', 'collaboration_get_account'].includes(cmd)) return reply('workspace@example.com')
@@ -56,9 +59,7 @@ export function createGoogleEcosystemHarness() {
     if (cmd === 'collaboration_connect') { sessionStorage.setItem('e2e:google-drive-connected', '1'); return reply(sessionStorage.getItem('e2e:google-return-other-account') === '1' ? 'switched@example.com' : 'drive@example.com') }
     if (cmd === 'collaboration_disconnect') { sessionStorage.setItem('e2e:google-drive-connected', '0'); return reply(null) }
 
-    // Connected Drive fixtures use the same bounded 90-request lease shape as
-    // the native broker. Without it, default-on monitoring introduces unrelated
-    // authorization errors into resource discovery and review tests.
+    // Match the native 15-minute, 900-request budget for opted-in watches.
     if (cmd === 'collaboration_poll_start') {
       requireAccount('drive')
       if (body.expectedVaultId !== 'screenshot-vault') throw new Error('Vault changed before starting shared checks')
@@ -73,10 +74,10 @@ export function createGoogleEcosystemHarness() {
       requireAccount('drive')
       if (body.leaseId === 'docs-fixture-lease') {
         const revision = sessionStorage.getItem('e2e:docs-revision')
-        return reply({
+        return delayed({
           documentId: sessionStorage.getItem('e2e:docs-watch'), title: 'Team draft', revisionId: revision, lastDriveEditor: 'Alex',
           tabs: [{ tabId: 't.1', title: 'Results', documentTab: { body: { content: [{ paragraph: { elements: [{ textRun: { content: 'Shared ending ' + revision } }] } }] } } }],
-        })
+        }, 'watch')
       }
       if (body.expectedVaultId !== 'screenshot-vault' || sessionStorage.getItem('e2e:google-poll-lease') === null) throw new Error('Polling lease not active')
       // A stable historical listing: no newly created peer revisions and thus

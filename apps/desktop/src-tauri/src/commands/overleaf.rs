@@ -297,6 +297,20 @@ impl FileWatch {
 static WATCHES: LazyLock<Mutex<HashMap<String, FileWatch>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+// Until the first snapshot reaches the caller, no client knows the watch ID
+// to release it on a checkout error, worker failure or cancelled command.
+struct PendingWatch(Option<String>);
+
+impl Drop for PendingWatch {
+    fn drop(&mut self) {
+        if let Some(id) = self.0.take()
+            && let Ok(mut watches) = WATCHES.lock()
+        {
+            watches.remove(&id);
+        }
+    }
+}
+
 pub(super) fn stop_watch(id: &str, vault: &str) -> Result<(), String> {
     let mut watches = WATCHES.lock().map_err(|_| "Overleaf watch lock failed")?;
     if watches.get(id).is_some_and(|entry| entry.vault != vault) {
@@ -329,6 +343,7 @@ pub async fn overleaf_read(
     }
     validate(&project_id, &path)?;
     let watching = watch.unwrap_or(false);
+    let first_read = watching && watch_id.is_none();
     let watch_id = {
         let session = active_session(&state)?;
         if session.descriptor.id != expected_vault_id {
@@ -387,7 +402,8 @@ pub async fn overleaf_read(
             }
         }
     };
-    tauri::async_runtime::spawn_blocking(move || {
+    let mut pending = PendingWatch(watch_id.clone().filter(|_| first_read));
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
         if let Some(head) = known_head {
             let probe =
                 tempfile::tempdir().map_err(|_| "Cannot isolate Overleaf revision check")?;
@@ -407,7 +423,11 @@ pub async fn overleaf_read(
         Ok(Some(result))
     })
     .await
-    .map_err(|_| "Overleaf snapshot worker failed")?
+    .map_err(|_| "Overleaf snapshot worker failed")?;
+    if outcome.is_ok() {
+        pending.0 = None;
+    }
+    outcome
 }
 #[tauri::command]
 // Flat Tauri wire arguments include broker context and both remote CAS values.
@@ -491,6 +511,30 @@ mod tests {
     }
 
     use super::*;
+    #[test]
+    fn failed_initial_read_releases_only_its_own_watch() {
+        let id = uuid::Uuid::new_v4().to_string();
+        let other = uuid::Uuid::new_v4().to_string();
+        let now = Instant::now();
+        for key in [&id, &other] {
+            WATCHES.lock().unwrap().insert(
+                key.clone(),
+                FileWatch {
+                    vault: "vault".into(),
+                    project: "project".into(),
+                    path: "a.tex".into(),
+                    deadline: now + Duration::from_secs(900),
+                    next: now,
+                    remaining: 899,
+                },
+            );
+        }
+        drop(PendingWatch(Some(id.clone())));
+        let mut watches = WATCHES.lock().unwrap();
+        assert!(!watches.contains_key(&id));
+        assert!(watches.remove(&other).is_some());
+    }
+
     #[test]
     fn watch_only_reads_its_approved_file_within_budget() {
         let now = Instant::now();
