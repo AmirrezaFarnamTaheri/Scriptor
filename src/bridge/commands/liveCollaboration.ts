@@ -236,7 +236,7 @@ export interface AuthenticatedNativeRelayEvent {
   roomId: string
   documentId: string
   epoch: number
-  kind: 'connected' | 'remote_available' | 'remote_update' | 'ack' | 'error' | 'disconnected'
+  kind: 'connected' | 'remote_available' | 'remote_update' | 'awareness' | 'caught_up' | 'membership' | 'ack' | 'error' | 'disconnected'
   peerId?: string
   messageId?: string
   clientSeq?: number
@@ -310,19 +310,20 @@ const CANONICAL_RELAY_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Z
 export async function listenToNativeCollaborationRelay(
   scope: NativeCollaborationDocument,
   sessionId: string,
-  session: DurableCollaborationSession,
+  receive: (message: AuthenticatedNativeRelayEvent, bytes?: Uint8Array) => Promise<void>,
   onError: (error: Error) => void,
 ): Promise<() => void> {
   requireNative()
   parseLiveCollaborationScope(scope)
   let disposed = false
+  let chain = Promise.resolve()
   const stopListening = await listen<AuthenticatedNativeRelayEvent>(NATIVE_RELAY_EVENT, event => {
     const notice = event.payload
     if (disposed || !notice || notice.sessionId !== sessionId ||
       notice.roomId !== scope.roomId ||
       notice.documentId !== scope.documentId ||
       notice.epoch !== scope.epoch) return
-    if (notice.kind === 'error') {
+    if (notice.kind === 'error' || notice.kind === 'disconnected') {
       onError(new Error('Authenticated relay disconnected; unsent updates remain in native journal'))
       return
     }
@@ -330,7 +331,8 @@ export async function listenToNativeCollaborationRelay(
     // also be emitted by UI code. Only the native WSS worker may create a
     // one-time ticket for content it has actually authenticated.
     if (notice.kind !== 'remote_available') return
-    void (async () => {
+    chain = chain.then(async () => {
+      if (disposed) return
       if (typeof notice.ticket !== 'string' || !/^[0-9a-f-]{36}$/i.test(notice.ticket)) {
         throw new Error('Missing authenticated native relay ticket')
       }
@@ -344,13 +346,22 @@ export async function listenToNativeCollaborationRelay(
         throw new Error('Native relay did not return a validated remote update')
       }
       const message = raw as AuthenticatedNativeRelayEvent
-      if (message.kind !== 'remote_update' ||
-        message.sessionId !== sessionId ||
+      if (message.sessionId !== sessionId ||
         message.roomId !== scope.roomId ||
         message.documentId !== scope.documentId ||
         message.epoch !== scope.epoch) {
         throw new Error('Native relay update crossed the approved room or document')
       }
+      if (message.kind === 'caught_up' || message.kind === 'membership') {
+        if (!['owner', 'editor', 'viewer'].includes(message.role ?? '')) throw new Error('Invalid room role')
+        return receive(message)
+      }
+      if (message.kind === 'ack' && message.messageId && Number.isSafeInteger(message.clientSeq)) return receive(message)
+      if (message.kind === 'awareness') {
+        if (message.payload && message.payload.length <= 256 && /^[a-zA-Z0-9_-]{1,160}$/.test(message.peerId ?? '')) await receive(message)
+        return
+      }
+      if (message.kind !== 'remote_update') throw new Error('Unexpected collaboration event')
       const { peerId, messageId, clientSeq, payload } = message
       if (typeof peerId !== 'string' || typeof messageId !== 'string' ||
         !Number.isSafeInteger(clientSeq) || (clientSeq as number) <= 0 ||
@@ -360,18 +371,15 @@ export async function listenToNativeCollaborationRelay(
       }
       parseLiveCollaborationEnvelope({
         version: 1, kind: 'LOCAL_UPDATE',
-        ...scope, peerId, messageId, clientSeq, payload,
+        ...parseLiveCollaborationScope(scope), peerId, messageId, clientSeq, payload,
       }, { ...scope, peerId })
       const binary = atob(payload)
       if (!binary || binary.length > 256 * 1024) {
         throw new Error('Invalid authenticated relay update size')
       }
       const decoded = Uint8Array.from(binary, character => character.charCodeAt(0))
-      session.receiveRemote(decoded, {
-        roomId: scope.roomId, documentId: scope.documentId,
-        epoch: scope.epoch, peerId,
-      })
-    })().catch(error => {
+      await receive(message, decoded)
+    }).catch(error => {
       if (!disposed) onError(error instanceof Error ? error : new Error('Native relay verification failed'))
     })
   })
@@ -379,4 +387,9 @@ export async function listenToNativeCollaborationRelay(
     disposed = true
     stopListening()
   }
+}
+
+export function shareLiveSelection(scope: NativeCollaborationDocument, sessionId: string, payload: string) {
+  requireNative()
+  return invoke<void>('collaboration_live_selection', { expectedVaultId: scope.vaultId, sessionId, payload })
 }

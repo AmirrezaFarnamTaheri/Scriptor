@@ -83,7 +83,11 @@ impl VerifiedRemoteInbox {
         generation: u64,
         update: RelayEvent,
     ) -> Result<(), String> {
-        if update.kind != "remote_update" || update.payload.is_none() {
+        if !matches!(
+            update.kind.as_str(),
+            "remote_update" | "awareness" | "caught_up" | "membership" | "ack"
+        ) || (update.kind == "remote_update" && update.payload.is_none())
+        {
             return Err("Only authenticated remote updates may enter the native inbox".into());
         }
         let size = update.payload.as_deref().map(str::len).unwrap_or(0);
@@ -425,6 +429,40 @@ pub fn collaboration_live_take_remote(
     lock_recover(&lease.relay_inbox, "collaboration verified inbox").take(&ticket, generation)
 }
 
+/// Keep only the latest movement, scoped to this authenticated generation.
+#[tauri::command]
+pub fn collaboration_live_selection(
+    state: tauri::State<AppState>,
+    expected_vault_id: String,
+    session_id: String,
+    payload: String,
+) -> Result<(), String> {
+    check_selection(&payload)?;
+    let session = active_session(&state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, Some(&expected_vault_id))?;
+    let leases = lock_recover(&state.live_collaboration_sessions, "collaboration leases");
+    let lease = lease_for(&leases, &session_id, &expected_vault_id)?;
+    let generation = lease.relay_generation.load(Ordering::Acquire);
+    if !still_live(&lease, generation) {
+        return Err("Connect before sharing a selection".into());
+    }
+    *lock_recover(&lease.selection, "collaboration selection") = Some((generation, payload));
+    Ok(())
+}
+
+fn check_selection(payload: &str) -> Result<(), String> {
+    if payload.len() <= 256
+        && let Ok(bytes) = STANDARD.decode(payload)
+        && bytes.len() >= 3
+        && bytes[0] > 0
+        && usize::from(bytes[0]) + 1 < bytes.len()
+        && STANDARD.encode(bytes) == payload
+    {
+        return Ok(());
+    }
+    Err("Invalid cursor data".into())
+}
+
 async fn relay_background(
     mut socket: WebSocket,
     app: AppHandle,
@@ -438,10 +476,11 @@ async fn relay_background(
     let _ = app.emit(WIRE_EVENT, active);
 
     let mut cursor = 0u64;
+    let mut caught_up = false;
     let mut sent_through = 0u64;
     let mut in_flight = BTreeMap::<u64, String>::new();
     let mut last_ack_progress = tokio::time::Instant::now();
-    let mut ticker = tokio::time::interval(Duration::from_millis(250));
+    let mut ticker = tokio::time::interval(Duration::from_millis(100));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     send_json(
         &mut socket,
@@ -461,7 +500,16 @@ async fn relay_background(
                 if !in_flight.is_empty() && last_ack_progress.elapsed() >= Duration::from_secs(60) {
                     return Err("Relay acknowledgements stalled. Reconnect to retry pending edits.".into());
                 }
-                if role != "viewer" && in_flight.len() < MAX_IN_FLIGHT {
+                let selection = lock_recover(&lease.selection, "collaboration selection").take();
+                if let Some((g, payload)) = selection && g == generation {
+                    send_json(&mut socket, json!({"type":"awareness","update":{
+                        "version":1,"kind":"AWARENESS","vaultId":"remote_scoped",
+                        "roomId":lease.scope.room_id,"documentId":lease.scope.document_id,
+                        "epoch":lease.scope.epoch,"peerId":lease.scope.peer_id,
+                        "messageId":Uuid::new_v4().to_string(),"clientSeq":0,"payload":payload
+                    }})).await?;
+                }
+                if caught_up && role != "viewer" && in_flight.len() < MAX_IN_FLIGHT {
                     let pending = {
                         let journal = lock_recover(&lease.journal, "collaboration local journal");
                         journal.pending(&lease.scope, sent_through)?
@@ -499,10 +547,12 @@ async fn relay_background(
                 match frame.get("type").and_then(Value::as_str) {
                     Some("ready") => {
                         role = role_from_ready(&frame, &lease.scope)?;
-                        let mut changed = event(&session_id, &lease.scope, "connected");
+                        let mut changed = event(&session_id, &lease.scope, "membership");
                         changed.role = Some(role.clone());
-                        let _ = app.emit(WIRE_EVENT, changed);
+                        publish_authenticated_update(&app, &lease, &session_id, generation, changed).await?;
                     }
+                    // Broadcasts before the last replay page are already in its durable log.
+                    Some("update") if !caught_up => continue,
                     Some("update") => {
                         let verified = take_authenticated_update(&frame, &lease.scope, &session_id)?;
                         publish_authenticated_update(&app, &lease, &session_id, generation, verified).await?;
@@ -534,7 +584,12 @@ async fn relay_background(
                         }
                         cursor = page_end;
                         // Encoded frame limits can cut a page short before the row limit.
-                        if !list.is_empty() {
+                        if list.is_empty() {
+                            caught_up = true;
+                            let mut ready = event(&session_id, &lease.scope, "caught_up");
+                            ready.role = Some(role.clone());
+                            publish_authenticated_update(&app, &lease, &session_id, generation, ready).await?;
+                        } else {
                             send_json(&mut socket, json!({
                                 "type":"sync","afterCursor":cursor,"limit":RELAY_PAGE_LIMIT
                             })).await?;
@@ -543,14 +598,20 @@ async fn relay_background(
                     Some("ack") => {
                         let receipt = acknowledge(&frame, &mut in_flight, &lease.scope, &session_id)?;
                         last_ack_progress = tokio::time::Instant::now();
-                        let _ = app.emit(WIRE_EVENT, receipt);
+                        publish_authenticated_update(&app, &lease, &session_id, generation, receipt).await?;
                     }
                     Some("revoked") => {
                         return Err("Authenticated collaboration membership was revoked".into());
                     }
                     Some("awareness") => {
-                        // Ephemeral awareness is deliberately not persisted or used to
-                        // mutate canonical text. Future native validation is separate.
+                        if !caught_up { continue; }
+                        let Some(peer) = frame.get("peerId").and_then(Value::as_str) else { continue };
+                        let Some(data) = frame.get("payload").and_then(Value::as_str) else { continue };
+                        if peer.is_empty() || peer.len() > 160 || !peer.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) || check_selection(data).is_err() { continue; }
+                        let mut signal = event(&session_id, &lease.scope, "awareness");
+                        signal.peer_id = Some(peer.into());
+                        signal.payload = Some(data.into());
+                        publish_authenticated_update(&app, &lease, &session_id, generation, signal).await?;
                     }
                     _ => {
                         return Err("Unknown authenticated collaboration relay frame".into());
@@ -743,6 +804,14 @@ pub fn collaboration_live_disconnect(
 mod tests {
     use super::*;
 
+    #[test]
+    fn selection_frames_have_two_bounded_positions() {
+        assert!(check_selection("AQID").is_ok());
+        for bad in ["", "AQI=", "/wID", "AAAA", "broken", &"A".repeat(260)] {
+            assert!(check_selection(bad).is_err());
+        }
+    }
+
     fn scope() -> JournalScope {
         JournalScope {
             vault_id: "private".into(),
@@ -777,6 +846,7 @@ mod tests {
             projection_owner: Arc::new(LiveNoteOwner::claim(&root, &path).unwrap()),
             relay_generation: Arc::new(AtomicU64::new(2)),
             relay_active: Arc::new(AtomicBool::new(true)),
+            selection: Arc::default(),
             relay_inbox: Arc::new(Mutex::new(inbox)),
         };
         assert!(!retire_generation(&lease, 1));

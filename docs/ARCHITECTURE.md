@@ -205,3 +205,7 @@ Platform packaging and live provider evidence are tracked in the capability
 ledger rather than inferred from renderer fixtures.
 
 The adapter layer retains a composition root, but quick capture, rename transactions, deletion, telemetry, shortcuts, sidebar actions, auxiliary workspace data, settings vault configuration, MCP tool contracts, daemon command catalog/support, daemon transport tests, CLI command-line schema, and CLI benchmarks have focused owners. Further decomposition proceeds through characterized vertical workflows over typed application services, not a big-bang rewrite. See the capability ledger.
+
+## Live writing
+
+The [relay guide](../services/collaboration-relay/README.md) covers setup. A live Markdown room takes exclusive save ownership. The native worker authenticates WSS frames, delivers one-use tickets in order and marks the end of replay. Only then does the editor restore its local outbox. Text uses Yjs and guarded Markdown projection. Cursor positions are relative to Yjs items and never enter the durable log. The activity list uses local receipt times. Drive revision IDs, Docs last-editor metadata and Overleaf project Git bylines are separate attribution sources. None proves who typed a particular character in an external editor.

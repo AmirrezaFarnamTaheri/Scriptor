@@ -7,13 +7,17 @@ export interface CollaborativeEditorEdit {
   to: number
   insert: string
 }
+export interface LiveSelection { peer: string; anchor: number; head: number; color: string }
 export interface CollaborativeEditorSurface {
+  selection?(): { anchor: number; head: number }
+  showSelections?(selections: LiveSelection[]): void
   getValue(): string
   setReadOnly(readOnly: boolean): void
   /** Apply remote changes outside the local editor's undo history. */
   applyRemoteEdit(change: CollaborativeEditorEdit): void
 }
 export interface CollaborativeEditorConnection {
+  acceptsDraft?(markdown: string): boolean
   localChange(): Promise<void>
   dispose(): void
 }

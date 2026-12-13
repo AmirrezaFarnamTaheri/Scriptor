@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /** Explicit operator-only commands; never auto-started by Scriptor. */
 import { hasPublicPosixBits } from './permissions.mjs'
-import { lstatSync, readFileSync } from 'node:fs'
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { RelayRoomStore } from './room-store.mjs'
@@ -11,6 +12,33 @@ export async function executeRelayCommand(command, env = process.env) {
   // Explicit env injection for test isolation, never store secrets in logging.
   const directory = env.SCRIPTOR_RELAY_DATA_DIR
   if (!directory) throw new Error('SCRIPTOR_RELAY_DATA_DIR is required')
+  if (command === 'prepare' || command === 'grant') {
+    const path = env.SCRIPTOR_RELAY_REQUEST
+    if (!path) throw new Error('Set SCRIPTOR_RELAY_REQUEST to a private JSON file')
+    const file = lstatSync(path)
+    if (!file.isFile() || hasPublicPosixBits(file.mode) || file.size > 4 * 1024 * 1024) throw new Error('Invalid private room request')
+    const request = JSON.parse(readFileSync(path, 'utf8'))
+    if (command === 'grant') {
+      if (request.role !== 'revoked' && !request.publicKey) throw new Error('A public key is required')
+      const store = new RelayRoomStore(directory)
+      try { return store.grant(request) }
+      finally { store.close() }
+    }
+    const { CollaborativeMarkdown } = await import('../../../src/lib/liveCollaborationYjs.ts')
+    const { roomId, documentId, epoch, ownerPeerId, ownerPublicKey, markdown } = request
+    if (!ownerPublicKey || !env.SCRIPTOR_RELAY_BOOTSTRAP_FILE) throw new Error('Missing owner key or seed path')
+    const scope = { roomId, documentId, epoch, peerId: ownerPeerId, vaultId: 'remote_scoped' }
+    const model = new CollaborativeMarkdown(scope)
+    try {
+      const initialUpdates = model.initializeOwner(markdown).map((bytes, index) => ({
+        ...scope, version: 1, kind: 'LOCAL_UPDATE', messageId: randomUUID(),
+        clientSeq: index + 1, payload: Buffer.from(bytes).toString('base64'),
+      }))
+      const data = JSON.stringify({ roomId, documentId, epoch, ownerPeerId, ownerPublicKey, initialUpdates })
+      writeFileSync(env.SCRIPTOR_RELAY_BOOTSTRAP_FILE, data, { flag: 'wx', mode: 0o600 })
+      return { frames: initialUpdates.length }
+    } finally { model.close() }
+  }
   if (command === 'bootstrap') {
     const path = env.SCRIPTOR_RELAY_BOOTSTRAP_FILE
     if (!path) throw new Error('SCRIPTOR_RELAY_BOOTSTRAP_FILE is required')
@@ -46,14 +74,16 @@ export async function executeRelayCommand(command, env = process.env) {
       return { ...server, close: async () => { await server.close(); store.close() } }
     } catch (error) { store.close(); throw error }
   }
-  throw new Error('Expected explicit command: bootstrap or serve')
+  throw new Error('Expected prepare, bootstrap, grant or serve')
 }
 
 // fileURLToPath decodes percent-escapes and Windows drive letters; URL.pathname
 // does neither, so the CLI silently did nothing from such install paths.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   executeRelayCommand(process.argv[2]).then(result => {
-    if (process.argv[2] === 'bootstrap') {
+    if (['prepare', 'grant'].includes(process.argv[2])) {
+      process.stdout.write(JSON.stringify(result) + '\n')
+    } else if (process.argv[2] === 'bootstrap') {
       process.stdout.write(`Created or verified room at durable cursor ${result.cursor}\n`)
     } else {
       process.stdout.write(`Scriptor collaboration WSS listener active at ${JSON.stringify(result.address())}\n`)

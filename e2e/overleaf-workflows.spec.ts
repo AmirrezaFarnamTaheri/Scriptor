@@ -59,6 +59,7 @@ async function open(page: Page) {
 }
 test('Overleaf reviews remote source, shares with remote CAS and applies with local CAS', async ({ page }, testInfo) => {
   const { editor, dialog } = await open(page)
+  await dialog.getByLabel(/Public Git byline/).fill('Bob')
   const requirements = dialog.locator('details.overleaf-requirements')
   await expect(requirements).not.toHaveAttribute('open', '')
   await expect(dialog.getByText('1. Choose the remote file')).toBeVisible()
@@ -78,6 +79,7 @@ test('Overleaf reviews remote source, shares with remote CAS and applies with lo
   await expect(editor.getByLabel('Source file content', { exact: true })).toHaveValue('\\section{Reviewed merged source}\n')
   const calls = await page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e:overleaf-calls') ?? '[]') as Array<{command:string;args:Record<string,unknown>}>)
   const push = calls.find(row => row.command === 'overleaf_push')!.args
+  expect(push.authorName).toBe('Bob')
   expect(push.expectedHead).toBe('c'.repeat(40)); expect(push.expectedRemoteHash).toBe('d'.repeat(64)); expect(push.expectedVaultId).toBe('screenshot-vault')
   expect(calls.find(row => row.command === 'source_file_save')!.args.expectedContentHash).toBe('a'.repeat(64))
 })

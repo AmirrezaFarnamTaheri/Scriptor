@@ -21,6 +21,9 @@ use crate::state::{AppState, active_session, lock_recover};
 const MAX_LOCAL_SESSIONS: usize = 8;
 const MAX_BASE64_UPDATE_LENGTH: usize = (256 * 1024 / 3 + 1) * 4 + 4;
 
+/// Only the most recent cursor for a connection generation is sent.
+type PendingSelection = Arc<Mutex<Option<(u64, String)>>>;
+
 #[derive(Clone)]
 pub(crate) struct LiveSessionLease {
     pub(crate) scope: JournalScope,
@@ -30,6 +33,7 @@ pub(crate) struct LiveSessionLease {
     pub(crate) projection_owner: Arc<LiveNoteOwner>,
     pub(crate) relay_generation: Arc<AtomicU64>,
     pub(crate) relay_active: Arc<AtomicBool>,
+    pub(crate) selection: PendingSelection,
     pub(crate) relay_inbox: Arc<Mutex<VerifiedRemoteInbox>>,
 }
 
@@ -180,6 +184,7 @@ pub fn collaboration_live_start(
             projection_owner: Arc::new(file_owner),
             relay_generation: Arc::new(AtomicU64::new(0)),
             relay_active: Arc::new(AtomicBool::new(false)),
+            selection: Arc::default(),
             relay_inbox: Arc::new(Mutex::new(VerifiedRemoteInbox::default())),
         },
     );

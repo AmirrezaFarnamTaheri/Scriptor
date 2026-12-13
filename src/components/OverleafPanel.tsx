@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { alignReviewedSource, sourceLineEndingStyle } from '../lib/reviewDiff'
 import { SyncMonitor } from './SyncMonitor'
 import { useSyncMonitor } from '../hooks/useSyncMonitor'
-import { overleafRead, overleafPush, watchOverleafFile } from '../bridge/commands/overleaf'
+import { bylineKey, readByline, overleafRead, overleafPush, watchOverleafFile } from '../bridge/commands/overleaf'
 import { sourceFileRead, sourceFileSave } from '../bridge/commands/source_files'
 import { type SourceDocument } from '../lib/sourceFile'
 import { projectRevision, type OverleafSnapshot, overleafProjectId, overleafFilePath } from '../lib/overleaf'
@@ -173,7 +173,7 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
           baseline.set(autoTarget.key, remote.content)
           setSnapshot(remote); setReviewed(remote.content); setAccepted(false); sawSame(remote, remote.content)
           setStatus('Auto-sync imported an unchanged-base update from Overleaf.')
-          record('Imported a co-author update from ' + remote.head.slice(0, 10))
+          record('Imported changes from ' + projectRevision(remote))
           applied.current(updated, true)
         } else if (direction === 'push' && remote.content !== null) {
           if (!current()) return
@@ -232,12 +232,23 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
     <p>Saved local source: <bdi>{document.path}</bdi></p>
     <label>Overleaf project ID or official URL<input value={project} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setProject(event.target.value); onDraftTargetChange?.(event.target.value, remotePath) }}/></label>
     <label>Remote project source path<input value={remotePath} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setRemotePath(event.target.value); onDraftTargetChange?.(project, event.target.value) }}/></label>
+    {autoTarget && <label>Public Git byline (optional)
+      <input key={autoTarget.key} disabled={busy} placeholder="Scriptor" maxLength={100}
+        defaultValue={readByline(document.vault_id, autoTarget.projectId)} onChange={event => {
+          setAccepted(false)
+          try { localStorage.setItem(bylineKey(document.vault_id, autoTarget.projectId), event.target.value) }
+          catch { setError('Could not save this byline. Check local storage before sharing.') }
+        }} />
+      <small>Shown on future commits to this project. Leave blank to use Scriptor.</small>
+    </label>}
     {bindingKey && project && <button type="button" className="toolbar-button" disabled={busy} onClick={() => {
       autoEnabledRef.current = false
       setAutoChoice(autoTarget ? { key: autoTarget.key, enabled: false } : null)
       try {
         const saved = readOverleafBinding(localStorage, bindingKey)
+        if (saved) localStorage.removeItem(bylineKey(document.vault_id, saved.projectId))
         if (saved) writeAutoSyncEnabled(localStorage, autoSyncPreferenceKey('overleaf', document.vault_id, saved.projectId, saved.remotePath, document.path), false)
+        if (autoTarget) localStorage.removeItem(bylineKey(document.vault_id, autoTarget.projectId))
         if (autoTarget) writeAutoSyncEnabled(localStorage, autoTarget.key, false)
         forgetOverleafBinding(localStorage, bindingKey)
       } catch {

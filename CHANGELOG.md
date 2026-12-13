@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Write together in an authenticated Scriptor relay room with live Markdown, remote selections, and a timestamped activity list. Room setup and writer registration are available to relay operators.
+- Overleaf pushes accept an optional public byline per project. The default remains Scriptor.
+
 - Drive auto-sync follows new revisions in folders with more than 100 entries and preserves older pages during review.
 - Drive, Docs and Overleaf can check for saved changes every second to every five minutes. Each starts at 10 seconds. Recent activity shows saved updates and available attribution. Unchanged Overleaf projects skip repeat downloads.
 - Co-authors can add a paragraph to a shared Google Docs tab. A newer revision requires another review and keeps the proposed paragraph in the open panel.

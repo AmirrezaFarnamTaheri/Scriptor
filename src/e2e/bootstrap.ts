@@ -283,6 +283,7 @@ export function installE2eBridge(): void {
           }
         }
         const document = e2eNoteDocument(readPath)
+        if (sessionStorage.getItem('e2e:live-writing')) return { ...document, markdown: 'Shared draft', metadata: { ...document.metadata, content_hash: 'a'.repeat(64) } }
         if (
           readPath === 'Research Plan.md'
           && window.sessionStorage.getItem('e2e:frontmatter-populated') === '1'

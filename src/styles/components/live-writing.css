@@ -1,0 +1,16 @@
+.live-writing { width: min(46rem, 94vw); max-height: 90dvh; overflow:auto; box-sizing:border-box; background:var(--bg); color:var(--ink); padding:clamp(12px,3vw,24px); border:1px solid var(--border); border-radius:12px; overflow-wrap:anywhere }
+.live-writing::backdrop { background: rgb(14 28 36 / 45%) }
+.live-writing header, .live-people { display:flex; align-items:center; flex-wrap:wrap; gap:10px; justify-content:space-between }
+.live-writing h2 { margin:0; font-size:1.25rem }
+.live-writing form, .live-writing label { display:grid; gap:8px; min-width:0 }
+.live-writing form { gap:14px }
+.live-writing input, .live-writing textarea { width:100%; min-width:0; box-sizing:border-box; color:inherit; background:var(--bg); padding:10px; border:1px solid var(--border); border-radius:6px }
+.live-writing textarea { height:7rem }
+.live-writing summary { cursor:pointer; padding-block:10px }
+.live-writing ol, .live-writing pre { max-height:25dvh; overflow:auto; white-space:pre-wrap }
+.live-people { justify-content:start; padding-bottom:8px }
+.live-people bdi { border-inline-start:4px solid; padding-inline-start:6px }
+.live-editor { height:48dvh; overflow:auto; border:1px solid var(--border); border-radius:8px }
+.live-editor .cm-content { padding-top:24px }
+.live-peer-caret { position:relative; border-inline-start:2px solid; pointer-events:none }
+.live-peer-caret bdi { position:absolute; inset-block-end:100%; inset-inline-start:-2px; font:600 11px/16px system-ui; max-width:10rem; white-space:nowrap; padding:0 4px; overflow:hidden; text-overflow:ellipsis; border-radius:4px 4px 4px 0; color:white }
