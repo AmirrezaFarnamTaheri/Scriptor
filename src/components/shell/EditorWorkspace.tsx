@@ -3,7 +3,7 @@ import {
   memo,
   Suspense,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   type CSSProperties,
   type PointerEventHandler,
@@ -264,21 +264,11 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
   const sourceReadOnly = Boolean(liveNoteSaveLocked)
   const lastActiveSplitSurfaceRef = useRef<'source' | 'preview'>('source')
 
-  useEffect(() => {
-    // Split opens with Source as the command target. Moving the caret in the
-    // visual pane promotes Preview until Source receives the next caret move.
+  // A mirrored selection or scroll can emit line changes in either pane.
+  // Only focus identifies the user's target after they move to the toolbar.
+  useLayoutEffect(() => {
     lastActiveSplitSurfaceRef.current = 'source'
   }, [activePath, showSplitPreview])
-
-  const handleSourceLineChange = useCallback((line: number) => {
-    lastActiveSplitSurfaceRef.current = 'source'
-    handleEditorLine(line)
-  }, [handleEditorLine])
-
-  const handleVisualPreviewLineChange = useCallback((line: number) => {
-    lastActiveSplitSurfaceRef.current = 'preview'
-    handlePreviewLine(line)
-  }, [handlePreviewLine])
 
   const activeEditorHandle = useCallback(() => {
     if (showSplitPreview && lastActiveSplitSurfaceRef.current === 'preview') {
@@ -395,6 +385,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
       >
         <article
           className="editor-surface codemirror-host editor-pane"
+          onFocusCapture={() => { lastActiveSplitSurfaceRef.current = 'source' }}
           aria-label={t('editor.editorAria')}
           data-line-numbers={showLineNumbers ? 'true' : 'false'}
         >
@@ -440,7 +431,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
                       onChange={updateDraft}
                       scrollToLine={scrollToEditorLine}
                       scrollSyncEnabled={scrollSyncEnabled}
-                      onVisibleLineChange={scrollSyncEnabled ? handleSourceLineChange : undefined}
+                      onVisibleLineChange={scrollSyncEnabled ? handleEditorLine : undefined}
                       insertRequest={editorInsertRequest}
                       transformRequest={editorTransformRequest}
                       typographyRequest={editorTypographyRequest}
@@ -503,7 +494,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
                   distractionFree={distractionFree}
                   showLineNumbers={showLineNumbers}
                   completionContext={monacoCompletionContext}
-                  onVisibleLineChange={scrollSyncEnabled ? handleSourceLineChange : undefined}
+                  onVisibleLineChange={scrollSyncEnabled ? handleEditorLine : undefined}
                   className="markdown-editor monaco-editor-host"
                 />
               ) : (
@@ -519,7 +510,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
                 transformRequest={editorTransformRequest}
                 typographyRequest={editorTypographyRequest}
                 scrollSyncEnabled={scrollSyncEnabled}
-                onVisibleLineChange={handleSourceLineChange}
+                onVisibleLineChange={handleEditorLine}
                 snippetContext={snippetContext}
                 snippetCatalog={snippetCatalog}
                 autocompleteContext={editorAutocompleteContext}
@@ -589,6 +580,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
             />
             <aside
               className="editor-preview-pane editable-preview-pane"
+              onFocusCapture={() => { lastActiveSplitSurfaceRef.current = 'preview' }}
               aria-label={t('editor.previewAria')}
             >
               <ErrorBoundary
@@ -617,7 +609,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
                     readOnly={Boolean(collaboration) || liveNoteSaveLocked}
                     onChange={updateDraft}
                     scrollSyncEnabled={scrollSyncEnabled}
-                    onVisibleLineChange={handleVisualPreviewLineChange}
+                    onVisibleLineChange={handlePreviewLine}
                     snippetContext={snippetContext}
                     snippetCatalog={snippetCatalog}
                     autocompleteContext={editorAutocompleteContext}

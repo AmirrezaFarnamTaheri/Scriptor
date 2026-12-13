@@ -22,11 +22,24 @@ export function useEditorPreviewScrollSync({
   const lockRef = useRef(false)
   const frameRef = useRef<number | null>(null)
 
+  const releaseNextFrame = useCallback(() => {
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null
+      lockRef.current = false
+    })
+  }, [])
+
+  useEffect(() => () => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
+    frameRef.current = null
+    lockRef.current = false
+  }, [enabled, editablePreviewActive])
+
   const handleEditorLine = useCallback(
     (line: number) => {
       if (!enabled || lockRef.current) return
 
-      if (frameRef.current) {
+      if (frameRef.current !== null) {
         cancelAnimationFrame(frameRef.current)
       }
 
@@ -38,9 +51,7 @@ export function useEditorPreviewScrollSync({
           if (!previewEditor) return
           lockRef.current = true
           previewEditor.scrollToLine(line, false)
-          requestAnimationFrame(() => {
-            lockRef.current = false
-          })
+          releaseNextFrame()
           return
         }
 
@@ -50,12 +61,10 @@ export function useEditorPreviewScrollSync({
 
         lockRef.current = true
         scrollPreviewToLine(container, content, line)
-        requestAnimationFrame(() => {
-          lockRef.current = false
-        })
+        releaseNextFrame()
       })
     },
-    [editablePreviewActive, enabled, previewEditorRef, previewRef, scrollContainerRef],
+    [editablePreviewActive, enabled, previewEditorRef, previewRef, scrollContainerRef, releaseNextFrame],
   )
 
   const handlePreviewLine = useCallback(
@@ -64,13 +73,12 @@ export function useEditorPreviewScrollSync({
       const editor = editorRef.current
       if (!editor) return
 
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
       lockRef.current = true
       editor.scrollToLine(line, false)
-      requestAnimationFrame(() => {
-        lockRef.current = false
-      })
+      releaseNextFrame()
     },
-    [editablePreviewActive, editorRef, enabled],
+    [editablePreviewActive, editorRef, enabled, releaseNextFrame],
   )
 
   useEffect(() => {
@@ -89,16 +97,15 @@ export function useEditorPreviewScrollSync({
       const line = getPreviewTopSourceLine(container, content)
       if (!line) return
 
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
       lockRef.current = true
       editor.scrollToLine(line, false)
-      requestAnimationFrame(() => {
-        lockRef.current = false
-      })
+      releaseNextFrame()
     }
 
     container.addEventListener('scroll', onScroll, { passive: true })
     return () => container.removeEventListener('scroll', onScroll)
-  }, [editablePreviewActive, enabled, editorRef, previewRef, scrollContainerRef])
+  }, [editablePreviewActive, enabled, editorRef, previewRef, scrollContainerRef, releaseNextFrame])
 
   return { handleEditorLine, handlePreviewLine }
 }

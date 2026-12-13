@@ -481,7 +481,8 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
           const editor = editorRef.current
           if (!editor || line < 1) return
           editor.revealLineInCenter(line)
-          editor.setPosition({ lineNumber: line, column: 1 })
+          // Passive split scrolling must preserve the source selection.
+          if (focus !== false) editor.setPosition({ lineNumber: line, column: 1 })
           if (focus) editor.focus()
         },
         getTopVisibleLine: () => {
