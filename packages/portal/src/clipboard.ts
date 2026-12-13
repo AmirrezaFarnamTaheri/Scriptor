@@ -1,15 +1,14 @@
 export async function copyTextToClipboard(text: string, nativeCopy?: (text: string) => Promise<void>): Promise<void> {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text)
+  try {
+    // Embedded browsers may deny access when the property itself is read.
+    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
+    if (clipboard?.writeText) {
+      await clipboard.writeText(text)
       return
-    } catch {
-      // fall through
     }
+  } catch (error) {
+    if (!nativeCopy) throw error
   }
-  if (nativeCopy) {
-    await nativeCopy(text)
-    return
-  }
+  if (nativeCopy) return nativeCopy(text)
   throw new Error('Clipboard API is unavailable')
 }

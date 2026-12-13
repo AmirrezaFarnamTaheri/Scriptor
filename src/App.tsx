@@ -548,17 +548,18 @@ function App() {
     previewPlantUmlLocal,
   } = editorOrchestration
 
+  const readVaultId = workspace.vault?.id
   const previewReadVaultText = useCallback(
     async (path: string): Promise<string | null> => {
       if (!nativeReady) return null
       try {
-        const doc = await vaultReadNote(path)
+        const doc = await vaultReadNote(path, readVaultId)
         return doc.markdown
       } catch {
         return null
       }
     },
-    [nativeReady],
+    [nativeReady, readVaultId],
   )
   const writeVaultText = useCallback(
     async (path: string, text: string): Promise<void> => {
@@ -1850,6 +1851,7 @@ function App() {
 
       {quickCaptureOpen || stickiesVisible ? (
         <QuickCaptureWorkspaceLayer
+          key={'capture:' + workspace.vault?.id}
           isOpen={quickCaptureOpen}
           stickiesVisible={stickiesVisible}
           presentation={panelPresentation}
@@ -1861,6 +1863,7 @@ function App() {
 
       {portalOpen || noteHistoryOpen ? (
         <WorkspacePortalOverlays
+          key={'portal:' + workspace.vault?.id}
           workspace={workspace} onOpenNote={handleOpenNote}
           workspaceStore={workspaceStore}
           portalOpen={portalOpen}

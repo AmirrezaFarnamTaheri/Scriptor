@@ -1,4 +1,4 @@
-import { memo, Suspense } from 'react'
+import { memo, Suspense, useLayoutEffect, useRef } from 'react'
 import type { useVaultWorkspace } from '../../hooks/useVaultWorkspace'
 import type { useWorkspaceStore } from '../../hooks/useWorkspaceStore'
 import type { PanelPresentation } from '../../hooks/usePanelPresentation'
@@ -32,6 +32,12 @@ export const QuickCaptureWorkspaceLayer = memo(function QuickCaptureWorkspaceLay
   workspaceStore,
   onClose,
 }: QuickCaptureWorkspaceLayerProps) {
+  const mounted = useRef(false)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
   const reportCaptureFailure = (operation: string, error: unknown) => {
     workspace.logActivity(
       'error',
@@ -51,7 +57,7 @@ export const QuickCaptureWorkspaceLayer = memo(function QuickCaptureWorkspaceLay
       .then((createdPath) => {
         if (!createdPath) return
         onCreated()
-        onClose()
+        if (mounted.current) onClose()
       })
       .catch((error) => reportCaptureFailure(operation, error))
   }
@@ -148,14 +154,15 @@ export const QuickCaptureWorkspaceLayer = memo(function QuickCaptureWorkspaceLay
                   : undefined
               }
               onCreateInboxNoteFromScratchpad={() => {
-                const body = workspaceStore.quickCapture.scratchpad.body.trim()
+                const submitted = workspaceStore.quickCapture.scratchpad
+                const body = submitted.body.trim()
                 if (!body) return
                 createCaptureNote(
                   'Create inbox note from scratchpad',
                   `Capture ${formatLocalDate()}`,
                   body,
                   () =>
-                    workspaceStore.updateQuickCapture((capture) => ({
+                    workspaceStore.updateQuickCapture((capture) => capture.scratchpad !== submitted ? capture : ({
                       ...capture,
                       scratchpad: {
                         kind: 'scratchpad',
@@ -172,7 +179,7 @@ export const QuickCaptureWorkspaceLayer = memo(function QuickCaptureWorkspaceLay
                 createCaptureNote('Create note from todo', todo.text.slice(0, 60), body, () =>
                   workspaceStore.updateQuickCapture((capture) => ({
                     ...capture,
-                    todos: capture.todos.filter((entry) => entry.id !== id),
+                    todos: capture.todos.filter((entry) => entry !== todo),
                   })),
                 )
               }}
