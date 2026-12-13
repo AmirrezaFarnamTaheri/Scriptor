@@ -91,13 +91,13 @@ Postcard-framed IPC；详见 [`architecture/IPC_DAEMON.md`](../architecture/IPC_
 
 ## MCP stdio Bridge（CLI subprocess）
 
-在 desktop shell 外运行 `pnpm mcp:stdio` 时，设置：
+在 desktop shell 外运行 `node --experimental-strip-types /absolute/Scriptor/packages/mcp/src/stdio-server.ts` 时，设置：
 
 | Variable | Purpose |
 |---|---|
 | `SCRIPTOR_VAULT` | Open vault root 的绝对路径；real note/search context 必需。 |
 | `SCRIPTOR_CLI` | `scriptor` CLI binary 的可选 path；默认使用 `PATH` 中的 `scriptor`。 |
-| `SCRIPTOR_MCP_MODE` | Permission mode：`off`、`read-only`、`draft`、`write-approved`；默认 `read-only`。 |
+| `SCRIPTOR_MCP_MODE` | `off` 或 `read-only`（默认）。外部客户端仅可读取。 |
 
 实现：`packages/mcp/src/cli-vault-context.ts`、`packages/mcp/src/stdio-server.ts`。
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Connect external MCP clients from Plugins → AI agents. Eight tools read saved vault data. Switching access off blocks subsequent calls. Plugin tools follow the same vault permissions as their commands.
+- Drafts stay with their original vault and revision. Failed approvals appear in the audit trail.
+- Overleaf background sync pauses for unreviewed disk changes. Calendar stops polling after authorization expires. Drive and Docs respect a pause after repeated failures when the window regains focus.
+
 - Write together in an authenticated Scriptor relay room with live Markdown, remote selections, and a timestamped activity list. Room setup and writer registration are available to relay operators.
 - Overleaf pushes accept an optional public byline per project. The default remains Scriptor.
 

@@ -388,6 +388,8 @@ function WorkspacePanelLaunchersImpl({
         >
           <Suspense fallback={<PanelFallback />}>
             <McpPanel
+              key={workspace.vault?.id}
+              vaultRoot={workspace.vault?.root_path}
               mode={mcp.mode}
               tools={mcp.tools}
               audit={mcp.audit}
@@ -399,7 +401,7 @@ function WorkspacePanelLaunchersImpl({
               onClose={onCloseMcp ?? (() => {})}
               onModeChange={mcp.setMode}
               onResetPermissions={mcp.resetPermissions}
-              readNoteContent={async (path) => (await vaultReadNote(path)).markdown}
+              readNoteContent={async (path) => (await vaultReadNote(path, workspace.vault?.id)).markdown}
               onInvoke={(toolName, input) => {
                 void mcp.invokeTool(toolName, input)
               }}

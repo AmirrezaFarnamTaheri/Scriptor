@@ -93,6 +93,8 @@ export async function runRuntimeReadOnlyTests(): Promise<string[]> {
     summary: 'draft',
   })
   if (!draftPatch.ok) failures.push('draft should allow proposePatch')
+  if (draftPatch.ok && (draftPatch.output as DraftPatch).baseContentHash !== 'abc')
+    failures.push('patches without a supplied hash must bind the current source revision')
   const tagPatch = await draftRuntime.invoke('mcp.proposeTagPatch', {
     path: 'note.md',
     add: ['research'],
@@ -284,6 +286,7 @@ export async function runRuntimeReadOnlyTests(): Promise<string[]> {
       async brokenLinks() { return [] },
       async saveNote() { return { metadata: { title: 'Note', content_hash: 'def' } } },
     })
+    if (mismatchRuntime.listDrafts().length) failures.push('drafts must stay private to their originating vault')
     const wrongVault = await mismatchRuntime.approveDraft((mismatchDraft.output as DraftPatch).id)
     if (wrongVault.ok) {
       failures.push('a draft must not be approved against a different vault')
@@ -292,5 +295,17 @@ export async function runRuntimeReadOnlyTests(): Promise<string[]> {
     }
   }
 
+  const race = new McpRuntime('write-approved', {
+    vaultId: 'race', search: async () => [], backlinks: async () => [], brokenLinks: async () => [],
+    readNote: async () => ({ metadata: { title: 'Test', content_hash: 'abc' }, markdown: 'old' }),
+    saveNote: async () => { throw new Error('Changed on disk') },
+  })
+  const proposal = await race.invoke('mcp.proposePatch', { path: 'Test.md', proposedMarkdown: 'new', summary: 'test' })
+  if (!proposal.ok) failures.push('expected a draft before a failed save')
+  else {
+    const outcome = await race.approveDraft((proposal.output as DraftPatch).id).catch(() => null)
+    if (!outcome || outcome.ok || race.listAudit()[0]?.outcome !== 'failed')
+      failures.push('failed draft saves must produce a failure response and audit entry')
+  }
   return failures
 }

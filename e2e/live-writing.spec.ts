@@ -14,6 +14,9 @@ async function join(page: Page, peer: string, seed: string) {
       runCallback: (handler: number, data: Data) => void
     } }).__TAURI_INTERNALS__
     const invoke = bridge.invoke.bind(bridge)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async (value: string) => sessionStorage.setItem('copied', value),
+    } })
     const channel = new BroadcastChannel('writing-test')
     const sessionId = crypto.randomUUID()
     const scope = { sessionId, roomId: 'team', documentId: 'paper', epoch: 1 }
@@ -79,6 +82,9 @@ async function join(page: Page, peer: string, seed: string) {
   await room.getByLabel('Document ID').fill('paper')
   await room.getByLabel('Your writer ID').fill(peer)
   await room.getByText('Prepare saved note').click()
+  await room.getByText('Register this device').click()
+  await room.getByRole('button', { name: 'Copy public key' }).click()
+  expect(await page.evaluate(() => sessionStorage.getItem('copied'))).toBe(await room.getByLabel('Public registration key').inputValue())
   await room.getByLabel('Trusted relay address').fill('wss://example.invalid/v1/live')
   await room.getByText('Join live room').click()
   const editor = room.locator('.cm-content')

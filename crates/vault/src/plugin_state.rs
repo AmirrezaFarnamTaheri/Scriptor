@@ -52,12 +52,24 @@ impl PluginState {
     /// disable from the old plugin card still keeps it off.
     pub fn agent_access_enabled(&self) -> bool {
         const AGENT_ACCESS: &str = "scriptor.mcp";
-        let mode = self
-            .settings
-            .get(AGENT_ACCESS)
-            .and_then(|setting| setting.get("mode"))
-            .and_then(Value::as_str);
-        self.is_enabled(AGENT_ACCESS) && mode != Some("off")
+        self.is_enabled(AGENT_ACCESS)
+            && match self.settings.get(AGENT_ACCESS) {
+                None => true,
+                Some(setting) => matches!(
+                    setting.get("mode").and_then(Value::as_str),
+                    Some("read-only" | "draft" | "write-approved")
+                ),
+            }
+    }
+
+    pub fn agent_writes_enabled(&self) -> bool {
+        self.agent_access_enabled()
+            && self
+                .settings
+                .get("scriptor.mcp")
+                .and_then(|setting| setting.get("mode"))
+                .and_then(Value::as_str)
+                == Some("write-approved")
     }
 
     /// Optional integrations are fail-closed: absence from both sets must not
@@ -347,6 +359,16 @@ mod tests {
             .settings
             .insert("scriptor.mcp".into(), serde_json::json!({"mode": "draft"}));
         assert!(state.agent_access_enabled());
+        assert!(!state.agent_writes_enabled());
+        state
+            .settings
+            .insert("scriptor.mcp".into(), serde_json::json!({"mode":"unknown"}));
+        assert!(!state.agent_access_enabled());
+        state.settings.insert(
+            "scriptor.mcp".into(),
+            serde_json::json!({"mode":"write-approved"}),
+        );
+        assert!(state.agent_writes_enabled());
         state.disabled_plugins.insert("scriptor.mcp".into());
         assert!(
             !state.agent_access_enabled(),

@@ -62,10 +62,10 @@ export class McpRuntime {
     return this.mode
   }
 
-  listTools(): McpToolDescriptor[] {
-    if (this.mode === 'off') return []
+  listTools(mode = this.mode, context = this.context): McpToolDescriptor[] {
+    if (mode === 'off') return []
     return allMcpTools().filter(
-      (tool) => modeAllowsTool(this.mode, tool.modeRequired) && this.contextSupportsTool(tool.name),
+      (tool) => modeAllowsTool(mode, tool.modeRequired) && this.contextSupportsTool(tool.name, context),
     )
   }
 
@@ -73,8 +73,8 @@ export class McpRuntime {
     return this.audit.list(limit)
   }
 
-  listDrafts(): DraftPatch[] {
-    return this.drafts.filter((patch) => patch.status === 'pending')
+  listDrafts(vaultId = this.context?.vaultId): DraftPatch[] {
+    return this.drafts.filter((patch) => patch.status === 'pending' && patch.vaultId === vaultId)
   }
 
   private requireDraftVaultId(): string {
@@ -83,13 +83,27 @@ export class McpRuntime {
     return vaultId
   }
 
-  private contextSupportsTool(toolName: string): boolean {
-    if (!this.context) return false
-    if (toolName === 'mcp.createNote' || toolName === 'mcp.proposePatch' || toolName === 'mcp.proposeTagPatch') {
-      return typeof this.context.saveNote === 'function'
+  private contextSupportsTool(toolName: string, context: McpVaultContext | null): boolean {
+    if (!context) return false
+    switch (toolName) {
+      case 'mcp.inspectExportProfiles': return !!context.exportProfiles
+      case 'mcp.listTags': return !!context.listTags
+      case 'mcp.searchByTag': return !!context.notesForTag
+      case 'mcp.inspectGraphSummary': return !!(context.listOrphans && context.listDeadEnds && context.listUnresolvedTargets && context.listTags)
+      case 'mcp.exportGraph': return !!context.exportGraph
+      case 'mcp.traverseGraph': return !!context.traverseGraph
+      case 'mcp.getGraphNeighbors': return !!(context.getGraphNeighbors || context.exportGraph)
+      case 'mcp.renderMarkdown': return !!context.renderMarkdown
+      case 'mcp.resolveCitation': return !!context.resolveCitation
+      case 'mcp.listTasks': return !!context.listTasks
+      case 'mcp.vaultHealth': return !!context.vaultHealth
+      case 'mcp.semanticSearch': return !!context.semanticSearch
     }
-    if (toolName === 'mcp.moveNote') return typeof this.context.renameNote === 'function'
-    if (toolName === 'mcp.deleteNote') return typeof this.context.deleteNote === 'function'
+    if (toolName === 'mcp.createNote' || toolName === 'mcp.proposePatch' || toolName === 'mcp.proposeTagPatch') {
+      return typeof context.saveNote === 'function'
+    }
+    if (toolName === 'mcp.moveNote') return typeof context.renameNote === 'function'
+    if (toolName === 'mcp.deleteNote') return typeof context.deleteNote === 'function'
     return true
   }
 
@@ -227,7 +241,9 @@ export class McpRuntime {
       throw new Error('Tag patch requires at least one tag in add or remove')
     }
 
-    const note = await this.context.readNote(input.path)
+    const origin = this.context
+    const note = await origin.readNote(input.path)
+    if (origin !== this.context || !modeAllowsTool(this.mode, 'draft')) throw new Error('Draft context changed')
     const patched = applyTagPatch(note.markdown, add, remove)
     if (patched.markdown === note.markdown) {
       throw new Error('Tag patch made no changes')
@@ -298,16 +314,24 @@ export class McpRuntime {
     // Claim the draft before crossing the async mutation boundary. This makes
     // approval single-use even if two callers race the same patch id.
     this.drafts[index] = { ...patch, status: 'applying' }
-    const applied = await applyApprovedDraft(patch, this.context)
+    const mode = this.mode
+    const applied = await applyApprovedDraft(patch, this.context).catch((error: unknown) => ({
+      ok: false as const,
+      error: { code: 'mcp.approval_failed', recoverable: false,
+        message: error instanceof Error ? error.message : 'Draft could not be applied' },
+    }))
+    // Other proposals may have moved the claimed draft while the write ran.
+    const resolved = this.drafts.findIndex(candidate => candidate.id === patchId)
     if (!applied.ok) {
-      this.drafts[index] = { ...patch, status: 'failed' }
+      this.audit.append({ toolName: 'mcp.proposePatch', mode, commandId: approvedDraftCommandId(patch), outcome: 'failed' })
+      if (resolved >= 0) this.drafts[resolved] = { ...patch, status: 'failed' }
       return { ok: false, requestId, error: applied.error }
     }
 
-    this.drafts[index] = approveDraftPatch(patch)
+    if (resolved >= 0) this.drafts[resolved] = approveDraftPatch(patch)
     this.audit.append({
       toolName: 'mcp.proposePatch',
-      mode: this.mode,
+      mode,
       commandId: approvedDraftCommandId(patch),
       outcome: 'allowed',
       approvedAt: new Date().toISOString(),
@@ -317,7 +341,7 @@ export class McpRuntime {
 
   rejectDraft(patchId: string): boolean {
     const index = this.drafts.findIndex((patch) => patch.id === patchId)
-    if (index < 0 || this.drafts[index].status !== 'pending') return false
+    if (index < 0 || this.drafts[index].vaultId !== this.context?.vaultId || this.drafts[index].status !== 'pending') return false
     this.drafts[index] = rejectDraftPatch(this.drafts[index])
     this.audit.append({
       toolName: 'mcp.proposePatch',
@@ -454,9 +478,12 @@ export class McpRuntime {
       case 'mcp.moveNote':
       case 'mcp.deleteNote': {
         const result = await dispatchWriteTool(toolName, input, ctx, {
-          proposePatch: (payload) => this.proposePatch(payload),
+          proposePatch: (payload) => ctx === this.context ? this.proposePatch(payload) : null,
           proposeTagPatch: (payload) => this.proposeTagPatch(payload),
-          pushDraft: (patch) => this.pushDraft(patch),
+          pushDraft: patch => {
+            if (ctx !== this.context || !modeAllowsTool(this.mode, 'draft')) throw new Error('Draft context changed')
+            this.pushDraft(patch)
+          },
         })
         if (!result.handled) {
           throw new Error(`Unhandled tool: ${toolName}`)
@@ -521,36 +548,12 @@ export class McpRuntime {
           throw new Error('mcp.semanticSearch requires a non-empty "query" string')
         }
         const limit = assertBoundedInt(payload.limit ?? 25, 1, 200, 'limit')
-        if (ctx.semanticSearch) {
-          return ctx.semanticSearch(payload.query, limit)
-        }
-        // Graceful fallback to keyword search
-        return ctx.search(payload.query, limit)
+        if (!ctx.semanticSearch) throw new Error('Semantic search is unavailable')
+        return ctx.semanticSearch(payload.query, limit)
       }
-      // ------------------------------------------------------------------
-      // Feature 8.8 — mcp.vaultHealth
-      // ------------------------------------------------------------------
       case 'mcp.vaultHealth': {
-        if (ctx.vaultHealth) {
-          return ctx.vaultHealth()
-        }
-        // Compose from available primitives
-        const [broken, orphans, _deadEnds, unresolved] = await Promise.all([
-          ctx.brokenLinks(),
-          ctx.listOrphans?.() ?? [],
-          ctx.listDeadEnds?.() ?? [],
-          ctx.listUnresolvedTargets?.() ?? [],
-        ])
-        return {
-          broken_links: broken.length,
-          orphan_assets: orphans.length,
-          duplicate_titles: 0,
-          invalid_frontmatter: 0,
-          unresolved_citations: unresolved.length,
-          indexed_notes: 0,
-          total_words: 0,
-          cache_status: 'unknown',
-        }
+        if (!ctx.vaultHealth) throw new Error('Vault statistics are unavailable')
+        return ctx.vaultHealth()
       }
       default:
         throw new Error(`Unhandled tool: ${toolName}`)

@@ -22,9 +22,15 @@ async function runCliJson<T>(args: string[]): Promise<T> {
   const { stdout } = await execFileAsync(binary, args, {
     cwd: process.cwd(),
     env: process.env,
+    timeout: 30_000,
     maxBuffer: 10 * 1024 * 1024,
   })
   return JSON.parse(stdout) as T
+}
+
+export async function cliAgentAccess(vaultPath: string): Promise<boolean> {
+  const result = await runCliJson<{ enabled: boolean }>(['agent-access', vaultPath])
+  return result.enabled === true
 }
 
 export function createCliVaultContext(vaultPath: string): McpVaultContext {
@@ -34,7 +40,6 @@ export function createCliVaultContext(vaultPath: string): McpVaultContext {
       const hits = await runCliJson<Array<{ path: string; title: string; snippet: string }>>([
         'search',
         vaultPath,
-        '--query',
         assertSafeCliValue(query, 'query'),
         '--limit',
         String(limit),
@@ -61,7 +66,10 @@ export function createCliVaultContext(vaultPath: string): McpVaultContext {
       }>(['health-diagnostics', vaultPath])
       return diagnostics.issues.filter((issue) => issue.kind === 'broken_link')
     },
-    exportProfiles: async () => [],
+    exportGraph: (path, depth = 1) => runCliJson(['graph', vaultPath, '--depth', String(depth),
+      ...(path ? ['--note', assertSafeCliValue(assertVaultRelativePath(path), 'path')] : [])]),
+    traverseGraph: (path, depth = 2) => runCliJson(['traverse-graph', vaultPath, '--in-process',
+      '--note', assertSafeCliValue(assertVaultRelativePath(path), 'path'), '--depth', String(depth)]),
   }
 }
 

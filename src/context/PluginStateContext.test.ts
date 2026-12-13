@@ -14,7 +14,7 @@ describe('PluginStateContext', () => {
     assert.equal(DEFAULT_ENABLED_PLUGINS.has('scriptor.citations'), true)
     assert.equal(DEFAULT_ENABLED_PLUGINS.has('scriptor.export'), true)
     assert.equal(DEFAULT_ENABLED_PLUGINS.has('scriptor.graph'), true)
-    assert.equal(DEFAULT_ENABLED_PLUGINS.has('scriptor.mcp'), true)
+    assert.equal(DEFAULT_ENABLED_PLUGINS.has('scriptor.mcp'), false)
   })
 
   it('installer profiles define correct plugin subsets', () => {
@@ -37,20 +37,20 @@ describe('PluginStateContext', () => {
     assert.equal(scientific.has('scriptor.graph'), true)
 
     const researcher = getProfilePluginIds('researcher')
-    assert.equal(researcher.size, 3)
+    assert.equal(researcher.size, 2)
     assert.equal(researcher.has('scriptor.export'), true)
     assert.equal(researcher.has('scriptor.graph'), true)
-    assert.equal(researcher.has('scriptor.mcp'), true)
+    assert.equal(researcher.has('scriptor.mcp'), false)
 
     const developer = getProfilePluginIds('developer')
-    assert.equal(developer.size, 4)
+    assert.equal(developer.size, 3)
     assert.equal(developer.has('scriptor.export'), true)
     assert.equal(developer.has('scriptor.graph'), true)
     assert.equal(developer.has('scriptor.canvas'), true)
-    assert.equal(developer.has('scriptor.mcp'), true)
+    assert.equal(developer.has('scriptor.mcp'), false)
 
     const complete = getProfilePluginIds('complete')
-    assert.equal(complete.size, 5)
+    assert.equal(complete.size, 4)
     assert.equal(complete.size, INSTALLER_PROFILES.complete.length)
   })
 

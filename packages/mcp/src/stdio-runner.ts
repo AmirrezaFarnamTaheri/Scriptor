@@ -23,7 +23,7 @@ function fixtureContext(): McpVaultContext {
 }
 
 /** Feed pre-baked stdin chunks through the real framing loop and collect stdout. */
-async function driveStdio(chunks: string[]): Promise<Record<string, unknown>[]> {
+async function driveStdio(chunks: Array<string | Uint8Array>): Promise<Record<string, unknown>[]> {
   const written: string[] = []
   const io: NodeLikeProcess = {
     stdout: {
@@ -141,6 +141,8 @@ async function runStdioFramingTests(): Promise<string[]> {
     if (!result?.serverInfo?.name || !result.serverInfo.version) {
       failures.push('initialize must advertise serverInfo name and version')
     }
+    if (result?.capabilities && 'experimental' in result.capabilities)
+      failures.push('external clients cannot approve desktop drafts')
     if (!result?.capabilities?.tools) {
       failures.push('initialize must advertise tools capability')
     }
@@ -206,6 +208,15 @@ async function runRequestHandlerTests(): Promise<string[]> {
   if (call?.error) {
     failures.push(`tools/call failed: ${call.error.message}`)
   }
+
+  const content = (call?.result as { content?: { type: string; text: string }[] })?.content
+  if (content?.[0]?.type !== 'text' || content[0].text !== '[]') failures.push('tools/call must return MCP text content')
+  const split = new TextEncoder().encode('{"jsonrpc":"2.0","id":"ن\u{1F4DD}","method":"ping"}\n')
+  const boundary = split.indexOf(0xf0) + 1
+  const unicode = await driveStdio([split.slice(0, boundary), split.slice(boundary)])
+  if (unicode[0]?.id !== 'ن\u{1F4DD}') failures.push('UTF-8 must survive split stdin chunks')
+  const long = await driveStdio(['{"id":1,"method":"ping","padding":"' + 'ن'.repeat(MAX_LINE_LENGTH / 2) + '"}\n'])
+  if (errorOf(long[0])?.code !== JSON_RPC_PARSE_ERROR) failures.push('complete multibyte frames must obey the byte cap')
 
   const missingName = expectResponse(
     'tools/call without name',

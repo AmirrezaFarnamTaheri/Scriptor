@@ -3,6 +3,7 @@ import { MarkdownEditor } from '@scriptor/editor/codemirror'
 import type { LiveNoteSaveLease } from '../hooks/useWorkspaceEditor'
 import { LiveWritingRoom, peerColor, type RoomView } from '../lib/liveWritingRoom'
 import { parseLiveCollaborationScope } from '../lib/liveCollaborationProtocol'
+import { writeClipboardText } from '../lib/clipboardText'
 import '../styles/components/live-writing.css'
 
 export type ClaimNote = () => Promise<LiveNoteSaveLease>
@@ -13,6 +14,7 @@ export default function LiveWriting({ claim, dismiss }: { claim: ClaimNote; dism
   const [view, setView] = useState<RoomView>()
   const [busy, setBusy] = useState(false)
   const [key, setKey] = useState('')
+  const [copyStatus, setCopyStatus] = useState('')
   const [error, setError] = useState('')
   const [endpoint, setEndpoint] = useState('')
   const [joining, setJoining] = useState(false)
@@ -35,7 +37,13 @@ export default function LiveWriting({ claim, dismiss }: { claim: ClaimNote; dism
       const owner = await claim()
       const next = new LiveWritingRoom({ ...ids, vaultId: owner.vaultId, notePath: owner.path }, owner, setView)
       setRoom(next)
-      const pem = await next.start()
+      let pem: string
+      try { pem = await next.start() }
+      catch (reason) {
+        if (dialog.current) active.current = next
+        else await next.close()
+        throw reason
+      }
       if (!dialog.current) { await next.close(); return }
       active.current = next
       setKey(pem)
@@ -62,7 +70,10 @@ export default function LiveWriting({ claim, dismiss }: { claim: ClaimNote; dism
     finally { setBusy(false) }
   }
 
-  return <dialog ref={dialog} className="live-writing" aria-labelledby="live-heading" onCancel={e => e.preventDefault()}>
+  return <dialog ref={dialog} className="live-writing" aria-modal="true" aria-labelledby="live-heading" onCancel={e => {
+    e.preventDefault()
+    if (!busy && !joining) void leave()
+  }}>
     <header><h2 id="live-heading">Write together</h2>
       <button type="button" disabled={busy} onClick={() => void leave()}>{view?.ready ? 'Save and leave' : 'Close'}</button>
     </header>
@@ -81,6 +92,11 @@ export default function LiveWriting({ claim, dismiss }: { claim: ClaimNote; dism
       <details><summary>Register this device</summary>
         <p>Give this public key to the room operator before joining for the first time.</p>
         <textarea aria-label="Public registration key" readOnly value={key} onFocus={event => event.target.select()} />
+        <button type="button" onClick={() => {
+          void writeClipboardText(key).then(() => setCopyStatus('Public key copied.'),
+            () => setCopyStatus('Select the public key above and copy it manually.'))
+        }}>Copy public key</button>
+        {copyStatus && <p role="status">{copyStatus}</p>}
       </details>
       <label>Trusted relay address<input type="url" placeholder="wss://relay.example.org/v1/live" value={endpoint} required onChange={e => setEndpoint(e.target.value)} /></label>
       <button disabled={busy}>Join live room</button>

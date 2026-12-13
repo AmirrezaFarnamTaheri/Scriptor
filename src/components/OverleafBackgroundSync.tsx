@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useSyncMonitor } from '../hooks/useSyncMonitor'
 import { SyncMonitor } from './SyncMonitor'
 import { watchOverleafFile, overleafPush } from '../bridge/commands/overleaf'
-import { sourceFileRead, sourceFileSave } from '../bridge/commands/source_files'
+import { readReviewedSource, sourceFileSave } from '../bridge/commands/source_files'
 import { autoSyncPreferenceKey, decideAutoSync, browserAutoSyncEnabled } from '../lib/autoSyncPreference'
 import { overleafBindingKey, readOverleafBinding } from '../lib/overleafBinding'
 import type { SourceDocument } from '../lib/sourceFile'
@@ -47,7 +47,7 @@ export function OverleafBackgroundSync({ baseline, enabled, document, canTransfe
     let live = true
     let reading = false
     let timer: ReturnType<typeof setTimeout> | null = null
-    const allowed = () => live && callbacks.current.canTransfer()
+    const allowed = () => live && !window.document.hidden && callbacks.current.canTransfer()
       && browserAutoSyncEnabled(scope.key)
     const note = (message: string) => {
       if (live && lastNotice.current !== message) {
@@ -63,12 +63,8 @@ export function OverleafBackgroundSync({ baseline, enabled, document, canTransfe
       if (window.document.hidden || !callbacks.current.canTransfer()) { again(); return }
       try {
         reading = true
-        const local = await sourceFileRead(document.vault_id, document.path)
+        const local = await readReviewedSource(currentDocument.current)
         if (!allowed()) return
-        if (local.content_hash !== currentDocument.current.content_hash) {
-          note('The saved local source changed outside the editor. Reload it before Overleaf auto-sync resumes.')
-          return
-        }
         const remote = await watch.read()
         if (!allowed()) return
         record()
@@ -87,6 +83,8 @@ export function OverleafBackgroundSync({ baseline, enabled, document, canTransfe
           if (callbacks.current.canTransfer()) note('Auto-sync imported a co-author update from Overleaf. Local save was checked for conflicts.')
         } else if (direction === 'push' && remote.content !== null) {
           if (!allowed()) return
+          await readReviewedSource(local)
+          if (!allowed()) return
           await overleafPush(document.vault_id, scope.projectId, scope.remotePath, local.content, remote)
           if (!live) return
           baseline.set(scope.key, local.content)
@@ -99,6 +97,7 @@ export function OverleafBackgroundSync({ baseline, enabled, document, canTransfe
         if (!live) return
         note(`Overleaf auto-sync paused after an error: ${caught instanceof Error ? caught.message : String(caught)}. Open Overleaf sync to review and retry.`)
         live = false
+        watch.stop()
       } finally {
         reading = false
         if (live) again()

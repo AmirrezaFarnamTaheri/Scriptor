@@ -330,3 +330,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+.mcp-connection {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.mcp-connection summary { cursor: pointer; padding-block: 6px; }
+.mcp-connection input { box-sizing: border-box; width: 100%; }
+.mcp-connection pre { white-space: pre-wrap; user-select: text; }

@@ -41,7 +41,7 @@ test('trusted daemon automation stdio is explicitly bounded and separately named
   assert.match(daemonStdio, /MAX_AUTOMATION_STDIO_LINE_BYTES/)
   assert.match(daemonStdio, /read_bounded_automation_line/)
   assert.match(daemonMain, /name\s*=\s*"automation-stdio"/)
-  assert.match(daemonMain, /visible_alias\s*=\s*"mcp-stdio"/)
+  assert.doesNotMatch(daemonMain, /visible_alias\s*=\s*"mcp-stdio"/)
 })
 
 test('daemon IPC has one structured error envelope and no legacy string error result', () => {

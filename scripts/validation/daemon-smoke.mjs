@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { checkExternalMcp } from './mcp-client.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -80,6 +81,7 @@ try {
   if (!run(cliBinary, ['tui', vault, '--smoke-test'])) {
     throw new Error('TUI smoke failed')
   }
+  await checkExternalMcp(cliBinary, env)
 } finally {
   if (!daemon.killed) {
     daemon.kill('SIGTERM')

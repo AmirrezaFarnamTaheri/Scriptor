@@ -59,7 +59,7 @@ pnpm check:tui       # Terminal UI smoke
 pnpm check:a11y      # Static accessibility checks
 pnpm check:a11y-axe  # axe-core WCAG 2a/2aa/2.1aa automated audit
 pnpm check:plugins   # Plugin manifest + marketplace catalog
-pnpm check:mcp       # MCP tool manifest validation
+pnpm check:mcp       # MCP runtime, draft, permission and protocol tests
 pnpm check:contracts # TypeScript contract packages
 pnpm check:canvas    # Canvas engine contracts
 pnpm check:editor    # Editor engine contracts

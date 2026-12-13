@@ -30,7 +30,7 @@
 | <bdi dir="ltr">Canvas</bdi> | <bdi dir="ltr">Supported</bdi> | <bdi dir="ltr">`crates/canvas-engine/`, `packages/canvas/`</bdi> | <bdi dir="ltr">Included</bdi> |
 | <bdi dir="ltr">Daemon IPC</bdi> / <bdi dir="ltr">CLI</bdi> / <bdi dir="ltr">TUI</bdi> | <bdi dir="ltr">Supported</bdi> | <bdi dir="ltr">`crates/daemon/`, `crates/ipc/`, `crates/cli/`</bdi> | <bdi dir="ltr">Daemon sidecar included</bdi> |
 | <bdi dir="ltr">Canonical MCP server</bdi> | <bdi dir="ltr">Supported</bdi> (<bdi dir="ltr">legacy compatibility codecs</bdi>؛ <bdi dir="ltr">adoption</bdi> مربوط به <bdi dir="ltr">current spec</bdi> صریح است) | <bdi dir="ltr">`packages/mcp/`</bdi> | <bdi dir="ltr">Included</bdi> |
-| <bdi dir="ltr">Trusted automation stdio</bdi> | <bdi dir="ltr">Supported with audit/authorization</bdi>؛ <bdi dir="ltr">`mcp-stdio`</bdi> به‌عنوان <bdi dir="ltr">CLI alias</bdi> باقی مانده | <bdi dir="ltr">`crates/daemon/src/automation_stdio.rs`</bdi> | <bdi dir="ltr">Included</bdi> |
+| <bdi dir="ltr">Trusted automation stdio</bdi> | <bdi dir="ltr">Supported with audit/authorization</bdi> | <bdi dir="ltr">`crates/daemon/src/automation_stdio.rs`</bdi> | <bdi dir="ltr">Included</bdi> |
 | <bdi dir="ltr">Manifest-first plugins</bdi> | <bdi dir="ltr">Experimental</bdi> | <bdi dir="ltr">`packages/plugin-api/`</bdi> | فقط <bdi dir="ltr">first-party catalog</bdi> |
 | <bdi dir="ltr">External code chunks</bdi> | <bdi dir="ltr">Experimental/high-risk</bdi> | <bdi dir="ltr">process broker</bdi> + <bdi dir="ltr">user confirmation</bdi> | <bdi dir="ltr">Opt-in</bdi> |
 | <bdi dir="ltr">AI provider requests</bdi> | <bdi dir="ltr">Experimental opt-in</bdi> | <bdi dir="ltr">native keychain/network boundary</bdi> | <bdi dir="ltr">Opt-in</bdi> |

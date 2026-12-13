@@ -116,7 +116,7 @@ export function usePluginRegistry(
     if (!manifestsReady || !activeVaultId) return
     let cancelled = false
     const observedMutationRevision = nativeStateMutationRevision.current
-    void loadPluginState()
+    void loadPluginState(activeVaultId)
       .then((enabledCapabilities) => {
         if (
           cancelled
@@ -155,7 +155,7 @@ export function usePluginRegistry(
         }))
       },
       readNote: async (path) => {
-        const note = await vaultReadNote(path)
+        const note = await vaultReadNote(path, activeVaultId)
         return {
           path,
           title: note.metadata.title,
@@ -175,7 +175,7 @@ export function usePluginRegistry(
         return diagnostics.issues
       },
     })
-  }, [vaultOpen])
+  }, [activeVaultId, vaultOpen])
 
   const snapshot = useMemo(() => registry.getSnapshot(), [registry, revision]) // eslint-disable-line react-hooks/exhaustive-deps
   const enabledPlugins = useMemo(
@@ -248,12 +248,12 @@ export function usePluginRegistry(
       try {
         if (capabilityId) {
           markNativeMutation()
-          await setPluginCapabilityEnabled(capabilityId, enabled)
+          await setPluginCapabilityEnabled(capabilityId, enabled, activeVaultId)
         }
         const changed = registry.setEnabled(pluginId, enabled, activeVaultId)
         if (!changed && capabilityId && enabled) {
           markNativeMutation()
-          await setPluginCapabilityEnabled(capabilityId, false)
+          await setPluginCapabilityEnabled(capabilityId, false, activeVaultId)
         }
         bump()
         return changed
@@ -297,7 +297,7 @@ export function usePluginRegistry(
       if (needsNativeDisable) {
         try {
           markNativeMutation()
-          await setPluginCapabilityEnabled(plugin.manifest.capabilityId!, false)
+          await setPluginCapabilityEnabled(plugin.manifest.capabilityId!, false, activeVaultId)
         } catch (error) {
           console.error(`Failed to synchronize consent for plugin ${pluginId}`, error)
           if (previousConsent) {
@@ -333,7 +333,7 @@ export function usePluginRegistry(
         try {
           if (plugin?.manifest.capabilityId) {
             markNativeMutation()
-            await setPluginCapabilityEnabled(plugin.manifest.capabilityId, false)
+            await setPluginCapabilityEnabled(plugin.manifest.capabilityId, false, activeVaultId)
           }
         } catch (error) {
           console.error(`Failed to disable native capability while revoking ${pluginId}`, error)
@@ -355,7 +355,7 @@ export function usePluginRegistry(
       try {
         if (plugin?.manifest.capabilityId) {
           markNativeMutation()
-          await setPluginCapabilityEnabled(plugin.manifest.capabilityId, false)
+          await setPluginCapabilityEnabled(plugin.manifest.capabilityId, false, activeVaultId)
         }
       } catch (error) {
         console.error(`Failed to disable native capability while revoking ${pluginId}`, error)

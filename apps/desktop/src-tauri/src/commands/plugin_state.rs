@@ -27,6 +27,19 @@ pub fn plugin_state_set_setting(
     if key.is_empty() || key.len() > 64 {
         return Err("plugin setting key must be 1-64 characters".into());
     }
+    // Persist the access level and retire any old plugin override together.
+    if capability_id == "scriptor.mcp" {
+        if key != "mode"
+            || !matches!(
+                value.as_str(),
+                Some("off" | "read-only" | "draft" | "write-approved")
+            )
+        {
+            return Err("Invalid agent access level".into());
+        }
+        plugin_state.enabled_plugins.remove(&capability_id);
+        plugin_state.disabled_plugins.remove(&capability_id);
+    }
     let entry = plugin_state
         .settings
         .entry(capability_id)
@@ -52,6 +65,9 @@ pub fn plugin_state_set_enabled(
     super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     let mut plugin_state = scriptor_vault::load_plugin_state(session.root.root())
         .map_err(|error| error.to_string())?;
+    if capability_id == "scriptor.mcp" {
+        return Err("Manage agent access through AI agents".into());
+    }
     if enabled {
         plugin_state.disabled_plugins.remove(&capability_id);
         plugin_state.enabled_plugins.insert(capability_id);

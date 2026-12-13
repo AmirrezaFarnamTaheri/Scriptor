@@ -5,6 +5,14 @@ export async function sourceFileRead(vaultId: string, path: string): Promise<Sou
   requireNative()
   return parseSourceDocument(await invoke('source_file_read', { expectedVaultId: vaultId, path }), vaultId, path)
 }
+// Both the dialog and background watcher must compare the same editor revision.
+export async function readReviewedSource(reviewed: SourceDocument): Promise<SourceDocument> {
+  const saved = await sourceFileRead(reviewed.vault_id, reviewed.path)
+  if (saved.content_hash !== reviewed.content_hash) {
+    throw new Error('Local source changed outside the editor. Reload it before syncing.')
+  }
+  return saved
+}
 export async function sourceFileCreate(vaultId: string, path: string, content: string): Promise<SourceDocument> {
   requireNative()
   if (new TextEncoder().encode(content).length > SOURCE_FILE_LIMIT || content.includes('\0')) throw new Error('Source exceeds the 2 MiB text limit')

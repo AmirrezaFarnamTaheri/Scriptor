@@ -20,6 +20,7 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
   const [error, setError] = useState('')
   const generation = useRef(0)
   const pending = useRef(false)
+  const halted = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lease = useRef<{ id: string; vaultId: string } | null>(null)
   const receive = useRef(onListing)
@@ -43,9 +44,11 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
   }, [release])
   useEffect(() => {
     release()
+    halted.current = false
     const current = generation.current
     void Promise.resolve().then(() => { if (current === generation.current) { setActive(false); setStarting(pending.current); setStatus(''); setError('') } })
     const hidden = () => {
+      if (halted.current) return
       if (document.hidden) { stop(); setStatus('Automatic shared checks paused while this window is hidden.') }
       else if (autoEnabledRef.current) void startRef.current?.()
     }
@@ -53,7 +56,7 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
     return () => { release(); document.removeEventListener('visibilitychange', hidden) }
   }, [folderId, vaultId, path, transport, accountScope, fileId, stop, release])
   const start = useCallback(async () => {
-    if (!accountScope.trim() || !folderId || !vaultId || !path || document.hidden || pending.current || lease.current) return
+    if (halted.current || !accountScope.trim() || !folderId || !vaultId || !path || document.hidden || pending.current || lease.current) return
     pending.current = true
     const current = ++generation.current
     setStarting(true); setError('')
@@ -89,7 +92,7 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
         } catch (reason) {
           if (current !== generation.current) return
           failures++; setError(`Shared revisions could not be checked: ${String(reason)}`)
-          if (failures >= 3) { stop(); setStatus('Polling stopped after three consecutive failures. Check the connection and start a new session explicitly.'); return }
+          if (failures >= 3) { halted.current = true; stop(); setStatus('Polling stopped after three consecutive failures. Check the connection and start a new session explicitly.'); return }
           setStatus(`Check failed; next attempt in ${pollingDelay(failures, seconds.current) / 1000} seconds.`)
         }
         if (current === generation.current) schedule(() => { void tick() }, failures)
@@ -113,7 +116,8 @@ export function useCollaborationPolling(folderId: string, vaultId: string | null
   useEffect(() => { startRef.current = start }, [start])
   useEffect(() => { autoEnabledRef.current = autoStart }, [autoStart])
   useEffect(() => {
-    if (!autoStart || !accountScope.trim() || !folderId || !vaultId || !path || document.hidden) return
+    if (!autoStart) { halted.current = false; return }
+    if (!accountScope.trim() || !folderId || !vaultId || !path || document.hidden) return
     let live = true
     void Promise.resolve().then(() => { if (live) void start() })
     return () => { live = false }

@@ -8,11 +8,11 @@ export async function overleafRead(vaultId: string, project: string, path: strin
   const authorizationToken = await authorizeSensitiveOperation('git_pull', `overleaf:read:${projectId}:${path}`)
   return parseOverleafSnapshot(await invoke('overleaf_read', { projectId, path, expectedVaultId: vaultId, authorizationToken }))
 }
-export async function overleafPush(vaultId: string, project: string, path: string, content: string, snapshot: OverleafSnapshot): Promise<OverleafSnapshot> {
+export async function overleafPush(vaultId: string, project: string, path: string, content: string, snapshot: OverleafSnapshot, byline?: string): Promise<OverleafSnapshot> {
   requireNative()
   const projectId = overleafProjectId(project); overleafFilePath(path); parseOverleafSnapshot(snapshot)
   if (new TextEncoder().encode(content).length > 2 * 1024 * 1024 || content.includes('\0')) throw new Error('Source exceeds 2 MiB or contains binary data')
-  const authorName = readByline(vaultId, projectId).trim() || 'Scriptor'
+  const authorName = (byline ?? readByline(vaultId, projectId)).trim() || 'Scriptor'
   if (!/^[\p{L}\p{N} _-]+$/u.test(authorName) || new TextEncoder().encode(authorName).length > 100)
     throw new Error('Use a shorter public byline with letters, numbers, spaces, underscores or hyphens.')
   const authorizationToken = await authorizeSensitiveOperation('git_push', `overleaf:push:${projectId}:${path}:${snapshot.head}:${authorName}`)

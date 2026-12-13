@@ -151,7 +151,6 @@ export async function handleMcpRequest(
       protocolVersion: agreed,
       capabilities: {
         tools: { listChanged: false },
-        experimental: { scriptorDraftApproval: true },
       },
       serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
     })
@@ -193,7 +192,8 @@ export async function handleMcpRequest(
   }
 
   if (request.method === 'tools/list') {
-    return jsonRpcResult(id, { tools: runtime.listTools() })
+    return jsonRpcResult(id, { tools: runtime.listTools().map(({ name, description, inputSchema }) =>
+      ({ name, description, inputSchema })) })
   }
 
   if (request.method === 'tools/call') {
@@ -202,7 +202,16 @@ export async function handleMcpRequest(
       return jsonRpcError(id, JSON_RPC_INVALID_PARAMS, 'Tool name is required')
     }
 
-    const result: CommandResult = await runtime.invoke(name, request.params?.arguments ?? {})
+    if (!runtime.listTools().some(tool => tool.name === name)) {
+      return jsonRpcError(id, JSON_RPC_INVALID_PARAMS, 'Tool unavailable for this connection', {
+        code: 'mcp.tool_missing', recoverable: true,
+      })
+    }
+    const args = request.params?.arguments
+    if (args !== undefined && (!args || typeof args !== 'object' || Array.isArray(args))) {
+      return jsonRpcError(id, JSON_RPC_INVALID_PARAMS, 'Tool arguments must be an object')
+    }
+    const result: CommandResult = await runtime.invoke(name, args ?? {})
     if (!result.ok) {
       return jsonRpcError(id, mapRuntimeErrorCode(result.error.code), result.error.message, {
         code: result.error.code,
@@ -210,7 +219,7 @@ export async function handleMcpRequest(
       })
     }
 
-    return jsonRpcResult(id, { output: result.output })
+    return jsonRpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result.output ?? null) }] })
   }
 
   return jsonRpcError(id, JSON_RPC_METHOD_NOT_FOUND, `Unsupported method: ${request.method}`, {

@@ -1,15 +1,16 @@
 import { type OverleafBaseline } from '../lib/overleaf'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { alignReviewedSource, sourceLineEndingStyle } from '../lib/reviewDiff'
 import { SyncMonitor } from './SyncMonitor'
 import { useSyncMonitor } from '../hooks/useSyncMonitor'
 import { bylineKey, readByline, overleafRead, overleafPush, watchOverleafFile } from '../bridge/commands/overleaf'
-import { sourceFileRead, sourceFileSave } from '../bridge/commands/source_files'
+import { readReviewedSource, sourceFileSave } from '../bridge/commands/source_files'
 import { type SourceDocument } from '../lib/sourceFile'
 import { projectRevision, type OverleafSnapshot, overleafProjectId, overleafFilePath } from '../lib/overleaf'
 import { autoSyncPreferenceKey, browserAutoSyncEnabled, writeAutoSyncEnabled, decideAutoSync } from '../lib/autoSyncPreference'
 import { overleafBindingKey, readOverleafBinding, saveOverleafBinding, forgetOverleafBinding } from '../lib/overleafBinding'
+import type { VaultSwitchDetail } from '../lib/vaultSwitchGuard'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
 import '../styles/components/overleaf.css'
@@ -57,6 +58,9 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
   }, [project, remotePath, document.vault_id, document.path])
   const monitor = useSyncMonitor('Overleaf', autoTarget?.key ?? '')
   const { schedule: scheduleCheck, cancel: cancelCheck, record } = monitor
+  const byline = useRef<HTMLInputElement>(null)
+  const currentDocument = useRef(document)
+  useLayoutEffect(() => { currentDocument.current = document }, [document])
   const applied = useRef(onApplied)
   useEffect(() => { applied.current = onApplied }, [onApplied])
   const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : browserAutoSyncEnabled(autoTarget.key)))
@@ -69,7 +73,7 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
   useEffect(() => { const epoch = generation; epoch.current++; return () => { epoch.current++ } }, [document.vault_id, document.path])
   useEffect(() => {
     const preventPendingSwitch = (event: Event) => {
-      if (pending.current) (event as CustomEvent<{ waitUntil: (decision: Promise<boolean>) => void }>).detail?.waitUntil(Promise.resolve(false))
+      if (pending.current) (event as CustomEvent<VaultSwitchDetail>).detail?.waitUntil(Promise.resolve(false))
     }
     window.addEventListener('scriptor:vault-change-starting', preventPendingSwitch)
     return () => window.removeEventListener('scriptor:vault-change-starting', preventPendingSwitch)
@@ -98,11 +102,7 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
       if (current === generation.current) setBusy(false)
     }
   }
-  const guard = async () => {
-    const current = await sourceFileRead(document.vault_id, document.path)
-    if (current.content_hash !== document.content_hash) throw new Error('Local source changed since this panel opened. Close and reopen to review the saved version.')
-    return current
-  }
+  const guard = () => readReviewedSource(currentDocument.current)
   const changeTarget = () => {
     generation.current++
     baseline.clear()
@@ -138,17 +138,17 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | null = null
     const epoch = generation.current
-    const current = () => !stopped && autoEnabledRef.current && epoch === generation.current
+    const current = () => !stopped && autoEnabledRef.current && epoch === generation.current && browserAutoSyncEnabled(autoTarget.key)
     const schedule = () => { if (current()) scheduleCheck(() => { void tick() }) }
     const tick = async () => {
       if (!current()) return
       if (window.document.hidden || pending.current) { schedule(); return }
       pending.current = true
       try {
-        const local = await sourceFileRead(document.vault_id, document.path)
-        if (!current()) return
+        const local = await guard()
+        if (!current() || window.document.hidden) return
         const remote = await watch.read()
-        if (!current()) return
+        if (!current() || window.document.hidden) return
         if (bindingKey) { try { saveOverleafBinding(localStorage, bindingKey, autoTarget.projectId, remotePath) } catch { /* Sync remains available even when optional link storage fails. */ } }
         const common = baseline.read(autoTarget.key)
         const direction = decideAutoSync(common, local.content, remote.content)
@@ -177,7 +177,9 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
           applied.current(updated, true)
         } else if (direction === 'push' && remote.content !== null) {
           if (!current()) return
-          const result = await overleafPush(document.vault_id, project, remotePath, local.content, remote)
+          await readReviewedSource(local)
+          if (!current() || window.document.hidden || reviewEdited.current) return
+          const result = await overleafPush(document.vault_id, project, remotePath, local.content, remote, byline.current?.value)
           if (!current()) return
           baseline.set(autoTarget.key, local.content)
           setSnapshot(result); setReviewed(local.content); setAccepted(false); sawSame(result, local.content)
@@ -192,7 +194,7 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
         if (current()) {
           const detail = caught instanceof Error ? caught.message : String(caught)
           setError(`Auto-sync paused: ${detail}`)
-          setStatus('Auto-sync paused after a provider or authorization error. Refresh manually or turn auto-sync off and on to retry.')
+          watch.stop()
           stopped = true
         }
       } finally {
@@ -233,7 +235,7 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
     <label>Overleaf project ID or official URL<input value={project} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setProject(event.target.value); onDraftTargetChange?.(event.target.value, remotePath) }}/></label>
     <label>Remote project source path<input value={remotePath} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setRemotePath(event.target.value); onDraftTargetChange?.(project, event.target.value) }}/></label>
     {autoTarget && <label>Public Git byline (optional)
-      <input key={autoTarget.key} disabled={busy} placeholder="Scriptor" maxLength={100}
+      <input ref={byline} key={autoTarget.key} disabled={busy} placeholder="Scriptor" maxLength={100}
         defaultValue={readByline(document.vault_id, autoTarget.projectId)} onChange={event => {
           setAccepted(false)
           try { localStorage.setItem(bylineKey(document.vault_id, autoTarget.projectId), event.target.value) }
@@ -312,7 +314,7 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
         const current = generation.current
         await guard()
         if (current !== generation.current) return
-        const result = await overleafPush(document.vault_id, project, remotePath, reviewed, snapshot)
+        const result = await overleafPush(document.vault_id, project, remotePath, reviewed, snapshot, byline.current?.value)
         if (current !== generation.current) return
         if (autoTarget && result.content === document.content) baseline.set(autoTarget.key, document.content)
         else baseline.clear()

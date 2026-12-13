@@ -178,8 +178,10 @@ pub fn vault_rename_apply(
     to_path: String,
     update_links: bool,
     expected_source_hash: Option<String>,
+    expected_vault_id: Option<String>,
 ) -> Result<RenameNoteApplyOutput, String> {
     let session = active_session(&state)?;
+    validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     if use_headless_engine(&state) {
         let json = bridge_rename_apply(
             &state,
@@ -315,8 +317,10 @@ pub fn vault_delete_note(
     path: String,
     authorization_token: String,
     expected_content_hash: Option<String>,
+    expected_vault_id: Option<String>,
 ) -> Result<DeleteNoteOutput, String> {
     let session = active_session(&state)?;
+    validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
     require_sensitive_operation(
         &state,
         &authorization_token,

@@ -154,3 +154,21 @@ test('a paused agent stays off when the vault opens and its old switch is retire
   await expect(panel.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true')
   expect(await page.evaluate(() => localStorage.getItem('scriptor:hibernate-mcp'))).toBeNull()
 })
+
+test('MCP refuses invalid input before dispatch and provides a vault-scoped client configuration', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const panel = await openMcp(page)
+  await panel.getByRole('tab', { name: 'Tools', exact: true }).click()
+  await panel.getByLabel('Input JSON').fill('{broken')
+  await panel.getByRole('button', { name: 'Invoke tool' }).click()
+  await expect(panel.locator('.mcp-result')).toHaveCount(0)
+  await expect(panel.getByRole('alert')).toContainText('JSON object')
+  await panel.getByText('Connect an external MCP client').click()
+  await panel.getByLabel('Scriptor source directory').fill('/opt/Scriptor')
+  await panel.getByRole('button', { name: 'Copy MCP configuration' }).click()
+  await expect(panel.getByText('Configuration copied.')).toBeVisible()
+  const settings = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())).mcpServers.scriptor
+  expect(settings.args.at(-1)).toBe('/opt/Scriptor/packages/mcp/src/stdio-server.ts')
+  expect(settings.env.SCRIPTOR_VAULT).toBeTruthy()
+  expect(settings.env.SCRIPTOR_MCP_MODE).toBe('read-only')
+})

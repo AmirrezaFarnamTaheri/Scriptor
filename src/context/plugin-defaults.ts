@@ -13,9 +13,9 @@ export const INSTALLER_PROFILES: Record<Exclude<InstallerProfile, 'custom'>, rea
   minimal: ['scriptor.export'],
   writer: ['scriptor.export', 'scriptor.canvas'],
   scientific: ['scriptor.export', 'scriptor.citations', 'scriptor.graph'],
-  researcher: ['scriptor.export', 'scriptor.graph', 'scriptor.mcp'],
-  developer: ['scriptor.export', 'scriptor.graph', 'scriptor.canvas', 'scriptor.mcp'],
-  complete: ['scriptor.export', 'scriptor.citations', 'scriptor.graph', 'scriptor.canvas', 'scriptor.mcp'],
+  researcher: ['scriptor.export', 'scriptor.graph'],
+  developer: ['scriptor.export', 'scriptor.graph', 'scriptor.canvas'],
+  complete: ['scriptor.export', 'scriptor.citations', 'scriptor.graph', 'scriptor.canvas'],
 } as const
 
 export const DEFAULT_INSTALLER_PROFILE: InstallerProfile = 'complete'

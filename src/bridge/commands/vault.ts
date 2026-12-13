@@ -80,10 +80,12 @@ export async function vaultRecordRecentNote(path: string): Promise<RecentNoteEnt
 export async function vaultDeleteNote(
   path: string,
   expectedContentHash?: string,
+  expectedVaultId?: string,
 ): Promise<{ path: string; deleted: boolean }> {
   requireNative()
   const authorizationToken = await authorizeSensitiveOperation('delete_note', path)
   return invoke<{ path: string; deleted: boolean }>('vault_delete_note', {
+    expectedVaultId,
     path,
     authorizationToken,
     expectedContentHash: expectedContentHash ?? null,
@@ -142,9 +144,11 @@ export async function vaultRenameApply(
   toPath: string,
   updateLinks: boolean,
   expectedSourceHash?: string,
+  expectedVaultId?: string | null,
 ): Promise<RenameNoteApplyOutput> {
   requireNative()
   return invoke<RenameNoteApplyOutput>('vault_rename_apply', {
+    expectedVaultId,
     fromPath,
     toPath,
     updateLinks,

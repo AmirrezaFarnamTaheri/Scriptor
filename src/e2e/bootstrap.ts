@@ -151,7 +151,6 @@ export function installE2eBridge(): void {
     'scriptor.citations',
     'scriptor.graph',
     'scriptor.canvas',
-    'scriptor.mcp',
   ])
   const disabledPluginIds = new Set<string>()
   if (typeof window !== 'undefined' && window.sessionStorage.getItem('e2e:disable-graph-plugin') === '1') {
@@ -237,6 +236,10 @@ export function installE2eBridge(): void {
       case 'plugin_state_set_setting': {
         const body = payload as { capabilityId?: string; key?: string; value?: unknown }
         const capabilityId = String(body.capabilityId ?? '')
+        if (capabilityId === 'scriptor.mcp') {
+          enabledPluginIds.delete(capabilityId)
+          disabledPluginIds.delete(capabilityId)
+        }
         pluginSettings[capabilityId] = { ...(pluginSettings[capabilityId] ?? {}), [String(body.key ?? '')]: body.value }
         return undefined
       }

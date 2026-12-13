@@ -22,7 +22,7 @@ Dieses Ledger ist maßgeblich für Support-Aussagen. **Implemented** bedeutet, d
 | Canvas | Supported | `crates/canvas-engine/`, `packages/canvas/` | Included |
 | Daemon IPC / CLI / TUI | Supported | `crates/daemon/`, `crates/ipc/`, `crates/cli/` | Daemon sidecar included |
 | Canonical MCP Server | Supported (Legacy Compatibility Codecs; Current-Spec-Adoption ausdrücklich) | `packages/mcp/` | Included |
-| Trusted Automation stdio | Supported with audit/authorization; `mcp-stdio` als CLI Alias beibehalten | `crates/daemon/src/automation_stdio.rs` | Included |
+| Trusted Automation stdio | Supported with audit/authorization | `crates/daemon/src/automation_stdio.rs` | Included |
 | Manifest-first Plugins | Experimental | `packages/plugin-api/` | Nur First-Party Catalog |
 | External Code Chunks | Experimental/high-risk | Process Broker + Nutzerbestätigung | Opt-in |
 | AI Provider Requests | Experimental opt-in | Native Keychain/Network Boundary | Opt-in |

@@ -73,7 +73,11 @@ Rendered output resolves bracket citations against the current bibliography in a
 5. Watcher batches incremental changes; overflow/error emits `RescanRequired`.
 6. Desktop and daemon ignore stale generations and run the same full-rebuild recovery.
 
-### Mutate a note through MCP
+### Agent access and trusted mutations
+
+Plugins contribute tools through their enabled commands. The desktop filters them by vault consent and mode at discovery and invocation. External MCP clients use the Node stdio server and the CLI to read saved vault data. They cannot approve drafts. The server checks the vault’s agent policy before each tool request.
+
+The daemon’s separate `automation-stdio` protocol requires explicit stdio trust and vault write approval for mutations. Its durable audit follows these steps.
 
 1. Validate tool and vault scope.
 2. Persist and `fsync` an intent containing idempotency key and hash-chain link.

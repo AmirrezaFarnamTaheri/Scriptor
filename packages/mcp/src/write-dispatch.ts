@@ -63,7 +63,10 @@ export async function dispatchWriteTool(
         throw new Error('mcp.proposePatch requires a "proposedMarkdown" string')
       }
       assertNonEmpty(payload.summary, toolName, 'summary')
-      const patch = deps.proposePatch(payload)
+      const baseContentHash = payload.baseContentHash ?? (await ctx.readNote(payload.path)).metadata.content_hash
+      assertNonEmpty(baseContentHash, toolName, 'baseContentHash')
+      if (baseContentHash === '<missing>') throw new Error('Use createNote for new notes')
+      const patch = deps.proposePatch({ ...payload, baseContentHash })
       if (!patch) {
         throw new Error('Draft patches require draft or write-approved mode')
       }

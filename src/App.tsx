@@ -322,6 +322,7 @@ function App() {
   const openGoogleWorkspace = useGoogleWorkspaceLauncher(workspace, composition, { setSettingsOpen, setTasksOpen, setGmailManagerOpen: setGmailManagerOpenFromCommands, showToast })
   const { openNote } = composition
   const deleteNoteController = useDeleteNoteController({
+    vaultId: workspace.vault?.id,
     enabled: nativeReady,
     closeTab: workspace.closeTab,
     rebuildIndex: workspace.rebuildIndex,
@@ -1778,6 +1779,7 @@ function App() {
         appearance={appearance}
         resolvedAppearance={resolvedAppearance}
         onThemeChange={setTheme}
+        onOpenAgents={() => { setPluginManagerOpen(false); handleOpenMcp() }}
         onOpenPluginMarketplace={() => {
           setPluginManagerOpen(false)
           patchChrome({ inspectorCollapsed: false })
