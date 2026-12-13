@@ -6,7 +6,8 @@ import {
   nativeLiveCollaborationJournalPort, shareLiveSelection,
   type AuthenticatedNativeRelayEvent, type NativeCollaborationDocument, type NativeCollaborationLease,
 } from '../bridge/commands/liveCollaboration'
-import { CollaborativeMarkdown } from './liveCollaborationYjs'
+import { MAX_LIVE_DOCUMENT_BYTES } from './liveCollaborationProtocol'
+import { CollaborativeMarkdown, MAX_INITIAL_CHUNK_BYTES } from './liveCollaborationYjs'
 import { DurableCollaborationSession } from './liveCollaborationDurableSession'
 import { singleTextEdit } from './liveCollaborationEditorBinding'
 import type { RecoverableCanonicalProjection } from './liveCollaborationProjection'
@@ -45,6 +46,7 @@ export class LiveWritingRoom {
   private sentAt = 0
   private history: { bytes: Uint8Array; peerId: string; sequence: number }[] = []
   private bytes = 0
+  private journalTarget?: string
   private writing?: Promise<void>
   private closing = false
   private failed = false
@@ -190,10 +192,14 @@ export class LiveWritingRoom {
   private async drain(surface: CollaborativeEditorSurface) {
     const session = this.session!
     while (true) {
-      const edit = singleTextEdit(session.value, surface.getValue())
+      const target = surface.getValue()
+      const edit = singleTextEdit(session.value, target)
       if (!edit) break
-      const sent = await session.edit(edit.from, edit.to, edit.insert)
-      if (sent && !this.acknowledged.delete(sent.messageId)) this.awaiting.add(sent.messageId)
+      this.journalTarget = target
+      try {
+        const sent = await session.edit(edit.from, edit.to, edit.insert)
+        if (sent && !this.acknowledged.delete(sent.messageId)) this.awaiting.add(sent.messageId)
+      } finally { this.journalTarget = undefined }
     }
   }
 
@@ -204,6 +210,20 @@ export class LiveWritingRoom {
       this.surface = surface
       surface.setReadOnly(this.failed || this.view.role === 'viewer')
       return {
+        acceptsDraft: markdown => {
+          // While a write is in flight, the next splice starts at its target.
+          const edit = singleTextEdit(this.journalTarget ?? this.value, markdown)
+          const encoder = new TextEncoder()
+          const error = encoder.encode(markdown).length > MAX_LIVE_DOCUMENT_BYTES
+            ? 'Change skipped. Live notes can contain up to 2 MiB.'
+            : edit && encoder.encode(edit.insert).length > MAX_INITIAL_CHUNK_BYTES
+              ? 'Change skipped. Paste smaller sections of up to 120 KiB each.'
+              : undefined
+          if (error || this.view.error) queueMicrotask(() => {
+            if (!this.closing && !this.failed) this.change({ error })
+          })
+          return !error
+        },
         localChange: () => {
           if (this.failed || this.closing || this.view.role === 'viewer') return Promise.reject(new Error('Editing is paused.'))
           this.writing ??= this.drain(surface).finally(() => { this.writing = undefined })

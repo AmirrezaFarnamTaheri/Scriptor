@@ -18,7 +18,7 @@ export interface RemoteCollaborationAuthor {
   peerId: string
 }
 
-const MAX_INITIAL_CHUNK_BYTES = 120 * 1024
+export const MAX_INITIAL_CHUNK_BYTES = 120 * 1024
 const encoder = new TextEncoder()
 const originForBootstrap = Symbol('trusted-owner-bootstrap')
 const originForRemote = Symbol('authenticated-remote-update')

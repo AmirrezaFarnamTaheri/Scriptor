@@ -17,6 +17,7 @@ export interface CollaborativeEditorSurface {
   applyRemoteEdit(change: CollaborativeEditorEdit): void
 }
 export interface CollaborativeEditorConnection {
+  acceptsDraft?(markdown: string): boolean
   localChange(): Promise<void>
   dispose(): void
 }

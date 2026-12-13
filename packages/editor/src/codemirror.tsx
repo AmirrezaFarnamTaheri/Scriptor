@@ -182,7 +182,8 @@ class CodeMirrorAdapter implements EditorAdapter {
       liveSelectionField,
       collaborationReadOnlyCompartment.of(EditorState.readOnly.of(Boolean(options.readOnly))),
       EditorState.changeFilter.of(tr =>
-        !tr.docChanged || this.applyingRemote || !this.collaborationReadOnly,
+        !tr.docChanged || this.applyingRemote ||
+          (!this.collaborationReadOnly && (this.collaborationConnection?.acceptsDraft?.(tr.newDoc.toString()) ?? true)),
       ),
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !this.applyingRemote) {
