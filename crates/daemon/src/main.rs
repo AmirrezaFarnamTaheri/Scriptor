@@ -28,7 +28,7 @@ enum Commands {
     /// Verify the daemon endpoint file is readable.
     Endpoint,
     /// Serve the trusted local automation protocol over newline-delimited JSON.
-    #[command(name = "automation-stdio", visible_alias = "mcp-stdio")]
+    #[command(name = "automation-stdio")]
     AutomationStdio {
         #[arg(long, help = "Vault root directory path")]
         vault: String,

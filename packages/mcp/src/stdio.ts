@@ -23,6 +23,8 @@ function nodeProcess(): NodeLikeProcess | null {
 export interface StdioMcpOptions {
   mode?: McpMode
   context?: McpVaultContext | null
+  /** Re-read the desktop grant before each data-bearing request. */
+  canRead?: () => Promise<boolean>
   /** Injectable stdin/stdout pair; defaults to the host Node.js process. */
   io?: NodeLikeProcess
 }
@@ -34,52 +36,47 @@ export async function runMcpStdioServer(options: StdioMcpOptions = {}): Promise<
   }
 
   const runtime = new McpRuntime(options.mode ?? 'read-only', options.context ?? null)
-  let buffer = ''
-  // True while the remainder of an over-long line is being skipped.
+  const encoder = new TextEncoder()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const buffer = new Uint8Array(MAX_LINE_LENGTH)
+  let used = 0
   let discarding = false
-
+  const finish = async () => {
+    let line: string
+    try { line = decoder.decode(buffer.subarray(0, used)).trim() }
+    catch { writeResponse(proc, jsonRpcParseError('Invalid UTF-8')); return }
+    if (line) await handleLine(proc, runtime, line, options.canRead)
+  }
   for await (const chunk of proc.stdin) {
-    buffer += decodeChunk(chunk)
-
-    for (;;) {
-      const newlineIndex = buffer.indexOf('\n')
-      if (newlineIndex < 0) break
-      const line = buffer.slice(0, newlineIndex).trim()
-      buffer = buffer.slice(newlineIndex + 1)
-      if (discarding) {
-        // Tail of the rejected over-long line ends here.
-        discarding = false
-        continue
+    const bytes = typeof chunk === 'string' ? encoder.encode(chunk) : chunk
+    let start = 0
+    while (start < bytes.length) {
+      const newline = bytes.indexOf(10, start)
+      const end = newline < 0 ? bytes.length : newline
+      const length = end - start
+      if (!discarding && used + length > MAX_LINE_LENGTH) {
+        writeResponse(proc, jsonRpcParseError('JSON-RPC frame too large', { maxLineLength: MAX_LINE_LENGTH }))
+        discarding = true
       }
-      if (line) {
-        await handleLine(proc, runtime, line)
+      if (!discarding) {
+        buffer.set(bytes.subarray(start, end), used)
+        used += length
       }
-    }
-
-    if (discarding) {
-      buffer = ''
-    } else if (buffer.length > MAX_LINE_LENGTH) {
-      writeResponse(
-        proc,
-        jsonRpcParseError(`JSON-RPC line exceeds ${MAX_LINE_LENGTH} bytes`, {
-          maxLineLength: MAX_LINE_LENGTH,
-        }),
-      )
-      buffer = ''
-      discarding = true
+      if (newline < 0) break
+      if (!discarding && used) await finish()
+      used = 0
+      discarding = false
+      start = end + 1
     }
   }
-
-  const trailing = discarding ? '' : buffer.trim()
-  if (trailing) {
-    await handleLine(proc, runtime, trailing)
-  }
+  if (!discarding && used) await finish()
 }
 
 async function handleLine(
   proc: NodeLikeProcess,
   runtime: McpRuntime,
   line: string,
+  canRead?: () => Promise<boolean>,
 ): Promise<void> {
   let request: McpServerRequest
   try {
@@ -94,6 +91,14 @@ async function handleLine(
     return
   }
 
+  if (canRead && request.id != null && request.method !== 'initialize' && request.method !== 'ping') {
+    if (typeof request.method === 'string' && request.method.startsWith('scriptor/drafts/')) {
+      writeResponse(proc, { jsonrpc: '2.0', id: request.id, error: { code: -32601, message: 'Method not found' } })
+      return
+    }
+    const allowed = await canRead().catch(() => false)
+    runtime.setMode(allowed ? 'read-only' : 'off')
+  }
   const response = await handleMcpRequest(runtime, request)
   // `null` means the message was a notification: JSON-RPC forbids a reply.
   if (response) {
@@ -103,8 +108,4 @@ async function handleLine(
 
 function writeResponse(proc: NodeLikeProcess, payload: unknown): void {
   proc.stdout.write(`${JSON.stringify(payload)}\n`)
-}
-
-function decodeChunk(chunk: Uint8Array | string): string {
-  return typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk)
 }

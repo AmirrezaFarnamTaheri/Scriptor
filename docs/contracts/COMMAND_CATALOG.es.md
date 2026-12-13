@@ -99,13 +99,13 @@ IPC con framing postcard; consulte [`architecture/IPC_DAEMON.es.md`](../architec
 
 ## Bridge MCP stdio (subproceso CLI)
 
-Al ejecutar `pnpm mcp:stdio` fuera del shell de escritorio, configure:
+Al ejecutar `node --experimental-strip-types /absolute/Scriptor/packages/mcp/src/stdio-server.ts` fuera del shell de escritorio, configure:
 
 | Variable | Propósito |
 |---|---|
 | `SCRIPTOR_VAULT` | Ruta absoluta a la raíz de un vault abierto (obligatoria para contexto real de notas/búsqueda). |
 | `SCRIPTOR_CLI` | Ruta opcional al binario `scriptor` (por defecto `scriptor` en `PATH`). |
-| `SCRIPTOR_MCP_MODE` | Modo de permisos: `off`, `read-only`, `draft` o `write-approved` (por defecto `read-only`). |
+| `SCRIPTOR_MCP_MODE` | `off` o `read-only` (por defecto). Los clientes externos solo pueden leer. |
 
 Implementación: `packages/mcp/src/cli-vault-context.ts`, `packages/mcp/src/stdio-server.ts`.
 

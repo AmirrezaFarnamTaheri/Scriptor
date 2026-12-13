@@ -136,6 +136,13 @@ test('automatic checks back off and stop after three errors without provider wri
   await expect(panel.getByRole('status').filter({ hasText: 'next attempt in 40 seconds' })).toContainText('next attempt in 40 seconds')
   await page.clock.fastForward(41_000)
   await expect(panel.getByRole('status').filter({ hasText: 'three consecutive failures' })).toContainText('three consecutive failures')
+  await page.evaluate(() => {
+    for (const hidden of [true, false]) {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  })
+  await page.clock.fastForward(11_000)
   expect(await calls(page, 'collaboration_poll_read')).toHaveLength(3)
   expect(await calls(page, 'collaboration_write')).toHaveLength(0)
 })

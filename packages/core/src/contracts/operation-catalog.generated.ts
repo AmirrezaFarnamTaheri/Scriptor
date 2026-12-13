@@ -1456,6 +1456,24 @@ export const OPERATION_CATALOG = {
       ]
     },
     {
+      "name": "cli.AgentAccess",
+      "surface": "cli",
+      "owner": "crates/cli/src/command_line.rs",
+      "authorizationClass": "local-user",
+      "mutationClass": "command-defined",
+      "scope": null,
+      "schemaKind": "clap-rust",
+      "inputType": "Commands::AgentAccess",
+      "outcomePolicy": [
+        "value",
+        "absent-optional",
+        "invalid",
+        "degraded",
+        "failed",
+        "recovered"
+      ]
+    },
+    {
       "name": "cli.SystemInfo",
       "surface": "cli",
       "owner": "crates/cli/src/command_line.rs",

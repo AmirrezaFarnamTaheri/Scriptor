@@ -79,8 +79,8 @@ export const workflowGuides: readonly HelpGuide[] = [
     questions: [['Will AI run automatically while I type?', 'The product workflow is opt-in; reading Help or inserting a callout does not authorize a provider request.'], ['What should I do after a timeout?', 'Check provider/model/network configuration and whether work is still pending before retrying.']], related: ['permissions', 'citations', 'mcp'],
   },
   {
-    id: 'mcp', title: 'MCP automation modes and tools', category: 'Integrations', policy: 'manual', entry: 'Open MCP panel.', prerequisite: 'An open vault, configured automation mode, and appropriate permissions.',
-    safety: 'Automation tools can read or mutate scoped resources. Prefer read-only exploration before enabling writes.', source: 'src/components/McpPanel.tsx', roots: ['.mcp-panel'],
+    id: 'mcp', title: 'MCP automation modes and tools', category: 'Integrations', policy: 'manual', entry: 'Open Plugins → AI agents → Connect an external MCP client.', prerequisite: 'An open vault, configured automation mode, and appropriate permissions.',
+    safety: 'External clients can share saved notes with their model. Choose Off to block new requests. Review desktop drafts before applying them.', source: 'src/components/McpPanel.tsx', roots: ['.mcp-panel'],
     steps: [['Choose mode', 'Distinguish disabled, read-only, and write-enabled operation. Mode changes are authority changes, not cosmetic preferences.'], ['Inspect tools', 'Read the tool name, arguments, affected resource, and capability before invoking it.'], ['Review proposals', 'Inspect draft changes and native confirmations. A tool description or model request is not itself authorization.'], ['Audit the outcome', 'Use the audit tab to distinguish started, failed, cancelled, and completed actions. Retain redacted context when reporting a failure.']],
     questions: [['Why is a tool unavailable?', 'It can be blocked by mode, vault scope, capability, permission, or runtime validation.'], ['Can an agent use Help to gain access?', 'No. Guides do not invoke tools, grant permissions, or alter native checks.']], related: ['mcp-audit', 'mcp-drafts', 'permissions'],
   },

@@ -83,8 +83,7 @@ function harness(queryHandler) {
     '../hooks/useEscapeToClose': { useEscapeToClose() {} },
     '../lib/vaultPresets': {
       VAULT_SAVED_VIEWS_PATH: '.scriptor/presets/saved-views.json',
-      loadVaultPresetJson: async () => null,
-      saveVaultPresetJson: async () => {},
+      useVaultPresets: (_path, _vaultId, defaults) => ({ items: defaults(), native: true }),
     },
     '../types/vault': {},
     '../lib/runtimeSchema': {

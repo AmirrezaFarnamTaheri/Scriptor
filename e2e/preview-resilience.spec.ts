@@ -137,6 +137,18 @@ test.describe('Markdown preview resilience', () => {
     await page.keyboard.press('End')
     await page.keyboard.up('Shift')
 
+    // A mirrored cursor change in the unfocused source pane must not take
+    // command ownership away from the user's preview selection.
+    await page.evaluate(() => {
+      const editor = (window as Window & {
+        __scriptorE2eEditor?: { setPosition(position: { lineNumber: number; column: number }): void }
+      }).__scriptorE2eEditor
+      if (!editor) throw new Error('Source editor unavailable')
+      editor.setPosition({ lineNumber: 2, column: 1 })
+      editor.setPosition({ lineNumber: 1, column: 1 })
+    })
+    await expect(splitPane.locator('.cm-content')).toBeFocused()
+
     await editorToolbar.getByRole('button', { name: 'Bold', exact: true }).click()
 
     await expect.poll(async () =>

@@ -322,6 +322,7 @@ function App() {
   const openGoogleWorkspace = useGoogleWorkspaceLauncher(workspace, composition, { setSettingsOpen, setTasksOpen, setGmailManagerOpen: setGmailManagerOpenFromCommands, showToast })
   const { openNote } = composition
   const deleteNoteController = useDeleteNoteController({
+    vaultId: workspace.vault?.id,
     enabled: nativeReady,
     closeTab: workspace.closeTab,
     rebuildIndex: workspace.rebuildIndex,
@@ -723,8 +724,7 @@ function App() {
   const handleOpenGraphFromWorkbench = useCallback(() => {
     setKnowledgeWorkbenchOpen(false)
     setGraphOpen(true)
-    void loadWorkspaceGraph(workspaceActivePath)
-  }, [setKnowledgeWorkbenchOpen, setGraphOpen, loadWorkspaceGraph, workspaceActivePath])
+  }, [setKnowledgeWorkbenchOpen, setGraphOpen])
   const handleCreateNoteFromWikilink = useCallback((target: string) => {
     void createNoteFromWikilink(target)
     setKnowledgeWorkbenchOpen(false)
@@ -806,8 +806,6 @@ function App() {
         },
         ai,
         mcp,
-        graphDepth,
-        graphFullVault,
         splitPreview: splitPreviewActive,
         setStatusDockTab,
         setGraphOpen,
@@ -871,8 +869,6 @@ function App() {
       chrome.inspectorCollapsed,
       chrome.vaultSidebarCollapsed,
       deleteActiveNote,
-      graphDepth,
-      graphFullVault,
       mcp,
       nativeReady,
       openNote,
@@ -938,13 +934,11 @@ function App() {
   useTopBarHeightVar()
 
   useAppKeyboardShortcuts({
-    activePath: workspace.activePath,
     chooseVaultFolder: workspace.chooseVaultFolder,
     setSidebarView: workspace.setSidebarView,
     setMobilePane,
     vaultSidebarCollapsed: chrome.vaultSidebarCollapsed,
     createDailyNote: workspace.createDailyNote,
-    loadGraph: workspace.loadGraph,
     reopenClosedTab: workspace.reopenClosedTab,
     openNoteHistory: () => setNoteHistoryOpen(true),
     openSnippets: () => setSnippetsOpen(true),
@@ -1050,8 +1044,7 @@ function App() {
   const handleOpenCommandPalette = useCallback(() => setCommandPaletteOpen(true), [setCommandPaletteOpen])
   const handleOpenGraph = useCallback(() => {
     setGraphOpen(true)
-    void loadWorkspaceGraph(workspaceActivePath)
-  }, [setGraphOpen, loadWorkspaceGraph, workspaceActivePath])
+  }, [setGraphOpen])
   const handleOpenMcp = useCallback(
     () => setMcpPanelOpen(true),
     [setMcpPanelOpen],
@@ -1062,8 +1055,7 @@ function App() {
   }, [knowledgeWorkbenchOpen, openKnowledgeWorkbench, setKnowledgeWorkbenchOpen])
   const handleToggleGraph = useCallback(() => {
     setPanel('graphOpen', (open) => !open)
-    if (!graphOpen) void loadWorkspaceGraph(workspaceActivePath)
-  }, [setPanel, graphOpen, loadWorkspaceGraph, workspaceActivePath])
+  }, [setPanel])
   const handleTogglePluginManager = useCallback(() => {
     if (!pluginManagerOpen) setPluginManagerScope('palettes')
     setPluginManagerOpen(!pluginManagerOpen)
@@ -1778,6 +1770,7 @@ function App() {
         appearance={appearance}
         resolvedAppearance={resolvedAppearance}
         onThemeChange={setTheme}
+        onOpenAgents={() => { setPluginManagerOpen(false); handleOpenMcp() }}
         onOpenPluginMarketplace={() => {
           setPluginManagerOpen(false)
           patchChrome({ inspectorCollapsed: false })

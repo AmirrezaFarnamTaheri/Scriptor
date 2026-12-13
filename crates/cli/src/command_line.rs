@@ -52,6 +52,11 @@ pub(crate) struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum Commands {
+    /// Report whether this user's desktop allows agent reads for the vault.
+    AgentAccess {
+        #[arg(value_name = "PATH")]
+        path: PathBuf,
+    },
     /// Detect host OS metadata for diagnostics.
     SystemInfo,
     /// List persisted canvas boards in a vault.

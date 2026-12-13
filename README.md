@@ -66,7 +66,7 @@ The [screenshot catalog](docs/assets/screenshots/README.md) also covers dark mod
 - **Connect** — wikilinks, backlinks, knowledge graph with keyboard navigation, knowledge workbench, unresolved link repair
 - **Cite** — CSL styles, inline `[@key]` citations, bibliography preview, local bibliography files
 - **Publish** — Pandoc export profiles (HTML, PDF, DOCX, LaTeX, ePub, Reveal.js), local Starlight publishing
-- **Automate** — Git with 3-way conflict resolver, MCP 22 tools with hash-chained mutation audit JSONL, plugin catalog with safe mode, headless daemon with tracing
+- **Automate** — Git with 3-way conflict resolver, MCP 22 tools in the desktop catalog, [eight read-only tools for external clients](docs/contracts/COMMAND_CATALOG.md#mcp-stdio-bridge-cli-subprocess), hash-chained native mutation audit, plugin catalog with safe mode, headless daemon with tracing
 - **Visualize** — canvas boards (lazy-loaded, resvg worker offload), portal quick-capture
 - **Operate** — command palette, workspace modes, vault health dashboard, terminal UI, scheduled snapshots
 - **Spellcheck** — multi-locale Hunspell, optional LanguageTool

@@ -7,6 +7,7 @@ import {
 } from '../controllers/deleteNoteController'
 
 interface UseDeleteNoteControllerOptions {
+  vaultId?: string
   enabled: boolean
   closeTab: (path: string, force?: boolean) => Promise<boolean>
   rebuildIndex: () => Promise<unknown>
@@ -15,6 +16,7 @@ interface UseDeleteNoteControllerOptions {
 }
 
 export function useDeleteNoteController({
+  vaultId,
   enabled,
   closeTab,
   rebuildIndex,
@@ -26,12 +28,12 @@ export function useDeleteNoteController({
   const controller = useMemo(
     () =>
       createDeleteNoteController({
-        deleteNote: vaultDeleteNote,
+        deleteNote: path => vaultDeleteNote(path, undefined, vaultId),
         closeTab,
         rebuildIndex,
         refreshVault,
       }),
-    [closeTab, rebuildIndex, refreshVault],
+    [closeTab, rebuildIndex, refreshVault, vaultId],
   )
 
   const deleteNote = useCallback(

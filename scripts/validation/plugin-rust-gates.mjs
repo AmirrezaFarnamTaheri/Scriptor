@@ -69,18 +69,21 @@ if (metadataResult.error?.code === 'ENOENT') {
 const manifestFiles = [
   'packages/canvas/plugin.json',
   'packages/export/plugin.json',
-  'packages/mcp/src/manifest.ts',
   'src/components/inspector/citation-plugin-manifest.ts',
   'src/components/plugins/PluginManagerCenter.tsx',
 ]
-let checked = 0
+// The automation backend is a service, independent of installer plugins.
+assert.ok(cargoPackages.has('scriptor-daemon'), 'Missing native automation service')
+let checked = 1
 for (const relative of manifestFiles) {
+  const before = checked
   const source = fs.readFileSync(path.join(root, relative), 'utf8')
   for (const match of source.matchAll(/rustFeatureGate["']?\s*:\s*["']([^"']+)["']/g)) {
     const rustGate = match[1]
     assert.ok(cargoPackages.has(rustGate), `${relative} references unknown Rust package ${rustGate}`)
     checked += 1
   }
+  assert.ok(checked > before, `Missing Rust feature gate in ${relative}`)
 }
-assert.ok(checked >= 5, `expected at least five built-in Rust gate references, found ${checked}`)
+assert.ok(checked >= 5, `expected at least five plugin and service Rust gates, found ${checked}`)
 console.log(`Plugin Rust gate check passed (${checked} gates resolve to workspace packages).`)

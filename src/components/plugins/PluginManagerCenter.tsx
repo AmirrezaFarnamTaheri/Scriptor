@@ -53,6 +53,7 @@ export interface PluginManagerCenterProps {
   appearance?: AppearanceMode
   resolvedAppearance?: ResolvedAppearance
   onThemeChange?: (theme: AppTheme) => void
+  onOpenAgents?: () => void
   onOpenPluginMarketplace?: () => void
   registeredWorkspaces?: readonly PluginWorkspaceDefinition[]
   workspacePolicies?: Readonly<Record<string, PluginRuntimePolicy | null>>
@@ -70,6 +71,7 @@ export function PluginManagerCenter({
   currentTheme: propTheme,
   resolvedAppearance = 'dark',
   onThemeChange,
+  onOpenAgents,
   onOpenPluginMarketplace,
   registeredWorkspaces = [], workspacePolicies = {}, vaultId = null, safeMode = false, onOpenPluginWorkspace, registeredPluginManifests = [], onSetPluginEnabled,
 }: PluginManagerCenterProps) {
@@ -242,6 +244,11 @@ export function PluginManagerCenter({
               {t('pluginManager.marketplace')}
             </button>
           ) : null}
+          {scope === 'plugins' && onOpenAgents && (
+            <button type="button" className="toolbar-button" onClick={onOpenAgents}>
+              {t('mcp.topBarLabel')} · MCP
+            </button>
+          )}
           {scope === 'plugins' && persistenceError ? <p className="error-state plugin-manager-feedback" role="alert">{persistenceError}</p> : null}
           {workspaceError ? <p className="error-state plugin-manager-feedback" role="alert">{workspaceError}</p> : null}
           {workspaceOpening ? <p className="plugin-manager-feedback" role="status">{workspaceStrings.opening}</p> : null}

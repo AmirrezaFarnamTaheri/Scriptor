@@ -181,7 +181,6 @@ export function useGoogleCalendarSync({
   const [accountGeneration, setAccountGeneration] = useState(0)
   const accountOrigin = useRef<object>({})
   const [resources, setResources] = useState<{ calendars: GoogleCalendarResource[]; taskLists: GoogleTaskListResource[]; loading: boolean; error: string | null }>({ calendars: [], taskLists: [], loading: false, error: null })
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const lifecycleGenerationRef = useRef(0)
   const refreshGenerationRef = useRef(0)
   const taskMutationRevisionRef = useRef(0)
@@ -218,6 +217,7 @@ export function useGoogleCalendarSync({
         setTasks([])
         setAuthedEmail(null)
         const kind = isGoogleAccountNotConnectedError(caught) ? 'disconnected' : 'reconnect-required'
+        setLastSyncedAt(null)
         setStatus(kind)
         setError(message)
         setAccountGeneration(current => current + 1)
@@ -296,6 +296,7 @@ export function useGoogleCalendarSync({
         setResources({ calendars: [], taskLists: [], loading: false, error: null })
         const kind = isGoogleAccountNotConnectedError(err) ? 'disconnected' : 'reconnect-required'
         setAccountGeneration(current => current + 1)
+        setLastSyncedAt(null)
         setStatus(kind)
         announceCalendarAccount(accountOrigin.current, kind, googleAuthErrorMessage(err))
       } else {
@@ -373,6 +374,7 @@ export function useGoogleCalendarSync({
         setResources({ calendars: [], taskLists: [], loading: false, error: null })
         const kind = isGoogleAccountNotConnectedError(err) ? 'disconnected' : 'reconnect-required'
         setAccountGeneration(current => current + 1)
+        setLastSyncedAt(null)
         setStatus(kind)
         setError(googleAuthErrorMessage(err))
         announceCalendarAccount(accountOrigin.current, kind, googleAuthErrorMessage(err))
@@ -415,19 +417,20 @@ export function useGoogleCalendarSync({
     const initialTimer = setTimeout(() => {
       void refresh()
     }, 0)
-    if (refreshIntervalSeconds > 0) {
-      intervalRef.current = setInterval(() => void refresh(), refreshIntervalSeconds * 1000)
-    }
     return () => {
       clearTimeout(initialTimer)
       lifecycleGenerationRef.current += 1
       discoveryGenerationRef.current += 1
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current)
-        intervalRef.current = null
-      }
     }
-  }, [clientId, enabled, refresh, refreshIntervalSeconds, vaultId])
+  }, [clientId, enabled, refresh, vaultId])
+
+  // Wait a full interval after completion. Never race OAuth, an in-flight
+  // refresh, or a user disconnect with a periodic read.
+  useEffect(() => {
+    if (!enabled || refreshIntervalSeconds <= 0 || (status !== 'synced' && status !== 'error')) return
+    const timer = setTimeout(() => void refresh(), refreshIntervalSeconds * 1000)
+    return () => clearTimeout(timer)
+  }, [enabled, refresh, refreshIntervalSeconds, status, lastSyncedAt])
 
   const pushTask = useCallback(
     async (task: { title: string; notes?: string; due?: string }): Promise<GoogleTask | null> => {

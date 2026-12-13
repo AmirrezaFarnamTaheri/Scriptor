@@ -144,6 +144,7 @@ export function installE2eBridge(): void {
   // tests can assert that a commit round trip actually changed something.
   let committed = false
   let conflictsResolved = false
+  const presetFiles = new Map<string, string>()
   let hashMismatchTriggered = false
   const pluginSettings: Record<string, Record<string, unknown>> = { 'scriptor.mcp': { mode: 'read-only' } }
   const enabledPluginIds = new Set([
@@ -151,7 +152,6 @@ export function installE2eBridge(): void {
     'scriptor.citations',
     'scriptor.graph',
     'scriptor.canvas',
-    'scriptor.mcp',
   ])
   const disabledPluginIds = new Set<string>()
   if (typeof window !== 'undefined' && window.sessionStorage.getItem('e2e:disable-graph-plugin') === '1') {
@@ -237,6 +237,10 @@ export function installE2eBridge(): void {
       case 'plugin_state_set_setting': {
         const body = payload as { capabilityId?: string; key?: string; value?: unknown }
         const capabilityId = String(body.capabilityId ?? '')
+        if (capabilityId === 'scriptor.mcp') {
+          enabledPluginIds.delete(capabilityId)
+          disabledPluginIds.delete(capabilityId)
+        }
         pluginSettings[capabilityId] = { ...(pluginSettings[capabilityId] ?? {}), [String(body.key ?? '')]: body.value }
         return undefined
       }
@@ -252,8 +256,22 @@ export function installE2eBridge(): void {
         }
         return undefined
       }
+      case 'vault_save_asset': {
+        const { relativePath, bytes, expectedVaultId, requireMissing, expectedText } = payload as {
+          relativePath: string; bytes: number[]; expectedVaultId: string; requireMissing: boolean; expectedText?: string
+        }
+        if (!relativePath.startsWith('.scriptor/presets/') || expectedVaultId !== 'screenshot-vault') throw new Error('Unexpected asset write')
+        if (requireMissing && presetFiles.has(relativePath)) throw new Error('Preset already exists')
+        if (expectedText !== presetFiles.get(relativePath)) throw new Error('Preset changed')
+        presetFiles.set(relativePath, new TextDecoder().decode(new Uint8Array(bytes)))
+        return relativePath
+      }
       case 'vault_read_note': {
         const readPath = String((payload as { path?: string }).path ?? 'Research Plan.md')
+        if (readPath.startsWith('.scriptor/presets/') && readPath.endsWith('.json')) {
+          if (!presetFiles.has(readPath)) throw new Error('note not found: ' + readPath)
+          return { markdown: presetFiles.get(readPath) }
+        }
         const conflictFixture = readPath === 'Field Notes.md' ? activeConflictFixture() : null
         if (conflictFixture && !conflictsResolved) {
           return {

@@ -113,13 +113,13 @@ area.action
 
 ## <bdi dir="ltr">bridge</bdi> مربوط به <bdi dir="ltr">MCP stdio</bdi> در <bdi dir="ltr">CLI subprocess</bdi>
 
-هنگام اجرای `pnpm mcp:stdio` بیرون <bdi dir="ltr">desktop shell</bdi>، موارد زیر را تنظیم کنید:
+هنگام اجرای `node --experimental-strip-types /absolute/Scriptor/packages/mcp/src/stdio-server.ts` بیرون <bdi dir="ltr">desktop shell</bdi>، موارد زیر را تنظیم کنید:
 
 | <bdi dir="ltr">variable</bdi> | هدف |
 |---|---|
 | `SCRIPTOR_VAULT` | <bdi dir="ltr">path</bdi> مطلق <bdi dir="ltr">root</bdi> یک <bdi dir="ltr">vault</bdi> باز؛ برای <bdi dir="ltr">context</bdi> واقعی <bdi dir="ltr">note/search</bdi> اجباری است. |
 | `SCRIPTOR_CLI` | <bdi dir="ltr">path</bdi> اختیاری <bdi dir="ltr">binary</bdi> `scriptor`؛ <bdi dir="ltr">default</bdi> برابر `scriptor` روی `PATH` است. |
-| `SCRIPTOR_MCP_MODE` | <bdi dir="ltr">mode permission:</bdi> `off`، `read-only`، `draft` یا `write-approved`؛ <bdi dir="ltr">default</bdi> برابر `read-only` است. |
+| `SCRIPTOR_MCP_MODE` | `off` یا `read-only` (پیش‌فرض). دسترسی خارجی فقط برای خواندن است. |
 
 <bdi dir="ltr">implementation:</bdi> `packages/mcp/src/cli-vault-context.ts` و `packages/mcp/src/stdio-server.ts`.
 

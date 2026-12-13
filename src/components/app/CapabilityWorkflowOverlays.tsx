@@ -24,6 +24,7 @@ interface CapabilityWorkflowOverlaysProps {
   resolvedAppearance: ResolvedAppearance
   onThemeChange: (theme: AppTheme) => void
   onClosePluginManager: () => void
+  onOpenAgents: () => void
   onOpenPluginMarketplace: () => void
   registeredWorkspaces?: readonly PluginWorkspaceDefinition[]
   workspacePolicies?: Readonly<Record<string, PluginRuntimePolicy | null>>
@@ -60,6 +61,7 @@ export function CapabilityWorkflowOverlays(props: CapabilityWorkflowOverlaysProp
               appearance={props.appearance}
               resolvedAppearance={props.resolvedAppearance}
               onThemeChange={props.onThemeChange}
+              onOpenAgents={props.onOpenAgents}
               onOpenPluginMarketplace={props.onOpenPluginMarketplace}
               registeredWorkspaces={props.registeredWorkspaces}
               workspacePolicies={props.workspacePolicies}

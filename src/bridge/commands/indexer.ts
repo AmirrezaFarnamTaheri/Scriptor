@@ -77,9 +77,9 @@ export async function indexerBacklinks(path: string): Promise<BacklinkHit[]> {
   return invoke<BacklinkHit[]>('indexer_backlinks', { path })
 }
 
-export async function indexerGraph(focusPath?: string, depth = 1): Promise<GraphQueryOutput> {
+export async function indexerGraph(focusPath?: string, depth = 1, expectedVaultId?: string | null): Promise<GraphQueryOutput> {
   requireNative()
-  return invoke<GraphQueryOutput>('indexer_graph', { focusPath: focusPath ?? null, depth })
+  return invoke<GraphQueryOutput>('indexer_graph', { focusPath: focusPath ?? null, depth, expectedVaultId })
 }
 
 export interface GraphTraverseStep {
@@ -106,9 +106,10 @@ export async function indexerRecordRecentAccess(path: string): Promise<void> {
 
 export async function indexerExecuteDql(
   query: string,
+  expectedVaultId?: string | null,
 ): Promise<Array<{ path: string; title: string; snippet: string }>> {
   requireNative()
-  return invoke('indexer_execute_dql', { query })
+  return invoke('indexer_execute_dql', { query, expectedVaultId })
 }
 
 export async function indexerEvaluateView(filterJson: string, path: string): Promise<boolean> {

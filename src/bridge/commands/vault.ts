@@ -80,10 +80,12 @@ export async function vaultRecordRecentNote(path: string): Promise<RecentNoteEnt
 export async function vaultDeleteNote(
   path: string,
   expectedContentHash?: string,
+  expectedVaultId?: string,
 ): Promise<{ path: string; deleted: boolean }> {
   requireNative()
   const authorizationToken = await authorizeSensitiveOperation('delete_note', path)
   return invoke<{ path: string; deleted: boolean }>('vault_delete_note', {
+    expectedVaultId,
     path,
     authorizationToken,
     expectedContentHash: expectedContentHash ?? null,
@@ -142,9 +144,11 @@ export async function vaultRenameApply(
   toPath: string,
   updateLinks: boolean,
   expectedSourceHash?: string,
+  expectedVaultId?: string | null,
 ): Promise<RenameNoteApplyOutput> {
   requireNative()
   return invoke<RenameNoteApplyOutput>('vault_rename_apply', {
+    expectedVaultId,
     fromPath,
     toPath,
     updateLinks,
@@ -245,9 +249,9 @@ export async function vaultLoadSnippets(): Promise<VaultSnippet[]> {
   return invoke<VaultSnippet[]>('vault_load_snippets')
 }
 
-export async function vaultListViewNotes(filterJson: string): Promise<ViewNoteHit[]> {
+export async function vaultListViewNotes(filterJson: string, expectedVaultId?: string | null): Promise<ViewNoteHit[]> {
   requireNative()
-  return invoke<ViewNoteHit[]>('vault_list_view_notes', { filterJson })
+  return invoke<ViewNoteHit[]>('vault_list_view_notes', { filterJson, expectedVaultId })
 }
 
 /** Request a bounded, path-keyset page from the native indexed view evaluator. */
@@ -255,13 +259,14 @@ export async function vaultListViewNotesPage(
   filterJson: string,
   afterPath: string | null = null,
   pageSize = 201,
+  expectedVaultId?: string | null,
 ): Promise<ViewNoteHit[]> {
   requireNative()
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 201) {
     throw new Error('Database page size must be between 1 and 201.')
   }
   // Unknown native input is verified by selectDatabasePage at the caller.
-  return invoke<ViewNoteHit[]>('vault_list_view_notes', { filterJson, afterPath, pageSize })
+  return invoke<ViewNoteHit[]>('vault_list_view_notes', { filterJson, afterPath, pageSize, expectedVaultId })
 }
 
 export interface StatsHistoryEntry {

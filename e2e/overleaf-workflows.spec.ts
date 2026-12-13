@@ -12,6 +12,10 @@ async function open(page: Page) {
         const calls = JSON.parse(sessionStorage.getItem('e2e:overleaf-calls') ?? '[]'); calls.push({ command, args }); sessionStorage.setItem('e2e:overleaf-calls', JSON.stringify(calls))
       }
       if (command.startsWith('source_file_')) {
+        if (command === 'source_file_read' && sessionStorage.getItem('e2e:external-edit')) {
+          content = 'External draft'
+          hash = '9'.repeat(64)
+        }
         if (command === 'source_file_save') {
           if (args.expectedContentHash !== hash) throw new Error('Source changed on disk')
           content = String(args.content); hash = 'b'.repeat(64)
@@ -329,4 +333,30 @@ test('Overleaf changes check interval without losing the approved read watch', a
   await expect.poll(reads).toHaveLength(3)
   expect((await reads())[2].args).toMatchObject({ watchId: 'overleaf_test', knownHead: 'c'.repeat(40) })
   await expect(dialog.locator('.overleaf-current-status')).toContainText('Auto-sync')
+})
+
+test('Overleaf dialog never publishes a file changed outside the editor', async ({ page }) => {
+  await page.clock.install()
+  const { dialog } = await open(page)
+  await page.evaluate(() => sessionStorage.setItem('e2e:overleaf-remote-unchanged', '1'))
+  await dialog.getByRole('checkbox', { name: 'Auto-sync with Overleaf' }).check()
+  await page.clock.fastForward(1100)
+  await expect(dialog.locator('.overleaf-current-status')).toContainText('copies match')
+  await page.evaluate(() => sessionStorage.setItem('e2e:external-edit', '1'))
+  await page.clock.fastForward(11000)
+  const calls = await page.evaluate(() => sessionStorage.getItem('e2e:overleaf-calls'))
+  expect(calls).not.toContain('overleaf_push')
+  await expect(dialog.getByRole('alert')).toContainText('outside the editor')
+})
+
+test('Overleaf shares under the reviewed byline even when preferences change elsewhere', async ({ page }) => {
+  const { dialog } = await open(page)
+  await dialog.getByLabel(/Public Git byline/).fill('Alice')
+  await dialog.getByRole('button', { name: 'Fetch remote source preview' }).click()
+  await dialog.getByLabel('I compared both copies and reviewed this source for the selected action').check()
+  await page.evaluate(() => localStorage.setItem(Object.keys(localStorage).find(k => k.startsWith('scriptor:overleaf-byline:'))!, 'Bob'))
+  await dialog.getByRole('button', { name: 'Share reviewed source with Overleaf' }).click()
+  await expect(dialog.getByRole('status')).toContainText('Reviewed source shared')
+  const calls = await page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e:overleaf-calls') ?? '[]') as Array<{command:string;args:Record<string,unknown>}>)
+  expect(calls.find(row => row.command === 'overleaf_push')?.args.authorName).toBe('Alice')
 })

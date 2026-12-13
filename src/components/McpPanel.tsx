@@ -9,6 +9,7 @@ import { UnifiedPanelShell } from './chrome/UnifiedPanelShell'
 import type { PanelPresentation } from '../hooks/usePanelPresentation'
 import { writeClipboardText } from '../lib/clipboardText'
 import { useI18n } from '../lib/i18n'
+import { ExternalMcpSetup } from './ExternalMcpSetup'
 import { ResourceSyncPanel } from './ResourceSyncPanel'
 import '../styles/components/mcp-panel.css'
 
@@ -40,6 +41,7 @@ const MODE_META: Record<McpMode, { labelKey: string; descriptionKey: string; ris
 type McpTab = 'recipes' | 'tools' | 'drafts' | 'audit' | 'sharing'
 
 interface McpPanelProps {
+  vaultRoot?: string
   mode: McpMode
   tools: McpToolDescriptor[]
   audit: Array<{ id: string; toolName: string; outcome: string; requestedAt: string; mode: McpMode }>
@@ -83,6 +85,7 @@ const TABS = [
 
 /** Renders permission-scoped MCP automation plus local resource sharing and sync. */
 export function McpPanel({
+  vaultRoot,
   mode,
   tools,
   audit,
@@ -104,6 +107,7 @@ export function McpPanel({
   const { t } = useI18n()
   const [tab, setTab] = useState<McpTab>('recipes')
   const [selectedTool, setSelectedTool] = useState(tools[0]?.name ?? 'mcp.search')
+  const [inputError, setInputError] = useState(false)
   const [inputJson, setInputJson] = useState(TOOL_DEFAULTS['mcp.search'])
   const [expandedDraftId, setExpandedDraftId] = useState<string | null>(null)
   const [draftBefore, setDraftBefore] = useState<Record<string, string>>({})
@@ -241,6 +245,7 @@ export function McpPanel({
               )
             })}
           </div>
+          {vaultRoot && <ExternalMcpSetup vault={vaultRoot} enabled={mode !== 'off'} />}
           <div className="mcp-mode-actions">
             {aiEnabled && activePath && onGenerateDraft ? (
               <button type="button" className="toolbar-button" onClick={onGenerateDraft}>
@@ -313,6 +318,7 @@ export function McpPanel({
                       value={effectiveTool?.name ?? ''}
                       onChange={(event) => {
                         const name = event.target.value
+                        setInputError(false)
                         setSelectedTool(name)
                         setInputJson(TOOL_DEFAULTS[name] ?? '{}')
                       }}
@@ -326,22 +332,27 @@ export function McpPanel({
                   </label>
                   <label>
                     <span>{t('mcp.inputJson')}</span>
-                    <textarea rows={6} value={inputJson} onChange={(event) => setInputJson(event.target.value)} />
+                    <textarea rows={6} value={inputJson} aria-invalid={inputError} onChange={event => {
+                      setInputError(false)
+                      setInputJson(event.target.value)
+                    }} />
+                    {inputError && <span role="alert">Enter a valid JSON object before invoking this tool.</span>}
                   </label>
                   <button
                     type="button"
                     className="primary-button"
                     disabled={!effectiveTool}
                     onClick={() => {
-                      try {
-                        const parsed = inputJson.trim() ? JSON.parse(inputJson) : {}
-                        if (effectiveTool?.name === 'mcp.proposePatch' && activePath && !('path' in parsed)) {
-                          parsed.path = activePath
-                        }
-                        onInvoke(effectiveTool!.name, parsed)
-                      } catch {
-                        onInvoke(effectiveTool!.name, { parseError: true })
+                      if (!effectiveTool) return
+                      let parsed: unknown
+                      try { parsed = inputJson.trim() ? JSON.parse(inputJson) : {} }
+                      catch { setInputError(true); return }
+                      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                        setInputError(true)
+                        return
                       }
+                      const supplyPath = effectiveTool.name === 'mcp.proposePatch' && activePath && !('path' in parsed)
+                      onInvoke(effectiveTool.name, supplyPath ? { ...parsed, path: activePath } : parsed)
                     }}
                   >
                     {t('mcp.invokeTool')}

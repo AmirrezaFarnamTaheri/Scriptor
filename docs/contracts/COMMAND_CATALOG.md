@@ -97,13 +97,15 @@ Postcard-framed IPC; see [`architecture/IPC_DAEMON.md`](../architecture/IPC_DAEM
 
 ## MCP stdio bridge (CLI subprocess)
 
-When running `pnpm mcp:stdio` outside the desktop shell, set:
+Open **Plugins → AI agents → Connect an external MCP client** to copy the configuration. Use a checkout with dependencies installed and a matching Scriptor CLI. The eight external tools read saved files and index data. Only connect clients you trust with the vault contents. Choose Off to revoke access for subsequent calls.
+
+When running `node --experimental-strip-types /absolute/Scriptor/packages/mcp/src/stdio-server.ts` outside the desktop shell, set:
 
 | Variable | Purpose |
 |---|---|
 | `SCRIPTOR_VAULT` | Absolute path to an open vault root (required for real note/search context). |
 | `SCRIPTOR_CLI` | Optional path to `scriptor` CLI binary (defaults to `scriptor` on `PATH`). |
-| `SCRIPTOR_MCP_MODE` | Permission mode: `off`, `read-only`, `draft`, or `write-approved` (default `read-only`). |
+| `SCRIPTOR_MCP_MODE` | Use `off` or `read-only` (default). Desktop draft and write permissions never grant external writes. |
 
 Implementation: `packages/mcp/src/cli-vault-context.ts`, `packages/mcp/src/stdio-server.ts`.
 

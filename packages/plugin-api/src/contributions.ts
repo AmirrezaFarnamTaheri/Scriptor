@@ -61,8 +61,7 @@ export function collectContributions(plugins: LoadedPlugin[], scope?: WorkspaceC
         ...tool,
         pluginId: plugin.manifest.id,
         permission:
-          contributes.commands?.find((command) => command.commandId === tool.commandId)?.permission ??
-          (tool.modeRequired === 'write-approved' ? 'write-approved' : 'read'),
+          contributes.commands?.find((command) => command.commandId === tool.commandId)?.permission,
       })),
     )
     acc.vaultHealthChecks.push(...(contributes.vaultHealthChecks ?? []))

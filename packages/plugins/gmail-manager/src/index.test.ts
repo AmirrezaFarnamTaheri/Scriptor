@@ -69,8 +69,8 @@ test('runtime registry synchronizes first-party capability state through the nat
   const runtime = fs.readFileSync(path.join(root, 'src/hooks/usePluginRegistry.ts'), 'utf8')
   const bridge = fs.readFileSync(path.join(root, 'src/bridge/plugin.ts'), 'utf8')
 
-  assert.match(runtime, /setPluginCapabilityEnabled\(capabilityId, enabled\)/)
-  assert.match(runtime, /loadPluginState\(\)/)
-  assert.match(runtime, /await setPluginCapabilityEnabled\(plugin\.manifest\.capabilityId, false\)/)
+  assert.match(runtime, /setPluginCapabilityEnabled\(capabilityId, enabled, activeVaultId\)/)
+  assert.match(runtime, /loadPluginState\(activeVaultId\)/)
+  assert.match(runtime, /await setPluginCapabilityEnabled\(plugin\.manifest\.capabilityId, false, activeVaultId\)/)
   assert.match(bridge, /invoke\('plugin_state_set_enabled'/)
 })

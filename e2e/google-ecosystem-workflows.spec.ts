@@ -460,6 +460,7 @@ test('MAT-015: expired Drive and Calendar credentials show actionable recovery w
 })
 
 test('MAT-015: Task workspace labels expired Calendar authorization using the existing translation', async ({ page }) => {
+  await page.clock.install()
   await page.addInitScript(() => sessionStorage.setItem('e2e:google-calendar-auth-expired', '1'))
   await launchGoogle(page)
   await openCommandPalette(page)
@@ -469,6 +470,11 @@ test('MAT-015: Task workspace labels expired Calendar authorization using the ex
   await expect(calendar.locator('.section-heading-row .health-subtitle')).toContainText('Reconnect')
   await expect(calendar.locator('.section-heading-row .health-subtitle')).not.toContainText('integrations.google.status.')
   await expect(calendar.getByRole('alert')).toContainText('Google authorization expired')
+  const countReads = async () => (await calls(page)).filter(call => call.cmd === 'google_calendar_list_events').length
+  const before = await countReads()
+  expect(before).toBeGreaterThan(0)
+  await page.clock.fastForward(301_000)
+  expect(await countReads()).toBe(before)
   expect((await calls(page)).filter(call => /^(google_planner_write_event|google_planner_write_task|google_calendar_start_auth)$/.test(call.cmd))).toHaveLength(0)
 })
 

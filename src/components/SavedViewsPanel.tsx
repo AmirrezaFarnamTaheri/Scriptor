@@ -4,10 +4,9 @@ import { Bookmark, Search, X } from 'lucide-react'
 import { vaultListViewNotes } from '../bridge/commands'
 import { isNativeBridgeAvailable } from '../bridge/platform'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
-import { loadVaultPresetJson, saveVaultPresetJson, VAULT_SAVED_VIEWS_PATH } from '../lib/vaultPresets'
+import { useVaultPresets, VAULT_SAVED_VIEWS_PATH } from '../lib/vaultPresets'
 import type { ViewNoteHit } from '../types/vault'
 import { expectArray, expectRecord, expectString } from '../lib/runtimeSchema'
-import { readVersionedStorage, writeVersionedStorage } from '../lib/versionedStorage'
 import { DatabaseStudioPanel } from './DatabaseStudioPanel'
 
 interface SavedViewsPanelProps {
@@ -36,8 +35,6 @@ interface SavedViewPreset {
   inboxOnly?: boolean
 }
 
-const PRESETS_STORAGE_KEY = 'scriptor.saved-views.presets'
-
 function validatePresets(value: unknown): SavedViewPreset[] {
   const parsed = expectArray(value, 'saved views').map((item, index) => {
     const context = `saved views[${index}]`
@@ -53,15 +50,6 @@ function validatePresets(value: unknown): SavedViewPreset[] {
     }
   })
   return parsed.length > 0 ? parsed : defaultPresets()
-}
-
-function loadPresets(): SavedViewPreset[] {
-  return readVersionedStorage({
-    key: PRESETS_STORAGE_KEY,
-    schemaVersion: 1,
-    fallback: defaultPresets(),
-    validate: validatePresets,
-  })
 }
 
 function defaultPresets(): SavedViewPreset[] {
@@ -142,18 +130,8 @@ export const SavedViewsPanel = memo(function SavedViewsPanel({
   })
   // Both explicit and debounced searches share one ordering authority.
   const queryRequestIdRef = useRef(0)
-  const [presets, setPresets] = useState<SavedViewPreset[]>(() => loadPresets())
-
-  useEffect(() => {
-    if (!vaultOpen || !vaultId) return
-    let cancelled = false
-    void loadVaultPresetJson<SavedViewPreset[]>(VAULT_SAVED_VIEWS_PATH).then((stored) => {
-      if (!cancelled && stored && stored.length > 0) setPresets(stored)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [vaultId, vaultOpen])
+  const store = useVaultPresets(VAULT_SAVED_VIEWS_PATH, vaultOpen ? vaultId : null, defaultPresets, validatePresets)
+  const presets = store.items
 
   useEscapeToClose(!embedded, onClose)
 
@@ -180,7 +158,7 @@ export const SavedViewsPanel = memo(function SavedViewsPanel({
 
   const readCurrentQuery = useCallback(async (requestId: number, scope: string) => {
     try {
-      const hits = await vaultListViewNotes(filterJson)
+      const hits = await vaultListViewNotes(filterJson, vaultId)
       if (requestId !== queryRequestIdRef.current) return
       setQueryState({
         scope, results: hits,
@@ -193,7 +171,7 @@ export const SavedViewsPanel = memo(function SavedViewsPanel({
         status: error instanceof Error ? error.message : 'Could not run this saved search',
       })
     }
-  }, [filterJson])
+  }, [filterJson, vaultId])
 
   const runQuery = useCallback(async () => {
     if (!canQuery) return
@@ -249,10 +227,10 @@ export const SavedViewsPanel = memo(function SavedViewsPanel({
         tagHas,
         pathMatches,
         modifiedWithinDays,
+        inboxOnly,
       }
       const updated = [...presets, next]
-      setPresets(updated)
-      writeVersionedStorage(PRESETS_STORAGE_KEY, 1, updated)
+      store.edit(updated)
     })
   }
 
@@ -268,21 +246,15 @@ export const SavedViewsPanel = memo(function SavedViewsPanel({
               {preset.label}
             </button>
           ))}
-          <button type="button" className="toolbar-button" onClick={saveCurrentPreset}>
+          <button type="button" className="toolbar-button" disabled={store.locked} onClick={saveCurrentPreset}>
             Save current…
           </button>
-          {vaultOpen ? (
-            <button
-              type="button"
-              className="toolbar-button"
-              onClick={() => {
-                void saveVaultPresetJson(VAULT_SAVED_VIEWS_PATH, presets)
-                writeVersionedStorage(PRESETS_STORAGE_KEY, 1, presets)
-              }}
-            >
-              Save presets to vault
+          {store.native ? (
+            <button type="button" className="toolbar-button" disabled={store.locked} onClick={() => void store.save()}>
+              {store.status === 'saved' ? 'Saved to vault' : 'Save presets to vault'}
             </button>
           ) : null}
+          {store.status === 'failed' || store.status === 'blocked' ? <span role="alert">Could not {store.status === 'blocked' ? 'read' : 'save'} vault presets.</span> : null}
         </div>
 
         <form

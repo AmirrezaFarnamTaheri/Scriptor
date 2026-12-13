@@ -28,6 +28,18 @@ pub(crate) fn print_rpc_response(response: &RpcResponse) -> CommandResult {
 pub(crate) fn dispatch(cli: Cli) -> CommandResult {
     let in_process = cli.in_process;
     match cli.command {
+        Commands::AgentAccess { path } => {
+            let root = path.canonicalize()?;
+            if !root.is_dir() {
+                return Err("Expected a vault directory".into());
+            }
+            let policy = scriptor_vault::load_plugin_state(&root)?;
+            println!(
+                "{}",
+                serde_json::json!({ "enabled": policy.agent_access_enabled() })
+            );
+            Ok(())
+        }
         Commands::SystemInfo => tooling::run_system_info(),
         Commands::CanvasListDocuments { path } => canvas::run_list_documents(path),
         Commands::CanvasSaveDocument { path, file } => canvas::run_save_document(path, file),

@@ -148,17 +148,17 @@ const READ_TOOLS: &[(&str, &str, &str)] = &[
 const WRITE_TOOLS: &[(&str, &str, &str)] = &[
     (
         "mcp.proposePatch",
-        "Propose a Markdown patch (writes when --trust-stdio is set).",
+        "Propose a Markdown patch (requires --trust-stdio and write-approved vault access).",
         "mcp.proposePatch",
     ),
     (
         "mcp.createNote",
-        "Create a new note (writes when --trust-stdio is set).",
+        "Create a new note (requires --trust-stdio and write-approved vault access).",
         "note.create",
     ),
     (
         "mcp.updateFrontmatter",
-        "Update a frontmatter field on an existing note (writes when --trust-stdio is set).",
+        "Update a frontmatter field on an existing note (requires --trust-stdio and write-approved vault access).",
         "mcp.updateFrontmatter",
     ),
 ];
@@ -268,11 +268,21 @@ fn handle_request(
     request: AutomationRequest,
 ) -> AutomationResponse {
     match request.method.as_str() {
-        "tools/list" => AutomationResponse {
-            id: request.id,
-            result: Some(json!({ "tools": list_tools(state.trust_stdio) })),
-            error: None,
-        },
+        "tools/list" => {
+            let Ok(policy) = load_plugin_state(state.session.root.root()) else {
+                return error_response(request.id, "access_denied", AGENT_ACCESS_OFF);
+            };
+            let tools = if policy.agent_access_enabled() {
+                list_tools(state.trust_stdio && policy.agent_writes_enabled())
+            } else {
+                Vec::new()
+            };
+            AutomationResponse {
+                id: request.id,
+                result: Some(json!({ "tools": tools })),
+                error: None,
+            }
+        }
         "tools/call" => {
             let name = request
                 .params
@@ -350,6 +360,13 @@ fn invoke_tool(
         load_plugin_state(state.session.root.root()).map_err(|error| error.to_string())?;
     if !plugin_state.agent_access_enabled() {
         return Err(AGENT_ACCESS_OFF.into());
+    }
+    if WRITE_TOOLS.iter().any(|(name, _, _)| *name == tool_name)
+        && !(state.trust_stdio && plugin_state.agent_writes_enabled())
+    {
+        return Err(
+            "Automation writes require both --trust-stdio and write-approved vault access".into(),
+        );
     }
     let args = arguments.unwrap_or(json!({}));
     match tool_name {
@@ -585,9 +602,6 @@ fn invoke_tool(
             Ok(serde_json::to_value(notes).map_err(|error| error.to_string())?)
         }
         "mcp.proposePatch" => {
-            if !state.trust_stdio {
-                return Err("mcp.proposePatch requires --trust-stdio".into());
-            }
             let path = args
                 .get("path")
                 .and_then(Value::as_str)
@@ -619,9 +633,6 @@ fn invoke_tool(
             )
         }
         "mcp.createNote" => {
-            if !state.trust_stdio {
-                return Err("mcp.createNote requires --trust-stdio".into());
-            }
             let path = args
                 .get("path")
                 .and_then(Value::as_str)
@@ -659,9 +670,6 @@ fn invoke_tool(
             )
         }
         "mcp.updateFrontmatter" => {
-            if !state.trust_stdio {
-                return Err("mcp.updateFrontmatter requires --trust-stdio".into());
-            }
             let path = args
                 .get("path")
                 .and_then(Value::as_str)
@@ -910,6 +918,9 @@ mod tests {
             index_cache,
         };
         let mut plugin_state = scriptor_vault::PluginState::default();
+        state.trust_stdio = true;
+        let denied = invoke_tool(&mut state, "mcp.createNote", None).expect_err("read-only vault");
+        assert!(denied.contains("write-approved"));
         plugin_state.disabled_plugins.insert("scriptor.mcp".into());
         scriptor_vault::save_plugin_state(state.session.root.root(), &plugin_state)
             .expect("disable mcp");

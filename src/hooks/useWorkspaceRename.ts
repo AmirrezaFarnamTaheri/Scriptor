@@ -74,7 +74,7 @@ export function useWorkspaceRename({
       setIsRenaming(true)
       setError(null)
       try {
-        await runRenameMutation(async () => { await vaultRenameApply(source, toPath, updateLinks) }, source === activePath)
+        await runRenameMutation(async () => { await vaultRenameApply(source, toPath, updateLinks, undefined, vaultId) }, source === activePath)
         await indexerRebuild()
         await refreshVault()
         setRenamePreview(null)
@@ -92,7 +92,7 @@ export function useWorkspaceRename({
         setIsRenaming(false)
       }
     },
-    [activePath, loadGraph, logActivity, openNote, refreshVault, runRenameMutation, setError],
+    [activePath, loadGraph, logActivity, openNote, refreshVault, runRenameMutation, setError, vaultId],
   )
 
   const review = useRef({ generation: 0, key: '' })

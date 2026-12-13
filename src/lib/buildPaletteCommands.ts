@@ -9,7 +9,6 @@ export interface PaletteCommandContext {
     rebuildIndex: () => Promise<void>
     refreshHealth: () => Promise<void>
     fixVaultLint: () => Promise<unknown>
-    loadGraph: (focusPath: string | null, options?: { depth?: number; fullVault?: boolean }) => Promise<void>
     activePath: string | null
     draftMarkdown: string
     generateLinkReferences: () => void
@@ -33,8 +32,6 @@ export interface PaletteCommandContext {
   mcp: {
     proposeDraftForActiveNote: (proposedMarkdown: string, summary: string) => Promise<unknown>
   }
-  graphDepth: number
-  graphFullVault: boolean
   splitPreview: boolean
   setStatusDockTab: (tab: StatusDockTab) => void
   setGraphOpen: (open: boolean) => void
@@ -97,8 +94,6 @@ export function buildPaletteCommands(context: PaletteCommandContext): PaletteCom
     workspace,
     ai,
     mcp,
-    graphDepth,
-    graphFullVault,
     splitPreview,
     setStatusDockTab,
     setGraphOpen,
@@ -219,10 +214,7 @@ export function buildPaletteCommands(context: PaletteCommandContext): PaletteCom
       id: 'open-graph',
       label: 'Open graph',
       shortcut: 'Alt+G',
-      run: () => {
-        setGraphOpen(true)
-        void workspace.loadGraph(workspace.activePath, { depth: graphDepth, fullVault: graphFullVault })
-      },
+      run: () => setGraphOpen(true),
     },
     { id: 'open-canvas', label: 'Open canvas', shortcut: 'Alt+C', run: () => setCanvasOpen(true) },
     ...(setReaderOpen

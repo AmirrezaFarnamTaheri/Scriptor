@@ -62,7 +62,7 @@ export function DatabaseStudioPanel({ vaultOpen, vaultId, onClose, onOpenNote, e
       let stored: unknown = []
       try { if (vaultId) {
         if (native) {
-          try { const document = await vaultReadNote(PRESET_PATH); if(request!==generation.current)return; if (document.metadata.vault_id !== vaultId) throw new Error('Vault changed while loading views.'); stored = JSON.parse(document.markdown); presetHash.current = document.metadata.content_hash; presetState.current='ready' }
+          try { const document = await vaultReadNote(PRESET_PATH, vaultId); if(request!==generation.current)return; if (document.metadata.vault_id !== vaultId) throw new Error('Vault changed while loading views.'); stored = JSON.parse(document.markdown); presetHash.current = document.metadata.content_hash; presetState.current='ready' }
           catch (failure) {if(!isMissingDatabasePreset(failure))throw failure;if(request!==generation.current)return;presetState.current='missing'}
         } else {
           stored = JSON.parse(localStorage.getItem(`scriptor.database-studio:${vaultId}`) ?? '[]'); presetState.current='ready'
@@ -101,7 +101,7 @@ export function DatabaseStudioPanel({ vaultOpen, vaultId, onClose, onOpenNote, e
     try {
       const valid = validateDatabaseView(view)
       // Filter natively before taking the bounded page and one look-ahead.
-      const hits = await vaultListViewNotesPage(databaseFilterJson(valid), afterPath, DATABASE_ROW_LIMIT + 1)
+      const hits = await vaultListViewNotesPage(databaseFilterJson(valid), afterPath, DATABASE_ROW_LIMIT + 1, vaultId)
       const page = selectDatabasePage(hits, DATABASE_ROW_LIMIT, afterPath)
       const selected = page.candidates
       const loaded: DatabaseRow[] = []; let bytes = 0; let skipped = 0; let examined = 0
@@ -147,7 +147,7 @@ export function DatabaseStudioPanel({ vaultOpen, vaultId, onClose, onOpenNote, e
       if (native) {
         const payload=JSON.stringify(next,null,2)+'\n'
         if(presetState.current==='missing'){await vaultSaveAsset(PRESET_PATH,Array.from(new TextEncoder().encode(payload)),true,vaultId);if(request!==generation.current)return}
-        const result = presetState.current==='missing'?await vaultReadNote(PRESET_PATH):await vaultSaveNote(PRESET_PATH, payload, presetHash.current, false, vaultId)
+        const result = presetState.current==='missing'?await vaultReadNote(PRESET_PATH, vaultId):await vaultSaveNote(PRESET_PATH, payload, presetHash.current, false, vaultId)
         if (request !== generation.current) return
         presetHash.current = result.metadata.content_hash
         presetState.current='ready'

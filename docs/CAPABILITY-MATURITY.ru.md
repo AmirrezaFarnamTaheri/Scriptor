@@ -22,7 +22,7 @@
 | Canvas | Supported | `crates/canvas-engine/`, `packages/canvas/` | Included |
 | Daemon IPC / CLI / TUI | Supported | `crates/daemon/`, `crates/ipc/`, `crates/cli/` | Daemon sidecar included |
 | Canonical MCP server | Supported (legacy compatibility codecs сохранены; current-spec adoption является явным решением) | `packages/mcp/` | Included |
-| Trusted automation stdio | Supported with audit/authorization; `mcp-stdio` сохранён как CLI alias | `crates/daemon/src/automation_stdio.rs` | Included |
+| Trusted automation stdio | Supported with audit/authorization | `crates/daemon/src/automation_stdio.rs` | Included |
 | Manifest-first plugins | Experimental | `packages/plugin-api/` | Только first-party catalog |
 | External code chunks | Experimental/high-risk | process broker + user confirmation | Opt-in |
 | AI provider requests | Experimental opt-in | native keychain/network boundary | Opt-in |

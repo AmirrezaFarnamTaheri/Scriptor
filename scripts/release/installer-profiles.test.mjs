@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
+import { INSTALLER_PROFILES } from '../../src/context/plugin-defaults.ts'
 
 const receipt = new URL('../../release-output/installer-profile.json', import.meta.url)
 const readReceipt = () => (fs.existsSync(receipt) ? fs.readFileSync(receipt) : null)
@@ -9,6 +10,10 @@ const { PROFILES, GITHUB_RELEASE_BASE_URL } = await import(
   `./installer-profiles.mjs?side-effect-test=${Date.now()}`
 )
 const receiptAfterImport = readReceipt()
+
+test('desktop and installer agree on every plugin preset', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(PROFILES).map(([key, profile]) => [key, profile.plugins])), INSTALLER_PROFILES)
+})
 
 test('PROFILES contains all 7 preset profiles', () => {
   assert.ok(PROFILES.focused)
@@ -23,9 +28,9 @@ test('PROFILES contains all 7 preset profiles', () => {
   assert.deepEqual(PROFILES.minimal.plugins, ['scriptor.export'])
   assert.deepEqual(PROFILES.writer.plugins, ['scriptor.export', 'scriptor.canvas'])
   assert.deepEqual(PROFILES.scientific.plugins, ['scriptor.export', 'scriptor.citations', 'scriptor.graph'])
-  assert.deepEqual(PROFILES.researcher.plugins, ['scriptor.export', 'scriptor.graph', 'scriptor.mcp'])
-  assert.deepEqual(PROFILES.developer.plugins, ['scriptor.export', 'scriptor.graph', 'scriptor.canvas', 'scriptor.mcp'])
-  assert.equal(PROFILES.complete.plugins.length, 5)
+  assert.deepEqual(PROFILES.researcher.plugins, ['scriptor.export', 'scriptor.graph'])
+  assert.deepEqual(PROFILES.developer.plugins, ['scriptor.export', 'scriptor.graph', 'scriptor.canvas'])
+  assert.equal(PROFILES.complete.plugins.length, 4)
 })
 
 test('lightweight profiles use local download source', () => {

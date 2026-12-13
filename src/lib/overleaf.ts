@@ -6,7 +6,7 @@ export function overleafProjectId(value: string): string {
   return id
 }
 export function overleafFilePath(value: string): string {
-  if (value.length > 1024 || /[\\:%\x00-\x1f\x7f]/.test(value) || value.split('/').some(part => !part || part.startsWith('.') || /[. ]$/.test(part)) || !/\.(tex|ltx|bib)$/i.test(value)) throw new Error('Select a literal relative .tex, .ltx or .bib project file without hidden folders or parent paths.')
+  if (new TextEncoder().encode(value).length > 1024 || /[\\:%\x00-\x1f\x7f-\x9f]/.test(value) || value.split('/').some(part => !part || part.startsWith('.') || /[. ]$/.test(part)) || !/\.(tex|ltx|bib)$/i.test(value)) throw new Error('Select a literal relative .tex, .ltx or .bib project file without hidden folders or parent paths.')
   return value
 }
 export function parseOverleafSnapshot(value: unknown): OverleafSnapshot {
