@@ -111,6 +111,21 @@ test('three authenticated WSS clients converge through durable Yjs replay and re
       texts[name].hydrate(page.updates.map(item => Buffer.from(item.payload, 'base64')))
       assert.equal(texts[name].value, initial)
     }
+    const samples = []
+    for (let i = 0; i < 30; i++) {
+      const payload = texts.bob.encodeSelection(i, i + 2)
+      const start = performance.now()
+      peers.bob.socket.send(JSON.stringify({ type: 'awareness', update: {
+        ...frame('bob', 1, seeds[0]), kind: 'AWARENESS', payload,
+      } }))
+      const signal = await peers.alice.received.take('awareness')
+      assert.equal(signal.peerId, 'bob')
+      assert.deepEqual(texts.alice.resolveSelection(signal.payload), { anchor: i, head: i + 2 })
+      samples.push(performance.now() - start)
+    }
+    samples.sort((a,b) => a-b)
+    console.log('TLS cursor ms, median and p95', samples[14], samples[28])
+    assert.equal(texts.alice.resolveSelection('broken'), null)
     // All three edits are generated from the original state before any peer
     // applies another author's update, making them causally concurrent.
     const offset = initial.length
@@ -125,6 +140,7 @@ test('three authenticated WSS clients converge through durable Yjs replay and re
     const broadcasts = Object.fromEntries(['alice', 'bob', 'carol'].map(name => [
       name, Promise.all([peers[name].received.take('update'), peers[name].received.take('update')]),
     ]))
+    const started = performance.now()
     for (const name of ['alice', 'bob', 'carol']) {
       peers[name].socket.send(JSON.stringify({
         type: 'update', update: frame(name, name === 'alice' ? seeds.length + 1 : 1, edits[name]),
@@ -142,8 +158,10 @@ test('three authenticated WSS clients converge through durable Yjs replay and re
     for (const name of ['alice', 'bob', 'carol']) {
       const remote = await broadcasts[name]
       assert.equal(remote.length, 2)
+      assert.deepEqual(remote.map(row => row.peerId).sort(), ['alice','bob','carol'].filter(peer => peer !== name))
       for (const update of remote) {
         assert.equal('vaultId' in update, false, 'local vault identity must not leave the relay')
+        assert.equal(update.payload, Buffer.from(edits[update.peerId]).toString('base64'))
         texts[name].applyRemote(Buffer.from(update.payload, 'base64'), peer(update.peerId))
       }
     }
@@ -153,6 +171,7 @@ test('three authenticated WSS clients converge through durable Yjs replay and re
       assert.ok(texts.alice.value.includes(part), part + ' missing after convergence')
     }
 
+    console.log('Three simultaneous edits to convergence ms', performance.now() - started)
     // Carol disconnects; only Alice and Bob receive a later update.
     const closed = once(peers.carol.socket, 'close')
     peers.carol.socket.terminate()

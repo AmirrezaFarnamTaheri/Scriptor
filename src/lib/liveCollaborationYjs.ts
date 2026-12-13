@@ -156,6 +156,25 @@ export class CollaborativeMarkdown {
     }
   }
 
+  /** Reserve only this peer's sequence space across the full authenticated replay. */
+  hydrateHistory(history: { bytes: Uint8Array; peerId: string; sequence: number }[]): void {
+    if (!history.length || this.doc || this.disposed) throw new Error('Invalid room history')
+    const candidate = new Y.Doc()
+    let sequence = 0
+    try {
+      for (const row of history) {
+        Y.applyUpdate(candidate, checkedUpdate(row.bytes), originForRemote)
+        if (row.peerId === this.scope.peerId) sequence = Math.max(sequence, row.sequence)
+      }
+      if (candidate.store.pendingStructs || candidate.store.pendingDs) throw new Error('Incomplete collaboration history')
+      this.adopt(candidate)
+      this.seedFrames = sequence
+    } catch (error) {
+      candidate.destroy()
+      throw error
+    }
+  }
+
   /** Seeds a joining client atomically from a trusted room history page set. */
   hydrate(updates: Uint8Array[]): void {
     if (this.disposed) throw new Error('Collaboration text session has been disposed')
@@ -301,6 +320,32 @@ export class CollaborativeMarkdown {
       probe.destroy()
     }
     Y.applyUpdate(doc, update, originForRemote)
+  }
+
+  encodeSelection(anchor: number, head: number): string {
+    const text = this.activeDoc().getText('markdown')
+    const parts = [anchor, head].map(index => {
+      if (!Number.isSafeInteger(index) || index < 0 || index > text.length) throw new Error('Invalid selection')
+      return Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(text, index))
+    })
+    return btoa(String.fromCharCode(parts[0].length, ...parts[0], ...parts[1]))
+  }
+
+  resolveSelection(payload: string): { anchor: number; head: number } | null {
+    if (typeof payload !== 'string' || payload.length > 256) return null
+    try {
+      const bytes = Uint8Array.from(atob(payload), c => c.charCodeAt(0))
+      const split = 1 + bytes[0]
+      if (split < 2 || split >= bytes.length) return null
+      const doc = this.activeDoc()
+      const [anchor, head] = [bytes.slice(1, split), bytes.slice(split)].map(part => {
+        const relative = Y.decodeRelativePosition(part)
+        if (relative.tname !== null && relative.tname !== 'markdown') return null
+        const pos = Y.createAbsolutePositionFromRelativePosition(relative, doc)
+        return pos?.type === doc.getText('markdown') ? pos.index : null
+      })
+      return anchor === null || head === null ? null : { anchor, head }
+    } catch { return null }
   }
 
   stateVector(): Uint8Array {

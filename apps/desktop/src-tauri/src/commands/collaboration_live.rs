@@ -30,6 +30,7 @@ pub(crate) struct LiveSessionLease {
     pub(crate) projection_owner: Arc<LiveNoteOwner>,
     pub(crate) relay_generation: Arc<AtomicU64>,
     pub(crate) relay_active: Arc<AtomicBool>,
+    pub(crate) selection: Arc<Mutex<Option<(u64, String)>>>,
     pub(crate) relay_inbox: Arc<Mutex<VerifiedRemoteInbox>>,
 }
 
@@ -180,6 +181,7 @@ pub fn collaboration_live_start(
             projection_owner: Arc::new(file_owner),
             relay_generation: Arc::new(AtomicU64::new(0)),
             relay_active: Arc::new(AtomicBool::new(false)),
+            selection: Arc::default(),
             relay_inbox: Arc::new(Mutex::new(VerifiedRemoteInbox::default())),
         },
     );

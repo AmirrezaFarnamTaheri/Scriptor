@@ -440,6 +440,20 @@ export const OPERATION_CATALOG = {
       "surface": "tauri"
     },
     {
+      "name": "collaboration_live_selection",
+      "owner": "apps/desktop/src-tauri/src/commands/collaboration_live_relay.rs",
+      "authorizationClass": "local-mutation",
+      "mutationClass": "local-mutation",
+      "scope": "vault-bound-ephemeral-collaboration-lease",
+      "schemaKind": "native-rust",
+      "outcomePolicy": [
+        "value",
+        "invalid",
+        "failed"
+      ],
+      "surface": "tauri"
+    },
+    {
       "name": "collaboration_live_take_remote",
       "owner": "apps/desktop/src-tauri/src/commands/collaboration_live_relay.rs",
       "authorizationClass": "read-only",
