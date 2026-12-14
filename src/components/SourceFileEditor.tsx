@@ -5,8 +5,8 @@ import { SOURCE_FILE_LIMIT, sourceLanguage, type SourceDocument } from '../lib/s
 import { useLatexCompiler, type LatexCompilerConfig } from '../hooks/useLatexCompiler'
 import { OverleafPanel } from './OverleafPanel'
 import { OverleafBackgroundSync } from './OverleafBackgroundSync'
-import { overleafBindingKey, readOverleafBinding } from '../lib/overleafBinding'
-import { autoSyncPreferenceKey, browserAutoSyncEnabled, writeAutoSyncEnabled } from '../lib/autoSyncPreference'
+import { linkedOverleafScope } from '../lib/overleafBinding'
+import { browserAutoSyncEnabled, writeAutoSyncEnabled } from '../lib/autoSyncPreference'
 import { useWorkspaceLeafCloseGuard, useWorkspaceLeafReveal } from '../context/WorkspaceLeafLifecycle'
 import { useWorkspaceEmbeddedPanel } from '../context/WorkspacePanelContext'
 import type { VaultSwitchDetail } from '../lib/vaultSwitchGuard'
@@ -47,12 +47,8 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
     // Overleaf dialog or changing its preference are the two moments it can change.
     void overleafOpen; void overleafPreferenceVersion
     if (!document) return null
-    try {
-      const binding = readOverleafBinding(localStorage, overleafBindingKey(document.vault_id, document.path))
-      if (!binding) return null
-      const key = autoSyncPreferenceKey('overleaf', document.vault_id, binding.projectId, binding.remotePath, document.path)
-      return { key, enabled: browserAutoSyncEnabled(key) }
-    } catch { return null }
+    const scope = linkedOverleafScope(document.vault_id, document.path)
+    return scope && { key: scope.key, enabled: browserAutoSyncEnabled(scope.key) }
   }, [document, overleafOpen, overleafPreferenceVersion])
   const generation = useRef(0)
   const decisionRef = useRef<HTMLDivElement>(null)
@@ -238,7 +234,7 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
           return
         }
         setDocument(next); setDraft(next.content); setCompileConfirmed(false)
-        setStatus('Auto-sync imported an Overleaf co-author update.')
+        setStatus('Auto-sync imported a saved change from Overleaf.')
         void Promise.resolve().then(() => onSaved?.(next.path)).catch(() => setStatus('Auto-sync saved the source. Reopen the file list to refresh.'))
       }}
       onStatus={setStatus}
@@ -260,7 +256,7 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
       if (next.vault_id !== expectedVaultId || next.path !== document.path) { setError('Synced source belongs to another file. Reload before continuing.'); return }
       setDocument(next); setDraft(next.content); setCompileConfirmed(false)
       if (!keepWatching) setOverleafOpen(false)
-      setStatus(keepWatching ? 'Auto-sync imported an Overleaf co-author update.' : 'Synced source saved.')
+      setStatus(keepWatching ? 'Auto-sync imported a saved change from Overleaf.' : 'Synced source saved.')
       void Promise.resolve().then(() => onSaved?.(next.path)).catch(() => setStatus('Synced source saved. Reopen the file list to refresh.'))
     }} />}
     {pending && <div ref={decisionRef} className="source-file-decision" role="alertdialog" aria-modal="true" aria-label="Unsaved source changes" onKeyDown={event => {

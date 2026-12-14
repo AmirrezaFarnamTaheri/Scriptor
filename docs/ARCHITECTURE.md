@@ -189,7 +189,7 @@ the revision/conflict model. The Docs transport verifies a canonical encoded
 envelope and checksum, preserving Markdown bytes; optional rich text conversion
 is a separate reviewed workflow. Media files are not carried by these records.
 
-**Write together on Overleaf Free** opens the official editor in a separate window. Overleaf hosts the live session and identifies the collaborators. Copy the saved source into a new file, then paste the complete edited source back into Scriptor for local review. This handoff does not mirror edits, cursors or history into the vault. Scriptor does not receive browser credentials.
+**Write together on Overleaf Free** opens the official editor in a separate window. Overleaf hosts the live session and identifies the collaborators. Copy the saved source into a new file, then paste the complete edited source back into Scriptor for local review. Stop any active Git sync for the saved file before importing a draft, even if the project field has changed. This handoff does not mirror edits, cursors or history into the vault. Scriptor does not receive browser credentials.
 
 Overleaf saved-file sync uses the supported fixed-host Git transport through the process
 broker. A fresh isolated repository preserves the full remote index while only
