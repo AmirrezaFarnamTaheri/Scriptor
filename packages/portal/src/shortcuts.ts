@@ -7,7 +7,7 @@ export interface ParsedShortcut {
 
 /** Parse `mod+shift+1` style shortcut strings. */
 export function parseShortcut(raw: string | null | undefined): ParsedShortcut | null {
-  if (!raw?.trim()) return null
+  if (typeof raw !== 'string' || !raw.trim()) return null
   const parts = raw.toLowerCase().split('+').map((part) => part.trim())
   if (parts.some(part => !part)) return null
 
@@ -32,13 +32,13 @@ export function parseShortcut(raw: string | null | undefined): ParsedShortcut | 
   return parsed
 }
 
-function eventUsesMod(event: KeyboardEvent): boolean {
+function matchesModifiers(event: KeyboardEvent, mod: boolean): boolean {
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-  return isMac ? event.metaKey : event.ctrlKey
+  return isMac ? !event.ctrlKey && event.metaKey === mod : !event.metaKey && event.ctrlKey === mod
 }
 
 export function shortcutMatches(event: KeyboardEvent, shortcut: ParsedShortcut): boolean {
-  if (eventUsesMod(event) !== shortcut.mod) return false
+  if (!matchesModifiers(event, shortcut.mod)) return false
   if (event.shiftKey !== shortcut.shift) return false
   if (event.altKey !== shortcut.alt) return false
   // Shift changes the printed character on the number row (e.g. 1 → !).

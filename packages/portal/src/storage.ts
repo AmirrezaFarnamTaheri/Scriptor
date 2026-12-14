@@ -131,14 +131,24 @@ export function serializeWorkspaceBundle(bundle: WorkspaceBundle): string {
   return JSON.stringify(bundle, null, 2)
 }
 
-export function loadGlobalWorkspace(): WorkspaceBundle {
-  if (typeof localStorage === 'undefined') return createWorkspaceBundle()
-  return parseWorkspaceBundle(localStorage.getItem(GLOBAL_STORAGE_KEY), {
+function workspaceKey(vaultId?: string | null): string {
+  return vaultId ? GLOBAL_STORAGE_KEY + ':vault:' + encodeURIComponent(vaultId) : GLOBAL_STORAGE_KEY
+}
+
+export function loadGlobalWorkspace(vaultId?: string | null): WorkspaceBundle {
+  const key = workspaceKey(vaultId)
+  let raw: string | null
+  try {
+    raw = localStorage.getItem(key)
+  } catch {
+    return createWorkspaceBundle()
+  }
+  return parseWorkspaceBundle(raw, {
     onCorrupt: (raw) => {
       // Preserve the unreadable payload instead of silently discarding user
       // state, so it can be recovered or inspected later.
       try {
-        localStorage.setItem(`${GLOBAL_STORAGE_KEY}:corrupt`, raw)
+        localStorage.setItem(`${key}:corrupt`, raw)
       } catch {
         // Best effort: quota or storage errors must not block loading defaults.
       }
@@ -146,9 +156,9 @@ export function loadGlobalWorkspace(): WorkspaceBundle {
   })
 }
 
-export function saveGlobalWorkspace(bundle: WorkspaceBundle): void {
+export function saveGlobalWorkspace(bundle: WorkspaceBundle, vaultId?: string | null): void {
   if (typeof localStorage === 'undefined') return
-  localStorage.setItem(GLOBAL_STORAGE_KEY, serializeWorkspaceBundle(bundle))
+  localStorage.setItem(workspaceKey(vaultId), serializeWorkspaceBundle(bundle))
 }
 
 export const VAULT_WORKSPACE_PATH = '.scriptor/workspace.json'

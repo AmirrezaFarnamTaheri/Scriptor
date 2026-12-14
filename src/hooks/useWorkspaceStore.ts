@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import {
   createWorkspaceBundle,
@@ -76,27 +76,30 @@ export function createVaultWorkspacePersistence(initialBundle: WorkspaceBundle) 
 
 export function useWorkspaceStore(options: UseWorkspaceStoreOptions = {}) {
   const { vaultOpen = false, vaultId = null, readVaultText, writeVaultText } = options
-  const [bundle, setBundle] = useState<WorkspaceBundle>(() => loadGlobalWorkspace())
-  const persistenceRef = useRef(createVaultWorkspacePersistence(bundle))
+  const scope = vaultOpen ? vaultId : null
+  const [owner, setOwner] = useState({ scope })
+  const active = useRef<typeof owner | null>(null)
+  const [bundle, setBundle] = useState<WorkspaceBundle>(() => loadGlobalWorkspace(scope))
+  const [persistence, setPersistence] = useState(() => createVaultWorkspacePersistence(bundle))
   const [hydrated, setHydrated] = useState(false)
 
-  useEffect(() => {
-    const persistence = persistenceRef.current
-    let cancelled = false
-    const { changed, generation } = persistence.beginVault(vaultOpen ? vaultId : null)
+  // Reset during render so children never receive the previous vault's data.
+  if (owner.scope !== scope) {
+    setOwner({ scope })
+    const fallback = loadGlobalWorkspace(scope)
+    setBundle(fallback)
+    setPersistence(createVaultWorkspacePersistence(fallback))
+    setHydrated(false)
+  }
 
+  useLayoutEffect(() => {
+    active.current = owner
+    let cancelled = false
+    const { generation } = persistence.beginVault(owner.scope)
+    const hydrationRevision = persistence.revision()
     void (async () => {
-      // Yield once so a vault switch is committed before replacing the visible
-      // bundle with its local fallback.
       await Promise.resolve()
       if (cancelled || !persistence.isCurrentGeneration(generation)) return
-      if (changed) {
-        const fallback = persistence.replace(loadGlobalWorkspace())
-        setBundle(fallback)
-        setHydrated(false)
-      }
-      const hydrationRevision = persistence.revision()
-
       if (vaultOpen && vaultId && readVaultText) {
         try {
           const raw = await readVaultText(VAULT_WORKSPACE_PATH)
@@ -113,16 +116,22 @@ export function useWorkspaceStore(options: UseWorkspaceStoreOptions = {}) {
       }
     })()
     return () => {
+      persistence.beginVault(null)
+      active.current = null
       cancelled = true
     }
-  }, [readVaultText, vaultId, vaultOpen])
+  }, [owner, persistence, readVaultText, vaultId, vaultOpen])
 
   const persist = useCallback(
     async (update: WorkspaceUpdate) => {
-      const persistence = persistenceRef.current
+      if (active.current !== owner) return
       const next = persistence.apply(update)
       setBundle(next)
-      saveGlobalWorkspace(next)
+      try {
+        saveGlobalWorkspace(next, owner.scope)
+      } catch {
+        // A blocked or full browser cache must not cancel the native write.
+      }
       if (vaultOpen && vaultId && writeVaultText) {
         const generation = persistence.generation()
         try {
@@ -134,7 +143,7 @@ export function useWorkspaceStore(options: UseWorkspaceStoreOptions = {}) {
         }
       }
     },
-    [vaultId, vaultOpen, writeVaultText],
+    [owner, persistence, vaultId, vaultOpen, writeVaultText],
   )
 
   const updatePortal = useCallback(

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { copyTextToClipboard } from './clipboard.ts'
 
 import { parseShortcut, shortcutMatches } from './shortcuts.ts'
-import { createWorkspaceBundle, parseWorkspaceBundle, serializeWorkspaceBundle } from './storage.ts'
+import { loadGlobalWorkspace, saveGlobalWorkspace, createWorkspaceBundle, parseWorkspaceBundle, serializeWorkspaceBundle } from './storage.ts'
 
 test('parseShortcut reads mod+shift+key', () => {
   const parsed = parseShortcut('mod+shift+1')
@@ -76,4 +77,49 @@ test('number row shortcuts work with Shift and invalid chords are rejected', () 
   assert.equal(shortcutMatches({ shiftKey: true, ctrlKey: false, altKey: false, metaKey: false, code: 'Digit1', key: '!' } as KeyboardEvent, shortcut), true)
   assert.equal(parseShortcut('mod+k+p'), null)
   assert.equal(parseShortcut('mod++p'), null)
+})
+
+test('workspace caches isolate vaults, unscoped drafts and corrupt backups', (t) => {
+  const values = new Map<string, string>()
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  } })
+  const bundle = createWorkspaceBundle()
+  bundle.quickCapture.scratchpad.body = 'Private draft'
+  bundle.portal.items[0]!.body = 'Private snippet'
+  saveGlobalWorkspace(bundle, 'a')
+  assert.deepEqual(loadGlobalWorkspace('b'), createWorkspaceBundle())
+  assert.deepEqual(loadGlobalWorkspace(), createWorkspaceBundle())
+  saveGlobalWorkspace(createWorkspaceBundle(), 'b')
+  assert.deepEqual(loadGlobalWorkspace('a'), bundle)
+  values.set('scriptor:workspace:vault:b', '{invalid')
+  loadGlobalWorkspace('b')
+  assert.equal(values.get('scriptor:workspace:vault:b:corrupt'), '{invalid')
+  assert.deepEqual(loadGlobalWorkspace('a'), bundle)
+})
+
+test('portal shortcuts ignore additional platform modifiers', () => {
+  const event = { metaKey: true, ctrlKey: true, shiftKey: false, altKey: false, key: 'k' } as KeyboardEvent
+  assert.equal(shortcutMatches(event, parseShortcut('mod+k')!), false)
+})
+
+test('native clipboard handles denied access to the browser clipboard getter', async (t) => {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  t.after(() => {
+    if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+  })
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    get() { throw new Error('Clipboard access denied') },
+  })
+  const writes: string[] = []
+  await copyTextToClipboard('سلام', async text => { writes.push(text) })
+  assert.deepEqual(writes, ['سلام'])
 })

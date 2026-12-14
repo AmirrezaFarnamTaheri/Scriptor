@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Portal snippets, sticky notes, tasks and scratchpad drafts now use separate local caches for each vault. Creating a note preserves edits made while the note was being saved.
+- Portal shortcuts respect extra modifiers. Desktop copy falls back to the native clipboard when the browser blocks clipboard access.
+
 - Drive keeps failed revisions available for review and discards late reads when you hide the window. A delayed Docs check can no longer replace a newer manual review. Unconfirmed paragraph writes require a fresh review before retrying.
 - Google sign-in blocks competing account changes. Overleaf releases a new watch when the initial read fails.
 
