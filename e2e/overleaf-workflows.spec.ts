@@ -360,3 +360,26 @@ test('Overleaf shares under the reviewed byline even when preferences change els
   const calls = await page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e:overleaf-calls') ?? '[]') as Array<{command:string;args:Record<string,unknown>}>)
   expect(calls.find(row => row.command === 'overleaf_push')?.args.authorName).toBe('Alice')
 })
+
+test('free Overleaf workflow opens only official projects and returns an unsaved draft without Git', async ({ page }) => {
+  const { editor, dialog } = await open(page)
+  await dialog.getByText('Write together on Overleaf Free', { exact: true }).click({ timeout: 3000 })
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+    writeText: async (value: string) => sessionStorage.setItem('test:source-copy', value),
+  } }))
+  await dialog.getByRole('button', { name: 'Copy saved source' }).click()
+  await expect(dialog.getByText('Saved source copied.')).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('test:source-copy'))).toBe('\\section{Local}\r\n')
+  const link = dialog.getByRole('link', { name: 'Open live project' })
+  await expect(link).toHaveAttribute('href', 'https://www.overleaf.com/project/abcdef123456')
+  const project = dialog.getByLabel('Overleaf project ID or official URL')
+  await project.fill('https://www.overleaf.com.example.org/project/abcdef123456')
+  await expect(link).toHaveCount(0)
+  await project.fill('abcdef123456')
+  await dialog.getByLabel('Paste the complete Overleaf source').fill('% سلام 📝\nNew team draft')
+  await dialog.getByRole('button', { name: 'Review in local editor' }).click()
+  await expect(editor.getByLabel('Source file content', { exact: true })).toHaveValue('% سلام 📝\nNew team draft')
+  await expect(editor.getByText(/Overleaf draft is unsaved/)).toBeVisible()
+  const commands = await page.evaluate(() => (JSON.parse(sessionStorage.getItem('e2e:overleaf-calls') ?? '[]') as Array<{command: string}>).map(row => row.command))
+  expect(commands.filter(command => command.startsWith('overleaf_') || command === 'source_file_save')).toEqual([])
+})

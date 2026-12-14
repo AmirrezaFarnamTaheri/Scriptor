@@ -64,14 +64,16 @@
 @media(max-width:600px){.overleaf-comparison{grid-template-columns:1fr}.overleaf-panel header{align-items:flex-start;flex-wrap:wrap}}
 
 /* Focus on the next step; keep rare Git/token prerequisites available on demand. */
-.overleaf-requirements {
+:is(.overleaf-requirements, .overleaf-free) {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 10px 12px;
   background: var(--surface-raised);
 }
-.overleaf-requirements summary { cursor: pointer; font-weight: 600; }
-.overleaf-requirements p { margin: 10px 0 0; line-height: 1.5; }
+:is(.overleaf-requirements, .overleaf-free) summary { cursor: pointer; font-weight: 600; }
+:is(.overleaf-requirements, .overleaf-free) p { margin: 10px 0 0; line-height: 1.5; }
+.overleaf-free :is(a, button, label) { display: block; margin-top: 12px; }
+.overleaf-free a { color: var(--ink); text-decoration: underline; }
 .overleaf-step-heading { margin: 8px 0 0; font-size: 14px; }
 
 
