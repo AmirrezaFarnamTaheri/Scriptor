@@ -1,3 +1,4 @@
+import { readPreferenceFlag, savePreferenceFlag } from '../lib/versionedStorage'
 import { useCallback, useEffect, useState } from 'react'
 
 import { diagnosticsAppendEvent } from '../bridge/commands'
@@ -17,7 +18,7 @@ function readOptIn(): boolean {
   if (typeof window === 'undefined') {
     return false
   }
-  return window.localStorage.getItem(STORAGE_KEY) === 'true'
+  return readPreferenceFlag(STORAGE_KEY)
 }
 
 export function useDiagnosticsSettings(vaultOpen: boolean) {
@@ -26,7 +27,7 @@ export function useDiagnosticsSettings(vaultOpen: boolean) {
 
   const setOptIn = useCallback((enabled: boolean) => {
     setOptInState(enabled)
-    window.localStorage.setItem(STORAGE_KEY, enabled ? 'true' : 'false')
+    savePreferenceFlag(STORAGE_KEY, enabled)
     if (!enabled) {
       setEvents([])
     }

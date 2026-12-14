@@ -1,10 +1,11 @@
+import { readPreferenceFlag, savePreferenceFlag } from '../lib/versionedStorage'
 import { useCallback, useState } from 'react'
 
 const STORAGE_KEY = 'scriptor:onboarding-complete'
 
 function readComplete(): boolean {
   if (typeof window === 'undefined') return true
-  return window.localStorage.getItem(STORAGE_KEY) === 'true'
+  return readPreferenceFlag(STORAGE_KEY)
 }
 
 export function useOnboarding() {
@@ -16,7 +17,7 @@ export function useOnboarding() {
   const [open, setOpen] = useState(initialState.open)
 
   const markComplete = useCallback(() => {
-    window.localStorage.setItem(STORAGE_KEY, 'true')
+    savePreferenceFlag(STORAGE_KEY, true)
     setComplete(true)
     setOpen(false)
   }, [])
