@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Blocked preference storage no longer interrupts startup or prevents dismissing the tour. Diagnostics and AI default to off when their preferences cannot be read.
 - Note reads now pass the originating vault through navigation, conflict checks, Git comparisons, previews, Planner, publishing, templates and database views. This protects same-named notes during vault switches.
 
 - Changing the project in Overleaf Free now keeps the saved Git link visible when it is syncing. Stop that watch before importing a draft to prevent sharing it with the wrong project.

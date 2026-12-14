@@ -29,3 +29,35 @@ test('last onboarding step has one primary action and no competing footer links 
   await expect(footer.locator('button')).toHaveCount(3)
   await expect(footer.getByRole('button', { name: 'Finish' })).toBeVisible()
 })
+
+test('blocked preferences cannot prevent startup or trap the writer in onboarding', async ({ page }) => {
+  await page.addInitScript(() => {
+    const blocked = new Set(['scriptor:perf-hud', 'scriptor:onboarding-complete', 'scriptor.diagnostics.optIn', 'scriptor.ai.provider', 'scriptor.ai.endpoint', 'scriptor.ai.model'])
+    const { getItem, setItem } = Storage.prototype
+    Storage.prototype.getItem = function (key) {
+      if (blocked.has(key)) throw new DOMException('Storage denied', 'SecurityError')
+      return getItem.call(this, key)
+    }
+    Storage.prototype.setItem = function (key, value) {
+      if (blocked.has(key)) throw new DOMException('No space', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    }
+  })
+  await page.goto('/')
+  const tour = page.getByRole('dialog', { name: 'Product tour' })
+  await expect(tour).toBeVisible({ timeout: 8000 })
+  await tour.getByRole('button', { name: 'Skip tour' }).click()
+  await expect(tour).toBeHidden()
+  await expect(page.getByRole('main', { name: 'Scriptor workspace' })).toBeVisible()
+})
+
+test('the workspace opens when the browser denies the storage getter itself', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() { throw new DOMException('Storage denied', 'SecurityError') },
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Skip tour' }).click({ timeout: 8000 })
+  await expect(page.getByRole('main', { name: 'Scriptor workspace' })).toBeVisible()
+})

@@ -31,7 +31,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
     try { return overleafBindingKey(document.vault_id, document.path) }
     catch { return null }
   }, [document.vault_id, document.path])
-  const [linked] = useState(() => bindingKey ? readOverleafBinding(localStorage, bindingKey) : null)
+  const [linked] = useState(() => linkedOverleafScope(document.vault_id, document.path))
   const [project, setProject] = useState(initialTarget?.project ?? linked?.projectId ?? '')
   const [pasted, setPasted] = useState('')
   const [copyNotice, setCopyNotice] = useState('')

@@ -74,3 +74,21 @@ function quarantineStorageValue(key: string, raw: string, error: unknown): void 
     // If storage itself is failing, avoid cascading into application startup.
   }
 }
+
+// These flags are optional preferences. Vault contents and grants need explicit error handling.
+export function readPreferenceFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function savePreferenceFlag(key: string, enabled: boolean): void {
+  try {
+    if (enabled) window.localStorage.setItem(key, 'true')
+    else window.localStorage.removeItem(key)
+  } catch {
+    // Keep the in-memory choice for this session.
+  }
+}

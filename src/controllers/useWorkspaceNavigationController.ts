@@ -1,3 +1,4 @@
+import { readPreferenceFlag } from '../lib/versionedStorage'
 import { useState, useCallback } from 'react'
 import { readInspectorPreset, writeInspectorPreset, type InspectorPreset } from '../lib/inspectorPresets'
 import { usePersistedMobilePane } from '../hooks/useWorkspaceMode'
@@ -15,7 +16,7 @@ export function useWorkspaceNavigationController(options: WorkspaceNavigationCon
   const [readerFilePath, setReaderFilePath] = useState<string | null>(null)
   const [pluginManagerOpen, setPluginManagerOpen] = useState(false)
   const [perfHudOpen, setPerfHudOpen] = useState(
-    () => typeof window !== 'undefined' && window.localStorage.getItem('scriptor:perf-hud') === 'true',
+    () => readPreferenceFlag('scriptor:perf-hud'),
   )
 
   const setInspectorPreset = useCallback((preset: InspectorPreset) => {

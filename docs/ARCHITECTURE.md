@@ -6,6 +6,8 @@
 
 Scriptor maintains one current source, API, and persisted-state schema. The vault owns notes and recovery records. Native adapters authorize operations. The renderer owns presentation and unsaved drafts. Plugin grants and agent access live in user storage scoped to the vault, so copying a vault cannot grant access.
 
+Optional startup flags fall back to session state when browser storage fails. AI provider, endpoint and model are read together. A failed read disables the provider for that startup.
+
 Release checks must cover the exact source head. See [verification](VERIFICATION.md) for test requirements and [release security](RELEASE-SECURITY.md) for the immutable tag, checksums, SBOM, receipts and attestations.
 
 ## Runtime topology
