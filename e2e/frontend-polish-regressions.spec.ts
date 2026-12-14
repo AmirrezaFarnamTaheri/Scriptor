@@ -430,6 +430,47 @@ test.describe('Frontend polish regressions', () => {
     await expect(page.locator('#inspector-panel-inspector .outline-row').first()).toBeInViewport()
   })
 
+  test('Reader waits for iframe load before transferring PDF bytes and reloads a fresh copy', async ({ page }) => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    await page.route('**/reader/load-gate.png', async (route) => {
+      await gate
+      await route.fulfill({ status: 204 })
+    })
+    await page.addInitScript(() => {
+      if (location.pathname.endsWith('/pdf-viewer.html')) {
+        document.addEventListener('DOMContentLoaded', () => {
+          const image = new Image()
+          image.hidden = true
+          image.src = './load-gate.png'
+          document.body.append(image)
+        })
+        window.addEventListener('message', (event) => {
+          if (event.data?.type === 'LOAD_BYTES') document.body.dataset.transferState = document.readyState
+        })
+      }
+      window.addEventListener('message', (event) => {
+        if (event.data?.type === 'READY') document.body.dataset.readerReady = 'true'
+      })
+    })
+    await launchApp(page)
+    await settleLayout(page)
+    await page.getByRole('button', { name: 'Research Paper.pdf' }).click()
+    const frame = page.frameLocator('iframe[title*="Research Paper.pdf"]')
+    try {
+      await expect(page.locator('body')).toHaveAttribute('data-reader-ready', 'true')
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      await expect(frame.locator('body')).not.toHaveAttribute('data-transfer-state', 'interactive', { timeout: 500 })
+    } finally {
+      release()
+    }
+    await expect(frame.locator('#text-layer')).toContainText('Scriptor Reader')
+    const reloaded = page.waitForEvent('framenavigated', (child) => child.url().includes('/pdf-viewer.html'))
+    await frame.locator('body').evaluate(() => location.reload())
+    await reloaded
+    await expect(frame.locator('#text-layer')).toContainText('Scriptor Reader')
+  })
+
   test('vault tree opens supported reader documents directly in the reader panel', async ({ page }) => {
     await launchApp(page)
     await settleLayout(page)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reader waits for the PDF or EPUB frame to load before transferring document bytes, avoiding a second read during startup.
 - Blocked preference storage no longer interrupts startup or prevents dismissing the tour. Diagnostics and AI default to off when their preferences cannot be read.
 - Note reads now pass the originating vault through navigation, conflict checks, Git comparisons, previews, Planner, publishing, templates and database views. This protects same-named notes during vault switches.
 

@@ -271,10 +271,11 @@ export const ReaderPanel = memo(function ReaderPanel({
       if (!msg) return
       switch (msg.type) {
         case 'READY':
-          if (readyTimerRef.current !== null) {
-            window.clearTimeout(readyTimerRef.current)
-            readyTimerRef.current = null
-          }
+          // An unsolicited READY can precede iframe load. Transferring then
+          // detaches the buffer and makes the first load look like a reload.
+          if (readyTimerRef.current === null) return
+          window.clearTimeout(readyTimerRef.current)
+          readyTimerRef.current = null
           setViewer((current) => (current ? { ...current, ready: true } : current))
           break
         case 'LOADED':
@@ -482,6 +483,7 @@ export const ReaderPanel = memo(function ReaderPanel({
               frameRef.current?.contentWindow?.postMessage({ type: 'READY_REQUEST' }, viewerLocation?.origin ?? window.location.origin)
               if (readyTimerRef.current !== null) window.clearTimeout(readyTimerRef.current)
               readyTimerRef.current = window.setTimeout(() => {
+                readyTimerRef.current = null
                 setError('Reader wrapper did not become ready. Close and reopen the document.')
               }, 20_000)
             }}
