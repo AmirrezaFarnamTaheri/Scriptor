@@ -29,6 +29,8 @@ export function ObsidianImportDialog({ onClose, onImported, vaultId, importInFli
   const [isValid, setIsValid] = useState<boolean | null>(null)
   const [result, setResult] = useState<ObsidianImportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const pickerPending = useRef(false)
+  const [browsing, setBrowsing] = useState(false)
   const checkGeneration = useRef(0)
   const importInFlightRef = useRef(false)
   const importLifecycleRef = useRef(0)
@@ -66,30 +68,37 @@ export function ObsidianImportDialog({ onClose, onImported, vaultId, importInFli
   const handleValidate = useCallback(() => void validateSource(sourcePath), [sourcePath, validateSource])
 
   const handleBrowse = useCallback(async () => {
-    // The native folder picker can outlive the dialog that opened it.
-    // Never reopen a picker or validate its result for a destroyed overlay.
+    if (pickerPending.current || importInFlightRef.current) return
+    pickerPending.current = true
+    setBrowsing(true)
     const lifecycle = importLifecycleRef.current
-    const { open } = await import('@tauri-apps/plugin-dialog')
-    if (importLifecycleRef.current !== lifecycle) return
-    const selection = await open({
-      directory: true,
-      multiple: false,
-      title: 'Select Obsidian Vault',
-    })
-    if (!selection || importLifecycleRef.current !== lifecycle) return
-    const path = Array.isArray(selection) ? selection[0] : selection
-    setSourcePath(path)
-    setIsValid(null)
-    setError(null)
-    // Selecting a folder is the user's intent to inspect it; no second
-    // "Validate" click is required, and no files are changed.
-    void validateSource(path)
+    const generation = checkGeneration.current
+    const current = () => importLifecycleRef.current === lifecycle && checkGeneration.current === generation
+    try {
+      const { open } = await import('@tauri-apps/plugin-dialog')
+      if (!current()) return
+      const selection = await open({
+        directory: true,
+        multiple: false,
+        title: 'Select Obsidian Vault',
+      })
+      const path = Array.isArray(selection) ? selection[0] : selection
+      if (!path || !current()) return
+      setSourcePath(path)
+      setIsValid(null)
+      void validateSource(path)
+    } catch (caught) {
+      if (current()) setError(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      pickerPending.current = false
+      if (importLifecycleRef.current === lifecycle) setBrowsing(false)
+    }
   }, [validateSource])
 
   const handleImport = useCallback(async () => {
     // React busy state updates on a later render. Claim this dialog's native
     // mutation synchronously so a second submit cannot request authorization.
-    if (importInFlightRef.current || !sourcePath.trim()) return
+    if (pickerPending.current || importInFlightRef.current || isValidating || isValid === false || !sourcePath.trim()) return
     if (!vaultId) {
       setError('Open a vault before importing.')
       return
@@ -125,7 +134,7 @@ export function ObsidianImportDialog({ onClose, onImported, vaultId, importInFli
       importInFlightRef.current = false
       if (ownsDialog()) setIsImporting(false)
     }
-  }, [sourcePath, convertWikilinks, importAttachments, preserveFrontmatter, onImported, vaultId, importInFlightByVault])
+  }, [sourcePath, isValidating, isValid, convertWikilinks, importAttachments, preserveFrontmatter, onImported, vaultId, importInFlightByVault])
 
   const validationMessage = isValid === true
     ? 'Obsidian vault detected'
@@ -148,7 +157,7 @@ export function ObsidianImportDialog({ onClose, onImported, vaultId, importInFli
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        aria-busy={isImporting || isValidating}
+        aria-busy={isImporting || isValidating || browsing}
         onSubmit={(event) => {
           event.preventDefault()
           void handleImport()
@@ -179,6 +188,7 @@ export function ObsidianImportDialog({ onClose, onImported, vaultId, importInFli
               className="toolbar-input"
               type="text"
               value={sourcePath}
+              disabled={isImporting}
               onChange={(event) => {
                 checkGeneration.current += 1
                 setSourcePath(event.target.value)
@@ -191,14 +201,14 @@ export function ObsidianImportDialog({ onClose, onImported, vaultId, importInFli
               autoFocus
               aria-describedby={statusId}
             />
-            <button type="button" className="toolbar-button" onClick={() => void handleBrowse()}>
+            <button type="button" className="toolbar-button" disabled={browsing || isImporting} onClick={() => void handleBrowse()}>
               Browse
             </button>
             <button
               type="button"
               className="toolbar-button"
               onClick={() => void handleValidate()}
-              disabled={isValidating || !sourcePath.trim()}
+              disabled={isImporting || isValidating || browsing || !sourcePath.trim()}
             >
               {isValidating ? 'Checking…' : 'Check folder'}
             </button>
@@ -276,7 +286,7 @@ export function ObsidianImportDialog({ onClose, onImported, vaultId, importInFli
             {result ? 'Close' : 'Cancel'}
           </button>
           {!result ? (
-            <button type="submit" className="primary-button" disabled={isImporting || isValidating || isValid === false || !sourcePath.trim()}>
+            <button type="submit" className="primary-button" disabled={isImporting || isValidating || browsing || isValid === false || !sourcePath.trim()}>
               {isImporting ? 'Importing…' : 'Import vault'}
             </button>
           ) : null}

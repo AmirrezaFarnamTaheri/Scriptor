@@ -304,7 +304,7 @@ export function useVaultBackup(vaultOpen: boolean, vaultId: string | null) {
 
         let indexReady = true
         try {
-          await indexerRebuild()
+          await indexerRebuild(requestedVault)
           setLastMessage(result.message)
         } catch (indexerErr) {
           indexReady = false

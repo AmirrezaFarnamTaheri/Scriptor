@@ -14,6 +14,7 @@ function harness() {
   let timer
   const pending = []
   const pendingRejects = []
+  const owners = []
   let semanticCalls = 0
   class SemanticUnavailableError extends Error {}
   const react = {
@@ -27,13 +28,13 @@ function harness() {
     exports: module.exports, module, performance,
     window: { setTimeout: (fn) => { timer = fn; return 1 }, clearTimeout: () => { timer = null } },
     require: (id) => id === 'react' ? react : id.endsWith('/commands')
-      ? { indexerSearch: () => new Promise((resolve, reject) => { pending.push(resolve); pendingRejects.push(reject) }) }
-      : id.endsWith('semantic.ts') ? { SemanticUnavailableError, semanticSearch: async () => { semanticCalls++; throw new SemanticUnavailableError() } }
+      ? { indexerSearch: (_query, _limit, owner) => new Promise((resolve, reject) => { owners.push(owner); pending.push(resolve); pendingRejects.push(reject) }) }
+      : id.endsWith('semantic.ts') ? { SemanticUnavailableError, semanticSearch: async (_query, _limit, owner) => { owners.push(owner); semanticCalls++; throw new SemanticUnavailableError() } }
         : { fuseKeywordAndSemantic: (hits) => hits },
   })
   return {
-    render: () => { cursor = 0; return module.exports.useSearchStore() },
-    pending,
+    render: () => { cursor = 0; return module.exports.useSearchStore({ vaultId: "vault-A" }) },
+    owners, pending,
     rejectSearch: (error) => pendingRejects.shift()?.(error),
     fireTimer: () => timer?.(),
     semanticCalls: () => semanticCalls,
@@ -69,4 +70,12 @@ test('a failed keyword request is explicitly reported and a new query clears its
   assert.match(h.render().searchError ?? '', /Indexer unavailable/)
   h.render().setVaultSearchQuery('try again')
   assert.equal(h.render().searchError, null)
+})
+
+test('keyword and semantic searches retain the same originating vault', async () => {
+  const h = harness()
+  const run = h.render().runSearch('same title')
+  h.pending.shift()([])
+  await run
+  assert.deepEqual(h.owners, ['vault-A', 'vault-A'])
 })

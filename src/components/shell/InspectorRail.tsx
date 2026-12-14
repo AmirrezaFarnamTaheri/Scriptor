@@ -1,3 +1,4 @@
+import { handleTablistKeys } from '../../lib/tablistKeys'
 import type { RefObject } from 'react'
 import { lazy, memo, Suspense, useMemo, useState } from 'react'
 import { Archive, BookOpen, ChevronRight, FileText, Hash, Link2, Pencil, Quote, Tags } from 'lucide-react'
@@ -16,7 +17,6 @@ import { NoteQualityCard } from '../inspector/NoteQualityCard'
 import { PreviewQABar } from '../inspector/PreviewQABar'
 import { INSPECTOR_PRESETS, type InspectorPreset } from '../../lib/inspectorPresets'
 import type { BibliographyEntry, BacklinkHit, ExportJobOutput, VaultHealthDiagnostics, VaultHealthReport } from '../../types/vault'
-import { useTablistKeys } from '../../hooks/useTablistKeys'
 import { useI18n } from '../../lib/i18n'
 import { isVaultHealthClear } from '../../lib/vaultHealth'
 
@@ -99,7 +99,6 @@ interface InspectorRailProps {
   }
 }
 
-const INSPECTOR_TABS: readonly string[] = ['inspector', 'preview', 'plugins']
 const INSPECTOR_HELP_TOPICS = { inspector: 'inspector', preview: 'preview', plugins: 'plugins' } as const
 
 /** Renders the contextual inspector, preview, and plugin rail for the active note. */
@@ -160,7 +159,6 @@ function InspectorRailImpl({
   const vaultChecksClear = isVaultHealthClear(health)
   const [previewProfileId, setPreviewProfileId] = useState('html-standalone')
   const selectedPreviewProfile = exportProfiles.find((profile) => profile.id === previewProfileId) ?? exportProfiles[0]
-  const handleInspectorTabKeys = useTablistKeys(INSPECTOR_TABS, activeMode, (id) => onModeChange(id as 'inspector' | 'preview' | 'plugins'))
   const presetIds = useMemo(
     () => INSPECTOR_PRESETS.map((entry) => `inspector-preset-${entry.id}`),
     [],
@@ -184,7 +182,7 @@ function InspectorRailImpl({
     <aside className="inspector-panel" aria-label={t('inspector.ariaLabel')} ref={railRef} data-help-topic="inspector">
       {/* ── Tab bar ─────────────────────────────────────────────────────────── */}
       <div className="inspector-tabs-shell">
-      <div className="inspector-tabs" role="tablist" aria-label={t('inspector.modeAria')} onKeyDown={handleInspectorTabKeys}>
+      <div className="inspector-tabs" role="tablist" aria-label={t('inspector.modeAria')} onKeyDown={handleTablistKeys}>
         {(['inspector', 'preview', 'plugins'] as const).map((mode) => (
           <button
             type="button"

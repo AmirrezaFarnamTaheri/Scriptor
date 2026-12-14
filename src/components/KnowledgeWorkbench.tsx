@@ -92,7 +92,8 @@ export const KnowledgeWorkbench = memo(function KnowledgeWorkbench({
       {tab === 'repair' ? (
         <KnowledgeFiltersPanel
           embedded
-          vaultOpen={vaultOpen}
+          key={vaultId}
+          vaultId={vaultOpen ? vaultId : null}
           onClose={onClose}
           onOpenNote={onOpenNote}
           onCreateNoteFromWikilink={onCreateNoteFromWikilink}
@@ -119,7 +120,8 @@ export const KnowledgeWorkbench = memo(function KnowledgeWorkbench({
       {tab === 'tags' ? (
         <TagBrowserPanel
           embedded
-          vaultOpen={vaultOpen}
+          key={vaultId}
+          vaultId={vaultOpen ? vaultId : null}
           onClose={onClose}
           onOpenNote={handleOpenNote}
           onInsertTag={onInsertTag}

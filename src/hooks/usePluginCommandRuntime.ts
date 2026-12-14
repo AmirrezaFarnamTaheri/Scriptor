@@ -134,7 +134,7 @@ export function usePluginCommandRuntime(options: PluginCommandRuntimeOptions) {
           path = `Email/${defaultNotePath(title)}`
           await vaultSaveNote(path, markdown, '<missing>', false, originatingVaultId)
           if (!isCurrent()) return { status: 'saved-in-originating-vault', messageId, path }
-          await indexerUpdateNote(path)
+          await indexerUpdateNote(path, originatingVaultId)
         }
 
         if (!path) throw new Error(`Could not import Gmail message ${messageId}; target note already exists or could not be saved`)

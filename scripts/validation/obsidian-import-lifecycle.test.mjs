@@ -322,3 +322,33 @@ test('late native folder chooser after closing import dialog cannot validate or 
   assert.deepEqual(h.updatesAfterUnmount, [], 'a native chooser response must not write state after close')
   h.flushPassiveCleanup()
 })
+
+test('a late folder picker cannot replace a newer typed import source', async () => {
+  const chooser = deferred()
+  const h = harness(async () => successfulImport(), { browseCommand: () => chooser.promise })
+  const tree = h.render()
+  h.browse(tree)
+  await h.settle()
+  h.sourceInput(tree).props.onChange({ target: { value: '/typed' } })
+  chooser.resolve('/stale')
+  await h.settle()
+  assert.equal(h.sourceInput(h.render()).props.value, '/typed')
+  assert.deepEqual(h.detectCalls, [])
+})
+
+test('only one folder picker can own the import dialog at a time', async () => {
+  let opened = 0
+  const chooser = deferred()
+  const h = harness(async () => successfulImport(), { browseCommand: () => {
+    opened++
+    return chooser.promise
+  } })
+  const tree = h.render()
+  h.browse(tree)
+  h.browse(tree)
+  await h.settle()
+  chooser.resolve('/selected')
+  await h.settle()
+  assert.equal(opened, 1)
+  assert.deepEqual(h.detectCalls, ['/selected'])
+})

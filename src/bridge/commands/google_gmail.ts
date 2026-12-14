@@ -56,11 +56,6 @@ export async function googleGmailDisconnect(): Promise<void> {
   await invoke('google_gmail_disconnect', { authorizationToken })
 }
 
-export async function googleGmailListMessages(query: string, maxResults = 25): Promise<GmailMessagePreview[]> {
-  requireNative()
-  return invoke<GmailMessagePreview[]>('google_gmail_list_messages', { query, maxResults })
-}
-
 export async function googleGmailListMessagesPage(query: string, maxResults = 25, pageToken: string | null = null): Promise<GmailMessagePage> {
   requireNative()
   validateGmailListRequest(query, maxResults, pageToken)

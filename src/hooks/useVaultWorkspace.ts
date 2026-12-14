@@ -136,7 +136,7 @@ export function useVaultWorkspace(options?: {
     runSearch,
     setVaultSearchQuery,
     clearSearch,
-  } = useSearchStore({ onSearchComplete, onSearchTiming })
+  } = useSearchStore({ vaultId: vault?.id, onSearchComplete, onSearchTiming })
 
   const noteCount = useMemo(() => entries.filter((entry) => entry.kind === 'note').length, [entries])
 
@@ -176,7 +176,7 @@ export function useVaultWorkspace(options?: {
       return
     }
     try {
-      const summaries = await indexerListNoteSummaries()
+      const summaries = await indexerListNoteSummaries(targetVault.id)
       if (sequence !== summaryRefreshSequence.current || generation !== vaultOpenRequestIdRef.current) return
       setNoteSummaries(summaries)
     } catch {
@@ -192,7 +192,7 @@ export function useVaultWorkspace(options?: {
       return
     }
     try {
-      const snippets = await vaultLoadSnippets()
+      const snippets = await vaultLoadSnippets(targetVault.id)
       if (sequence !== snippetsRefreshSequence.current || generation !== vaultOpenRequestIdRef.current) return
       setSnippetCatalog(snippets.map((snippet) => ({
         name: snippet.name,
@@ -231,6 +231,7 @@ export function useVaultWorkspace(options?: {
     lastRebuildMs,
   } = useWorkspaceDiagnostics({
     vault,
+    openedVaultId,
     setStatus,
     setError,
     logActivity,
@@ -460,7 +461,7 @@ export function useVaultWorkspace(options?: {
         onVaultChanged?.(opened.vault.id)
         setStatus('indexing')
 
-        void indexerListNoteSummaries()
+        void indexerListNoteSummaries(opened.vault.id)
           .then((summaries) => {
             if (requestId !== vaultOpenRequestIdRef.current) return
             setNoteSummaries(summaries)
@@ -470,7 +471,7 @@ export function useVaultWorkspace(options?: {
 
         const [scanned, summary, savedSession] = await Promise.all([
           vaultScan(),
-          indexerRebuild(),
+          indexerRebuild(opened.vault.id),
           vaultReadWorkspaceSession().catch(() => null),
         ])
         if (!isCurrent()) return cancelled
@@ -569,9 +570,12 @@ export function useVaultWorkspace(options?: {
   }, [openVaultAt])
 
   const openWikilinkTarget = useCallback(async (target: string, navigate: (path: string) => Promise<boolean> = openNote) => {
+    const owner = vault?.id
+    if (!owner || openedVaultId.current !== owner) return
     const normalized = target.trim()
     try {
-      const resolution = await indexerResolveWikilink(normalized)
+      const resolution = await indexerResolveWikilink(normalized, owner)
+      if (openedVaultId.current !== owner) return
       if (resolution.kind === 'resolved' && resolution.path) {
         await navigate(resolution.path)
         return
@@ -582,6 +586,7 @@ export function useVaultWorkspace(options?: {
         return
       }
     } catch {
+      if (openedVaultId.current !== owner) return
       // Fall through to client-side scan when native bridge is unavailable.
     }
 
@@ -598,7 +603,7 @@ export function useVaultWorkspace(options?: {
       return
     }
     await navigate(match.path)
-  }, [entries, logActivity, openNote])
+  }, [entries, logActivity, openNote, vault?.id])
 
   const commitActiveNote = useCallback(async () => {
     if (!activePath) {

@@ -15,6 +15,7 @@ import { SemanticUnavailableError, semanticSearch } from '../bridge/commands/sem
 import type { SearchHit } from '../types/vault'
 
 export interface UseSearchStoreOptions {
+  vaultId: string | undefined
   onSearchComplete?: (hits: SearchHit[]) => void
   onSearchTiming?: (ms: number) => void
   /** Debounce delay in ms (default: 250). */
@@ -24,11 +25,12 @@ export interface UseSearchStoreOptions {
 }
 
 export function useSearchStore({
+  vaultId,
   onSearchComplete,
   onSearchTiming,
   debounceMs = 250,
   maxResults = 25,
-}: UseSearchStoreOptions = {}) {
+}: UseSearchStoreOptions) {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<SearchHit[]>([])
   const [isSearching, setIsSearching] = useState(false)
@@ -43,7 +45,7 @@ export function useSearchStore({
   const runSearch = useCallback(
     async (query: string) => {
       const trimmed = query.trim()
-      if (!trimmed) {
+      if (!trimmed || !vaultId) {
         searchRequestId.current += 1
         setSearchResults([])
         setSearchError(null)
@@ -56,7 +58,7 @@ export function useSearchStore({
       setSearchError(null)
       const started = performance.now()
       try {
-        const hits = await indexerSearch(trimmed, maxResults)
+        const hits = await indexerSearch(trimmed, maxResults, vaultId)
         if (requestId !== searchRequestId.current) return
 
         // Semantic overlay (G2): fuse embedding hits into the keyword list by
@@ -65,7 +67,7 @@ export function useSearchStore({
         let fused = hits
         if (semanticSupportedRef.current) {
           try {
-            const semantic = await semanticSearch(trimmed, maxResults)
+            const semantic = await semanticSearch(trimmed, maxResults, vaultId)
             if (requestId !== searchRequestId.current) return
             fused = fuseKeywordAndSemantic(hits, semantic, maxResults)
           } catch (error) {
@@ -90,7 +92,7 @@ export function useSearchStore({
         if (requestId === searchRequestId.current) setIsSearching(false)
       }
     },
-    [maxResults, onSearchComplete, onSearchTiming],
+    [maxResults, onSearchComplete, onSearchTiming, vaultId],
   )
 
   /** Update the query and schedule a debounced search. */

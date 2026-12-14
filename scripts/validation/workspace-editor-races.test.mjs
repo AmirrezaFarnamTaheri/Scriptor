@@ -480,3 +480,12 @@ test('explicit external-conflict reload retains its user-approved discard behavi
   assert.equal(await reload, true)
   assert.equal(h.render().draftMarkdown, 'user-selected disk version')
 })
+
+test('both recent-note stores receive the vault that supplied the opened document', async () => {
+  const h = harness({ native: true })
+  const writes = []
+  h.commands.vaultRecordRecentNote = async (...args) => { writes.push(['history', ...args]) }
+  h.commands.indexerRecordRecentAccess = async (...args) => { writes.push(['index', ...args]) }
+  await h.open('same.md', 'original')
+  assert.deepEqual(writes, [['history', 'same.md', 'original'], ['index', 'same.md', 'original']])
+})

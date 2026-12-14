@@ -99,7 +99,7 @@ export function useWorkspaceNoteFactory({
         if (!isCurrent()) return
         await vaultFrontmatterSet(path, '_organized', 'true', undefined, vault.id)
         if (!isCurrent()) return
-        await indexerUpdateNote(path)
+        await indexerUpdateNote(path, vault.id)
         if (!isCurrent()) return
         await refreshNoteSummaries()
         if (!isCurrent()) return
@@ -164,7 +164,7 @@ export function useWorkspaceNoteFactory({
       try {
         const createdPath = await saveNewNoteWithUniqueName(path, markdown, vault.id)
         if (!isCurrent()) return
-        await indexerUpdateNote(createdPath)
+        await indexerUpdateNote(createdPath, vault.id)
         if (!isCurrent()) return
         await refreshVaultCore()
         if (!isCurrent()) return
@@ -197,7 +197,7 @@ export function useWorkspaceNoteFactory({
         if (!isCurrent()) return
         const createdPath = await saveNewNoteWithUniqueName(path, markdown, vault.id)
         if (!isCurrent()) return
-        await indexerUpdateNote(createdPath)
+        await indexerUpdateNote(createdPath, vault.id)
         if (!isCurrent()) return
         await refreshVaultCore()
         if (!isCurrent()) return
@@ -237,7 +237,7 @@ export function useWorkspaceNoteFactory({
         }
         await vaultSaveNote(plan.path, plan.markdown, EXPECTED_MISSING_CONTENT_HASH, undefined, vault.id)
         if (!isCurrent()) return
-        await indexerUpdateNote(plan.path)
+        await indexerUpdateNote(plan.path, vault.id)
         if (!isCurrent()) return
         await refreshVaultCore()
         if (!isCurrent()) return
@@ -276,7 +276,7 @@ export function useWorkspaceNoteFactory({
           ? await saveNewNoteWithUniqueName(path, markdown, vault.id)
           : (await vaultSaveNote(path, markdown, options.requireMissing ? EXPECTED_MISSING_CONTENT_HASH : undefined, undefined, vault.id), path)
         if (!isCurrent()) return createdPath
-        await indexerUpdateNote(createdPath)
+        await indexerUpdateNote(createdPath, vault.id)
         if (!isCurrent()) return createdPath
         await refreshVaultCore()
         if (!isCurrent()) return createdPath
@@ -321,7 +321,7 @@ export function useWorkspaceNoteFactory({
         if (!isCurrent()) return
         await vaultSaveNote(path, markdown, EXPECTED_MISSING_CONTENT_HASH, undefined, vault.id)
         if (!isCurrent()) return
-        await indexerUpdateNote(path)
+        await indexerUpdateNote(path, vault.id)
         if (!isCurrent()) return
         await refreshVaultCore()
         if (!isCurrent()) return

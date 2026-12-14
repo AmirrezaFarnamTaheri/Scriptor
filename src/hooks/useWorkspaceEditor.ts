@@ -79,7 +79,7 @@ interface UseWorkspaceEditorOptions {
   editorRefs: WorkspaceEditorRefs
   setError: React.Dispatch<React.SetStateAction<string | null>>
   logActivity: (kind: ActivityEntry['kind'], message: string, detail?: string) => void
-  loadBacklinks: (path: string) => Promise<void>
+  loadBacklinks: (path: string, owner?: string) => Promise<void>
   setBacklinks: React.Dispatch<React.SetStateAction<import('../types/vault').BacklinkHit[]>>
   refreshVaultCore: () => Promise<void>
   searchQuery: string
@@ -440,11 +440,11 @@ export function useWorkspaceEditor({
         }
         return [...tabs, nextTab]
       })
-      void loadBacklinks(path)
+      void loadBacklinks(path, document.metadata.vault_id)
       if (!isCurrent() || navigationGeneration !== navigationGenerationRef.current) return false
       if (isNativeBridgeAvailable()) {
-        void vaultRecordRecentNote(path).catch(() => undefined)
-        void indexerRecordRecentAccess(path).catch(() => undefined)
+        void vaultRecordRecentNote(path, document.metadata.vault_id).catch(() => undefined)
+        void indexerRecordRecentAccess(path, document.metadata.vault_id).catch(() => undefined)
       }
       return true
     },
@@ -561,7 +561,7 @@ export function useWorkspaceEditor({
     setOpenTabs((tabs) => tabs.map((tab) => tab.path === path
       ? { ...tab, title: document.metadata.title, contentHash: document.metadata.content_hash }
       : tab))
-    void loadBacklinks(path)
+    void loadBacklinks(path, document.metadata.vault_id)
     logActivity('info', 'Reloaded note from disk', path)
     return true
   }, [activeNoteRef, activePathRef, canRestoreNoteHistory, discardPendingDocumentSave, draftMarkdownRef, loadBacklinks, logActivity])
@@ -634,7 +634,7 @@ export function useWorkspaceEditor({
         ? { ...tab, title: doc.metadata.title, contentHash: doc.metadata.content_hash }
         : tab))
       setExternalChangeConflict(null)
-      await loadBacklinks(path)
+      await loadBacklinks(path, doc.metadata.vault_id)
     },
     [activeNote, activeNoteRef, activePath, activePathRef, draftMarkdownRef, loadBacklinks],
   )
@@ -672,7 +672,7 @@ export function useWorkspaceEditor({
           ? { ...tab, title: disk.metadata.title, contentHash: disk.metadata.content_hash }
           : tab))
         setExternalChangeConflict(null)
-        void loadBacklinks(path)
+        void loadBacklinks(path, disk.metadata.vault_id)
         return
       }
 
@@ -852,7 +852,7 @@ export function useWorkspaceEditor({
         savedHashesRef.current.set(request.path, saved.metadata.content_hash)
 
         try {
-          await indexerUpdateNote(request.path)
+          await indexerUpdateNote(request.path, request.vaultId)
         } catch (caught) {
           logActivity('error', 'Note saved, but its search index could not refresh', caught instanceof Error ? caught.message : String(caught))
         }
@@ -875,7 +875,7 @@ export function useWorkspaceEditor({
           if (!isCurrent()) return
           await refreshVaultCore()
           if (!isCurrent()) return
-          await loadBacklinks(request.path)
+          await loadBacklinks(request.path, document.metadata.vault_id)
           if (isCurrent() && searchQuery.trim()) await runSearch(searchQuery)
         })
         if (vaultConfig.export.export_on_save?.enabled && vaultConfig.export.export_on_save.profile_id) {
@@ -1147,20 +1147,43 @@ export function useWorkspaceEditor({
 
   const saveVaultImage = useCallback(async (file: File) => {
     if (!isNativeBridgeAvailable()) return null
-    const extension = file.name.split('.').pop()?.toLowerCase() || file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png'
-    const relativePath = `assets/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extension}`
-    const bytes = Array.from(new Uint8Array(await file.arrayBuffer()))
-    await vaultSaveAsset(relativePath, bytes)
-    return relativePath
-  }, [])
+    const owner = openedVaultId.current
+    if (!owner || activeNoteRef.current?.metadata.vault_id !== owner) return null
+    try {
+      if (file.size > 64 * 1024 * 1024) throw new Error('Image exceeds the 64 MiB limit.')
+      const extension = file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1] ?? file.type.match(/^image\/([a-z0-9]+)/i)?.[1] ?? 'png'
+      const relativePath = `assets/${Date.now()}-${crypto.randomUUID()}.${extension}`
+      const bytes = Array.from(new Uint8Array(await file.arrayBuffer()))
+      if (openedVaultId.current !== owner) return null
+      await vaultSaveAsset(relativePath, bytes, true, owner)
+      return openedVaultId.current === owner ? relativePath : null
+    } catch (error) {
+      if (openedVaultId.current === owner) setError('Image could not be saved: ' + String(error))
+      return null
+    }
+  }, [activeNoteRef, openedVaultId, setError])
 
   const importDroppedFiles = useCallback(
     async (files: FileList | File[], options?: Parameters<typeof importVaultFiles>[1]) => {
-      const paths = await importVaultFiles(files, options)
-      if (paths.length > 0) await indexerApplyFilesystemChanges(paths)
-      return paths
+      const owner = openedVaultId.current
+      if (!owner) return []
+      const paths: string[] = []
+      try {
+        await importVaultFiles(files, options, owner, paths)
+      } catch (error) {
+        if (openedVaultId.current === owner) setError(`Import stopped after ${paths.length} files: ${String(error)}`)
+      }
+      if (openedVaultId.current !== owner) return []
+      if (paths.length > 0) {
+        try {
+          await indexerApplyFilesystemChanges(paths, owner)
+        } catch (error) {
+          if (openedVaultId.current === owner) setError('Files saved, but indexing failed: ' + String(error))
+        }
+      }
+      return openedVaultId.current === owner ? paths : []
     },
-    [],
+    [openedVaultId, setError],
   )
 
   const generateLinkReferences = useCallback(() => {

@@ -47,7 +47,6 @@ test('every native Gmail command enforces the active-vault plugin capability', (
     'google_gmail_start_auth',
     'google_gmail_disconnect',
     'google_gmail_get_authed_email',
-    'google_gmail_list_messages',
     'google_gmail_list_messages_page',
     'google_gmail_get_message',
     'google_gmail_modify_message',
@@ -55,6 +54,7 @@ test('every native Gmail command enforces the active-vault plugin capability', (
     'google_gmail_send_message',
   ]
 
+  assert.doesNotMatch(source, /fn google_gmail_list_messages\(/)
   for (const command of commands) {
     const start = source.indexOf(`pub ${command === 'google_gmail_start_auth' ? 'async ' : ''}fn ${command}(`)
     assert.notEqual(start, -1, `missing native command ${command}`)

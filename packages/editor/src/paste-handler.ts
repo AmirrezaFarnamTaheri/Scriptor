@@ -175,12 +175,6 @@ function listItems(list: HTMLElement, ordered: boolean, depth: number): string {
 
 export type SaveImageFromClipboard = (file: File) => Promise<string | null>
 
-let saveImageHandler: SaveImageFromClipboard | null = null
-
-export function setPasteImageHandler(handler: SaveImageFromClipboard | null): void {
-  saveImageHandler = handler
-}
-
 function insertAtSelection(view: EditorView, text: string): void {
   const { from, to } = view.state.selection.main
   view.dispatch({
@@ -190,19 +184,28 @@ function insertAtSelection(view: EditorView, text: string): void {
   })
 }
 
-async function handleImageFile(view: EditorView, file: File): Promise<boolean> {
-  if (!saveImageHandler || !file.type.startsWith('image/')) {
-    return false
+export function pasteHandlerExtension(getHandler?: () => SaveImageFromClipboard | undefined): Extension {
+  function saveImage(view: EditorView, file: File, from: number, to: number) {
+    const save = getHandler?.()
+    if (!save || view.state.readOnly) return false
+    const doc = view.state.doc
+    void save(file).then(path => {
+      if (!path || view.state.readOnly || view.state.doc !== doc || getHandler?.() !== save) return
+      const alt = (file.name || 'image').replace(/[\\[\]]/g, '\\$&').replace(/[\r\n]/g, ' ')
+      const insert = `![${alt}](${path})`
+      const selection = view.state.selection.main
+      view.dispatch({
+        changes: { from, to, insert },
+        ...(selection.from === from && selection.to === to ? { selection: { anchor: from + insert.length } } : {}),
+        userEvent: 'input.paste',
+      })
+    }).catch(error => console.error('Image paste failed', error))
+    return true
   }
-  const relativePath = await saveImageHandler(file)
-  if (!relativePath) return false
-  insertAtSelection(view, `![${file.name || 'image'}](${relativePath})`)
-  return true
-}
 
-export function pasteHandlerExtension(): Extension {
   return EditorView.domEventHandlers({
     paste(event, view) {
+      if (view.state.readOnly) return false
       const items = event.clipboardData?.items
       if (items) {
         // DataTransferItemList is array-like but not iterable per spec.
@@ -210,8 +213,9 @@ export function pasteHandlerExtension(): Extension {
           if (item.kind !== 'file' || !item.type.startsWith('image/')) continue
           const file = item.getAsFile()
           if (!file) continue
+          const { from, to } = view.state.selection.main
+          if (!saveImage(view, file, from, to)) continue
           event.preventDefault()
-          void handleImageFile(view, file)
           return true
         }
       }
@@ -236,10 +240,9 @@ export function pasteHandlerExtension(): Extension {
       // FileList is array-like but not iterable per spec.
       for (const file of Array.from(files)) {
         if (!file.type.startsWith('image/')) continue
-        event.preventDefault()
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.from
-        view.dispatch({ selection: { anchor: pos } })
-        void handleImageFile(view, file)
+        if (!saveImage(view, file, pos, pos)) continue
+        event.preventDefault()
         return true
       }
       return false

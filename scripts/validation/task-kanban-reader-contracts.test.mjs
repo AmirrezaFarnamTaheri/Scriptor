@@ -121,7 +121,7 @@ test('overlapping vault opens cannot publish stale state or errors', () => {
   )
   assert.match(
     vaultWorkspace,
-    /indexerListNoteSummaries\(\)[\s\S]{0,200}?if \(requestId !== vaultOpenRequestIdRef\.current\) return/,
+    /indexerListNoteSummaries\(opened\.vault\.id\)[\s\S]{0,200}?if \(requestId !== vaultOpenRequestIdRef\.current\) return/,
   )
   assert.match(
     vaultWorkspace,
@@ -172,5 +172,17 @@ test('the offline PDF engine and worker match the installed browser-compatible b
     const shipped = readFileSync(new URL('../../public/reader/vendor/' + asset, import.meta.url))
     const installed = readFileSync(new URL(import.meta.resolve('pdfjs-dist/legacy/build/' + asset)))
     assert.ok(shipped.equals(installed), 'Refresh the offline reader asset ' + asset)
+  }
+})
+
+test('every desktop index command requires an originating vault and validates it before use', () => {
+  const source = readFileSync(new URL('../../apps/desktop/src-tauri/src/commands/indexer.rs', import.meta.url), 'utf8')
+  const commands = [...source.matchAll(/pub fn (indexer_\w+)\(([\s\S]*?)\n\}/g)]
+  assert.ok(commands.length > 20)
+  for (const [, name, body] of commands) {
+    assert.match(body, /expected_vault_id: String,/, name)
+    const guard = body.search(/index_session\(&state, &expected_vault_id\)|validate_expected_vault\(/)
+    const use = body.search(/open_cache_for_session\(|bridge_\w+\(&state|read_note\(/)
+    assert.ok(guard >= 0 && (use === -1 || guard < use), name)
   }
 })

@@ -17,68 +17,70 @@ import type {
 } from '../../types/vault'
 import { requireNative } from '../native.ts'
 
-export async function indexerRebuild(): Promise<RebuildSummary> {
+export async function indexerRebuild(expectedVaultId: string | null): Promise<RebuildSummary> {
   requireNative()
-  return invoke<RebuildSummary>('indexer_rebuild')
+  if (!expectedVaultId) throw new Error('Open a vault before rebuilding the index.')
+  return invoke<RebuildSummary>('indexer_rebuild', { expectedVaultId })
 }
 
-export async function indexerUpdateNote(path: string): Promise<boolean> {
+export async function indexerUpdateNote(path: string, expectedVaultId: string): Promise<boolean> {
   requireNative()
-  return invoke<boolean>('indexer_update_note', { path })
+  return invoke<boolean>('indexer_update_note', { path, expectedVaultId })
 }
 
-export async function indexerApplyFilesystemChanges(paths: string[]): Promise<IncrementalIndexSummary> {
+export async function indexerApplyFilesystemChanges(paths: string[], expectedVaultId: string): Promise<IncrementalIndexSummary> {
   requireNative()
-  return invoke<IncrementalIndexSummary>('indexer_apply_filesystem_changes', { paths })
+  return invoke<IncrementalIndexSummary>('indexer_apply_filesystem_changes', { paths, expectedVaultId })
 }
 
-export async function indexerSearch(query: string, limit = 25): Promise<SearchHit[]> {
+export async function indexerSearch(query: string, limit: number, expectedVaultId: string): Promise<SearchHit[]> {
   requireNative()
-  return invoke<SearchHit[]>('indexer_search', { query, limit })
+  return invoke<SearchHit[]>('indexer_search', { query, limit, expectedVaultId })
 }
 
-export async function indexerListTags(): Promise<TagSummary[]> {
+export async function indexerListTags(expectedVaultId: string): Promise<TagSummary[]> {
   requireNative()
-  return invoke<TagSummary[]>('indexer_list_tags')
+  return invoke<TagSummary[]>('indexer_list_tags', { expectedVaultId })
 }
 
-export async function indexerNotesForTag(tag: string): Promise<TaggedNote[]> {
+export async function indexerNotesForTag(tag: string, expectedVaultId: string): Promise<TaggedNote[]> {
   requireNative()
-  return invoke<TaggedNote[]>('indexer_notes_for_tag', { tag })
+  return invoke<TaggedNote[]>('indexer_notes_for_tag', { expectedVaultId, tag })
 }
 
-export async function indexerListBibliography(): Promise<BibliographyEntry[]> {
+export async function indexerListBibliography(expectedVaultId: string): Promise<BibliographyEntry[]> {
   requireNative()
-  return invoke<BibliographyEntry[]>('indexer_list_bibliography')
+  return invoke<BibliographyEntry[]>('indexer_list_bibliography', { expectedVaultId })
 }
 
-export async function indexerResolveWikilink(target: string): Promise<WikilinkResolution> {
+export async function indexerResolveWikilink(target: string, expectedVaultId: string): Promise<WikilinkResolution> {
   requireNative()
-  return invoke<WikilinkResolution>('indexer_resolve_wikilink', { target })
+  return invoke<WikilinkResolution>('indexer_resolve_wikilink', { expectedVaultId, target })
 }
 
-export async function indexerListOrphans(): Promise<KnowledgeNoteSummary[]> {
+export async function indexerListOrphans(expectedVaultId: string): Promise<KnowledgeNoteSummary[]> {
   requireNative()
-  return invoke<KnowledgeNoteSummary[]>('indexer_list_orphans')
+  return invoke<KnowledgeNoteSummary[]>('indexer_list_orphans', { expectedVaultId })
 }
 
-export async function indexerListDeadEnds(): Promise<KnowledgeNoteSummary[]> {
+export async function indexerListDeadEnds(expectedVaultId: string): Promise<KnowledgeNoteSummary[]> {
   requireNative()
-  return invoke<KnowledgeNoteSummary[]>('indexer_list_dead_ends')
+  return invoke<KnowledgeNoteSummary[]>('indexer_list_dead_ends', { expectedVaultId })
 }
 
-export async function indexerListUnresolvedTargets(): Promise<UnresolvedLinkTarget[]> {
+export async function indexerListUnresolvedTargets(expectedVaultId: string): Promise<UnresolvedLinkTarget[]> {
   requireNative()
-  return invoke<UnresolvedLinkTarget[]>('indexer_list_unresolved_targets')
+  return invoke<UnresolvedLinkTarget[]>('indexer_list_unresolved_targets', { expectedVaultId })
 }
 
-export async function indexerBacklinks(path: string): Promise<BacklinkHit[]> {
+export async function indexerBacklinks(path: string, expectedVaultId: string): Promise<BacklinkHit[]> {
   requireNative()
-  return invoke<BacklinkHit[]>('indexer_backlinks', { path })
+  return invoke<BacklinkHit[]>('indexer_backlinks', { path, expectedVaultId })
 }
 
-export async function indexerGraph(focusPath?: string, depth = 1, expectedVaultId?: string | null): Promise<GraphQueryOutput> {
+export async function indexerGraph(focusPath: string | undefined, depth: number, expectedVaultId: string | undefined): Promise<GraphQueryOutput> {
   requireNative()
+  if (!expectedVaultId) throw new Error('Open a vault to load the graph.')
   return invoke<GraphQueryOutput>('indexer_graph', { focusPath: focusPath ?? null, depth, expectedVaultId })
 }
 
@@ -89,42 +91,43 @@ export interface GraphTraverseStep {
   via?: string | null
 }
 
-export async function indexerTraverseGraph(focusPath: string, depth = 2): Promise<GraphTraverseStep[]> {
+export async function indexerTraverseGraph(focusPath: string, depth: number, expectedVaultId: string): Promise<GraphTraverseStep[]> {
   requireNative()
-  return invoke<GraphTraverseStep[]>('indexer_traverse_graph', { focusPath, depth })
+  return invoke<GraphTraverseStep[]>('indexer_traverse_graph', { expectedVaultId, focusPath, depth })
 }
 
-export async function indexerListRecentFiles(limit = 20): Promise<RecentFileHit[]> {
+export async function indexerListRecentFiles(limit: number, expectedVaultId: string): Promise<RecentFileHit[]> {
   requireNative()
-  return invoke<RecentFileHit[]>('indexer_list_recent_files', { limit })
+  return invoke<RecentFileHit[]>('indexer_list_recent_files', { expectedVaultId, limit })
 }
 
-export async function indexerRecordRecentAccess(path: string): Promise<void> {
+export async function indexerRecordRecentAccess(path: string, expectedVaultId: string): Promise<void> {
   requireNative()
-  return invoke<void>('indexer_record_recent_access', { path })
+  return invoke<void>('indexer_record_recent_access', { expectedVaultId, path })
 }
 
 export async function indexerExecuteDql(
   query: string,
-  expectedVaultId?: string | null,
+  expectedVaultId: string | null | undefined,
 ): Promise<Array<{ path: string; title: string; snippet: string }>> {
   requireNative()
+  if (!expectedVaultId) throw new Error('Open a vault to run this query.')
   return invoke('indexer_execute_dql', { query, expectedVaultId })
 }
 
-export async function indexerEvaluateView(filterJson: string, path: string): Promise<boolean> {
+export async function indexerEvaluateView(filterJson: string, path: string, expectedVaultId: string): Promise<boolean> {
   requireNative()
-  return invoke<boolean>('indexer_evaluate_view', { filterJson, path })
+  return invoke<boolean>('indexer_evaluate_view', { expectedVaultId, filterJson, path })
 }
 
-export async function indexerListNoteSummaries(): Promise<NoteIndexSummary[]> {
+export async function indexerListNoteSummaries(expectedVaultId: string): Promise<NoteIndexSummary[]> {
   requireNative()
-  return invoke<NoteIndexSummary[]>('indexer_list_note_summaries')
+  return invoke<NoteIndexSummary[]>('indexer_list_note_summaries', { expectedVaultId })
 }
 
-export async function indexerListInbox(period?: string): Promise<NoteIndexSummary[]> {
+export async function indexerListInbox(period: string | undefined, expectedVaultId: string): Promise<NoteIndexSummary[]> {
   requireNative()
-  return invoke<NoteIndexSummary[]>('indexer_list_inbox', { period: period ?? null })
+  return invoke<NoteIndexSummary[]>('indexer_list_inbox', { expectedVaultId, period: period ?? null })
 }
 
 export interface NoteMetaHit {
@@ -134,9 +137,9 @@ export interface NoteMetaHit {
   exists: boolean
 }
 
-export async function indexerBatchNoteMeta(paths: string[]): Promise<NoteMetaHit[]> {
+export async function indexerBatchNoteMeta(paths: string[], expectedVaultId: string): Promise<NoteMetaHit[]> {
   requireNative()
-  return invoke<NoteMetaHit[]>('indexer_batch_note_meta', { paths })
+  return invoke<NoteMetaHit[]>('indexer_batch_note_meta', { expectedVaultId, paths })
 }
 
 // ── W4: Task commands ────────────────────────────────────────────────────────
@@ -186,6 +189,7 @@ export interface KanbanColumnRow {
 }
 
 export interface KanbanBoardRow {
+  contentHash: string
   sourcePath: string
   columns: KanbanColumnRow[]
 }
@@ -195,12 +199,14 @@ export interface KanbanBoardRow {
  * All filter fields are optional; omit to list all tasks.
  */
 export async function indexerQueryTasks(
+  expectedVaultId: string,
   filter: TaskQueryFilter = {},
   limit = 200,
   offset = 0,
 ): Promise<TaskRow[]> {
   requireNative()
   return invoke<TaskRow[]>('indexer_query_tasks', {
+    expectedVaultId,
     status: filter.status ?? null,
     tag: filter.tag ?? null,
     dueBefore: filter.dueBefore ?? null,
@@ -215,29 +221,30 @@ export async function indexerQueryTasks(
  * source note line.  The Rust handler merges only the provided fields.
  */
 export async function indexerUpdateTask(
+  expectedVaultId: string,
   taskId: string,
   patch: { status?: string; dueAt?: string | null },
 ): Promise<void> {
   requireNative()
-  return invoke<void>('indexer_update_task', { taskId, ...patch, clearDue: patch.dueAt === null })
+  return invoke<void>('indexer_update_task', { expectedVaultId, taskId, ...patch, clearDue: patch.dueAt === null })
 }
 
 /**
  * Re-index tasks for a single note (called after note saves so the store
  * reflects edits before the next full rebuild).
  */
-export async function indexerSyncNoteTasks(notePath: string): Promise<void> {
+export async function indexerSyncNoteTasks(expectedVaultId: string, notePath: string): Promise<void> {
   requireNative()
-  return invoke<void>('indexer_sync_note_tasks', { notePath })
+  return invoke<void>('indexer_sync_note_tasks', { expectedVaultId, notePath })
 }
 
 /**
  * Parse and return the kanban board for the given vault-relative path.
  * Returns `null` if the file is not a kanban file.
  */
-export async function indexerKanbanBoard(notePath: string): Promise<KanbanBoardRow | null> {
+export async function indexerKanbanBoard(expectedVaultId: string, notePath: string): Promise<KanbanBoardRow | null> {
   requireNative()
-  return invoke<KanbanBoardRow | null>('indexer_kanban_board', { notePath })
+  return invoke<KanbanBoardRow | null>('indexer_kanban_board', { expectedVaultId, notePath })
 }
 
 /**
@@ -252,11 +259,13 @@ export async function indexerKanbanBoard(notePath: string): Promise<KanbanBoardR
  * history entries fire normally.
  */
 export async function indexerKanbanMoveCard(
+  expectedVaultId: string,
+  expectedContentHash: string,
   notePath: string,
   line: number,
   toColumn: string,
   newStatus: string,
 ): Promise<void> {
   requireNative()
-  return invoke<void>('indexer_kanban_move_card', { notePath, line, toColumn, newStatus })
+  return invoke<void>('indexer_kanban_move_card', { expectedVaultId, expectedContentHash, notePath, line, toColumn, newStatus })
 }

@@ -139,7 +139,7 @@ export function useEditorOrchestrationController({
   const totalProblemCount = baseProblemCount + editorLintMessages.length
 
   // ── Bridge Preview Callbacks ───────────────────────────────────────────────
-  const executeDql = useCallback((query: string) => indexerExecuteDql(query), [])
+  const executeDql = useCallback((query: string) => indexerExecuteDql(query, vaultId), [vaultId])
 
   const previewFetchNote = useCallback(
     async (target: string): Promise<string | null> => {
@@ -151,7 +151,7 @@ export function useEditorOrchestrationController({
         return doc.markdown
       } catch {
         try {
-          const resolved = await indexerResolveWikilink(trimmed)
+          const resolved = await indexerResolveWikilink(trimmed, vaultId)
           if (resolved.path) {
             const doc = await vaultReadNote(resolved.path, vaultId)
             return doc.markdown

@@ -101,7 +101,7 @@ function kanbanColumns(markdown: string): KanbanBoardRow['columns'] {
 export function e2eKanbanBoard(notePath: string): KanbanBoardRow | null {
   const markdown = noteBodies.get(notePath)
   if (!markdown?.includes('kanban-plugin: basic')) return null
-  return { sourcePath: notePath, columns: kanbanColumns(markdown) }
+  return { sourcePath: notePath, contentHash: contentHash(markdown), columns: kanbanColumns(markdown) }
 }
 
 /** Move a card by rewriting its source Markdown, then rely on a fresh parse. */

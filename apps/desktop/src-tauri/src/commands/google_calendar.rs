@@ -2037,17 +2037,6 @@ fn gmail_parse_batch_part(part: &str) -> Result<(u32, GmailMessage), String> {
 }
 
 #[tauri::command]
-pub fn google_gmail_list_messages(
-    state: tauri::State<AppState>,
-    query: Option<String>,
-    max_results: u32,
-) -> Result<Vec<GmailMessagePreview>, String> {
-    require_gmail_capability(&state)?;
-    google_gmail_list_messages_page(state, query, max_results.clamp(1, 50), None)
-        .map(|page| page.messages)
-}
-
-#[tauri::command]
 pub fn google_gmail_list_messages_page(
     state: tauri::State<AppState>,
     query: Option<String>,

@@ -103,25 +103,25 @@ export function useMcpRuntime(
   }, [setMode])
 
   const context = useMemo<McpVaultContext | null>(() => {
-    if (!vaultOpen || mode === 'off') return null
+    if (!vaultOpen || !vaultId || mode === 'off') return null
     return {
       vaultId,
-      search: (query, limit) => indexerSearch(query, limit ?? 25),
+      search: (query, limit) => indexerSearch(query, limit ?? 25, vaultId),
       readNote: (path) => vaultReadNote(path, vaultId),
-      backlinks: (path) => indexerBacklinks(path),
+      backlinks: (path) => indexerBacklinks(path, vaultId),
       brokenLinks: async () => {
-        const diagnostics = await vaultHealthDiagnostics()
+        const diagnostics = await vaultHealthDiagnostics(vaultId)
         return diagnostics.issues.filter((issue) => issue.kind === 'broken_link')
       },
-      listTags: () => indexerListTags(),
-      notesForTag: (tag, limit) => indexerNotesForTag(tag.replace(/^#/, '')).then((notes) =>
+      listTags: () => indexerListTags(vaultId),
+      notesForTag: (tag, limit) => indexerNotesForTag(tag.replace(/^#/, ''), vaultId).then((notes) =>
         limit && limit > 0 ? notes.slice(0, limit) : notes,
       ),
       exportGraph: (focusPath, depth) => indexerGraph(focusPath, depth ?? 1, vaultId),
-      traverseGraph: (focusPath, depth) => indexerTraverseGraph(focusPath, depth ?? 2),
-      listOrphans: () => indexerListOrphans(),
-      listDeadEnds: () => indexerListDeadEnds(),
-      listUnresolvedTargets: () => indexerListUnresolvedTargets(),
+      traverseGraph: (focusPath, depth) => indexerTraverseGraph(focusPath, depth ?? 2, vaultId),
+      listOrphans: () => indexerListOrphans(vaultId),
+      listDeadEnds: () => indexerListDeadEnds(vaultId),
+      listUnresolvedTargets: () => indexerListUnresolvedTargets(vaultId),
       exportProfiles: async () => exportProfiles,
       saveNote: (path, markdown, expectedContentHash) =>
         vaultSaveNote(path, markdown, expectedContentHash, undefined, vaultId),

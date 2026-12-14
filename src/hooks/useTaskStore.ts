@@ -103,7 +103,7 @@ function sortTasks(tasks: TaskRow[], key: TaskSortKey): TaskRow[] {
 
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
-export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): UseTaskStore {
+export function useTaskStore(vaultId: string, runSourceNoteMutation?: RunSourceNoteMutation): UseTaskStore {
   const [loadState, dispatch] = useReducer(taskLoadReducer, {
     tasks: [],
     isLoading: false,
@@ -139,7 +139,7 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
       const rows: TaskRow[] = []
       while (requestId === requestIdRef.current && rows.length <= limit) {
         const size = Math.min(500, limit + 1 - rows.length)
-        const page = await indexerQueryTasks(queryFilter, size, rows.length)
+        const page = await indexerQueryTasks(vaultId, queryFilter, size, rows.length)
         rows.push(...page)
         if (page.length < size) break
       }
@@ -157,7 +157,7 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
           message: err instanceof Error ? err.message : 'Failed to load tasks',
         })
       })
-  }, [filter, limit])
+  }, [filter, limit, vaultId])
 
   useEffect(() => {
     load()
@@ -178,7 +178,7 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
   }, [])
 
   const inFlight = useRef(new Set<string>())
-  const patchTask = useCallback(async (taskId: string, patch: Parameters<typeof indexerUpdateTask>[1]) => {
+  const patchTask = useCallback(async (taskId: string, patch: Parameters<typeof indexerUpdateTask>[2]) => {
     if (inFlight.current.has(taskId)) return
     const generation = requestIdRef.current
     inFlight.current.add(taskId)
@@ -187,7 +187,7 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
     try {
       const row = loadState.tasks.find(task => task.id === taskId)
       if (!row) throw new Error('Refresh the list before editing this task.')
-      const write = () => indexerUpdateTask(taskId, patch)
+      const write = () => indexerUpdateTask(vaultId, taskId, patch)
       if (row.sourceNotePath && runSourceNoteMutation) {
         if (!await runSourceNoteMutation(row.sourceNotePath, write)) throw new Error('Save the unsaved source note before updating its task.')
       } else await write()
@@ -200,7 +200,7 @@ export function useTaskStore(runSourceNoteMutation?: RunSourceNoteMutation): Use
       inFlight.current.delete(taskId)
       setPendingTaskIds(new Set(inFlight.current))
     }
-  }, [load, loadState.tasks, runSourceNoteMutation])
+  }, [load, loadState.tasks, runSourceNoteMutation, vaultId])
 
   const sortedTasks = useMemo(() => sortTasks(loadState.tasks.slice(0, limit), sortKey), [loadState.tasks, limit, sortKey])
 

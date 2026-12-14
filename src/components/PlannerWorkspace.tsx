@@ -149,7 +149,7 @@ export function PlannerWorkspace({vaultId,tasks,events,remoteTasks,calendarId,ta
             if (cancelRef.current) throw new Error(t('plannerWorkspace.cancelledBeforeSave'))
             await vaultSaveNote(path,markdown,note.metadata.content_hash,false,vaultId)
             if (!contextCurrent()) return
-            await indexerSyncNoteTasks(path)
+            await indexerSyncNoteTasks(vaultId, path)
           }
           if (runSourceNoteMutation) {if (!await runSourceNoteMutation(path,mutate)) throw new Error(t('plannerWorkspace.saveSourceFirst'))}
           else await mutate()

@@ -75,7 +75,7 @@ export function useWorkspaceRename({
       setError(null)
       try {
         await runRenameMutation(async () => { await vaultRenameApply(source, toPath, updateLinks, undefined, vaultId) }, source === activePath)
-        await indexerRebuild()
+        await indexerRebuild(vaultId)
         await refreshVault()
         setRenamePreview(null)
         logActivity('success', 'Note renamed', `${source} -> ${toPath}`)
@@ -129,7 +129,7 @@ export function useWorkspaceRename({
       try {
         let edits = 0
         await runRenameMutation(async () => { edits = (await vaultRenameTagApply(oldTag, newTag)).edits })
-        await indexerRebuild()
+        await indexerRebuild(vaultId)
         await refreshVault()
         logActivity('success', 'Tag renamed', `#${oldTag} -> #${newTag} (${edits} edits)`)
       } catch (caught) {
@@ -141,7 +141,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshVault, runRenameMutation, setError],
+    [consumePreview, logActivity, refreshVault, runRenameMutation, setError, vaultId],
   )
 
   const previewSectionRename = useCallback(
@@ -159,7 +159,7 @@ export function useWorkspaceRename({
       try {
         let edits = 0
         await runRenameMutation(async () => { edits = (await vaultRenameSectionApply(notePath, oldSection, newSection, updateHeading)).edits })
-        await indexerRebuild()
+        await indexerRebuild(vaultId)
         await refreshVault()
         logActivity(
           'success',
@@ -175,7 +175,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshVault, runRenameMutation, setError],
+    [consumePreview, logActivity, refreshVault, runRenameMutation, setError, vaultId],
   )
 
   const previewBlockRename = useCallback(
@@ -193,7 +193,7 @@ export function useWorkspaceRename({
       try {
         let edits = 0
         await runRenameMutation(async () => { edits = (await vaultRenameBlockApply(notePath, oldBlock, newBlock, updateAnchor)).edits })
-        await indexerRebuild()
+        await indexerRebuild(vaultId)
         await refreshVault()
         logActivity('success', 'Block renamed', `${oldBlock} -> ${newBlock} (${edits} edits)`)
       } catch (caught) {
@@ -205,7 +205,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshVault, runRenameMutation, setError],
+    [consumePreview, logActivity, refreshVault, runRenameMutation, setError, vaultId],
   )
 
   return {

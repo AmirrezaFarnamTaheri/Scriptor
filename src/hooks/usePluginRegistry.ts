@@ -147,7 +147,7 @@ export function usePluginRegistry(
     if (!vaultOpen) return null
     return createVaultQueryAdapter({
       search: async (query, limit) => {
-        const hits = await indexerSearch(query, limit ?? 10)
+        const hits = await indexerSearch(query, limit ?? 10, activeVaultId)
         return hits.map((hit) => ({
           path: hit.path,
           title: hit.title,
@@ -163,7 +163,7 @@ export function usePluginRegistry(
         }
       },
       backlinks: async (path) => {
-        const hits = await indexerBacklinks(path)
+        const hits = await indexerBacklinks(path, activeVaultId)
         return hits.map((hit) => ({
           fromPath: hit.from_path,
           fromTitle: hit.from_title,
@@ -171,7 +171,7 @@ export function usePluginRegistry(
         }))
       },
       healthIssues: async () => {
-        const diagnostics = await vaultHealthDiagnostics()
+        const diagnostics = await vaultHealthDiagnostics(activeVaultId)
         return diagnostics.issues
       },
     })

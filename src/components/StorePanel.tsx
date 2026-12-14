@@ -1,3 +1,4 @@
+import { handleTablistKeys } from '../lib/tablistKeys'
 /** Inspector controls for plugins, features and layouts. MCP has its own automation panel. */
 import { memo, useState } from 'react'
 import {
@@ -23,7 +24,6 @@ import type { VaultHealthDiagnostics } from '../types/vault'
 import { LayoutPresetGallery } from './LayoutPresetGallery'
 import { MutationConfirmation } from './chrome/MutationConfirmation'
 import { useI18n } from '../lib/i18n'
-import { useTablistKeys } from '../hooks/useTablistKeys'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -254,12 +254,10 @@ function PluginsTab({
   const availableMatches = marketplaceCatalog.filter(catalog => !installedIds.has(catalog.id) && matchesPlugin(catalog))
   const alreadyInstalledMatches = query ? installedMatches : []
   const availableCount = marketplaceCatalog.filter(catalog => !installedIds.has(catalog.id)).length
-  const onPluginTabsKeyDown = useTablistKeys(PLUGIN_SUBTABS, pluginView === 'installed' ? PLUGIN_SUBTABS[0] : PLUGIN_SUBTABS[1],
-    (id) => setPluginView(id === PLUGIN_SUBTABS[1] ? 'marketplace' : 'installed'))
 
   return (
     <div className="store-stack">
-      <div className="store-plugin-subnav" role="tablist" aria-label={t('store.pluginViews')} onKeyDown={onPluginTabsKeyDown}>
+      <div className="store-plugin-subnav" role="tablist" aria-label={t('store.pluginViews')} onKeyDown={handleTablistKeys}>
         <button
           type="button"
           role="tab"
@@ -573,33 +571,13 @@ export const StorePanel = memo(function StorePanel(props: StorePanelProps) {
   const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<StoreTab>('plugins')
 
-  /**
-   * APG tablist keyboard model: Left/Right wrap around, Home/End jump to the
-   * ends. Selection follows focus, which is correct here because switching a
-   * tab has no side effects beyond rendering its panel.
-   */
-  function handleTabKeyDown(e: React.KeyboardEvent) {
-    const current = STORE_TABS.findIndex((t) => t.id === activeTab)
-    let next = -1
-    if (e.key === 'ArrowRight') next = (current + 1) % STORE_TABS.length
-    else if (e.key === 'ArrowLeft') next = (current - 1 + STORE_TABS.length) % STORE_TABS.length
-    else if (e.key === 'Home') next = 0
-    else if (e.key === 'End') next = STORE_TABS.length - 1
-    if (next === -1) return
-    e.preventDefault()
-    const target = STORE_TABS[next]
-    if (target === undefined) return
-    setActiveTab(target.id)
-    document.getElementById(tabId(target.id))?.focus()
-  }
-
   return (
     <div className="store-root" data-help-topic="plugins">
       {/* Tab bar */}
       <div
         role="tablist"
         aria-label={t('store.sectionsAria')}
-        onKeyDown={handleTabKeyDown}
+        onKeyDown={handleTablistKeys}
         className="store-tablist"
       >
         {STORE_TABS.map((tab) => (
