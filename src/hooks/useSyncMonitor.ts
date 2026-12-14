@@ -28,19 +28,39 @@ export function useSyncMonitor(provider: Provider, scope: string) {
     pending.current = null
   }, [])
   useEffect(() => cancel, [cancel])
-  const schedule = useCallback((next: () => void, failures = 0, since = Date.now()) => {
+  const schedule = useCallback((next: () => void, failures = 0, since = performance.now()) => {
     cancel()
-    const delay = Math.max(0, since + pollingDelay(failures, interval.current) - Date.now())
+    const delay = Math.max(0, since + pollingDelay(failures, interval.current) - performance.now())
     const timer = setTimeout(() => { pending.current = null; next() }, delay)
     pending.current = { timer, next, failures, since }
   }, [cancel])
-  const change = (value: string) => {
-    const next = syncSeconds(value)
+  const applyInterval = useCallback((next: number) => {
     interval.current = next
     setSeconds(next)
-    try { localStorage.setItem(key, String(next)); setTemporary(false) } catch { setTemporary(true) }
     const waiting = pending.current
     if (waiting) schedule(waiting.next, waiting.failures, waiting.since)
+  }, [schedule])
+
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (event.key !== key && event.key !== null) return
+      try {
+        if (event.storageArea !== window.localStorage) return
+        // Another window may have changed it again while this event was queued.
+        applyInterval(syncSeconds(window.localStorage.getItem(key)))
+        setTemporary(false)
+      } catch {
+        // Keep the current schedule when storage is inaccessible.
+      }
+    }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [key, applyInterval])
+
+  const change = (value: string) => {
+    const next = syncSeconds(value)
+    applyInterval(next)
+    try { localStorage.setItem(key, String(next)); setTemporary(false) } catch { setTemporary(true) }
   }
   return { provider, seconds, temporary, change, record, schedule, cancel,
     checked: history.scope === scope ? history.checked : undefined,
