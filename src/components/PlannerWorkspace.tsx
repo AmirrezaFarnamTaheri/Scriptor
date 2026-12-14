@@ -143,7 +143,7 @@ export function PlannerWorkspace({vaultId,tasks,events,remoteTasks,calendarId,ta
           if (!path) throw new Error(t('plannerWorkspace.missingSource'))
           const mutate = async () => {
             if (!contextCurrent()) return
-            const note = await vaultReadNote(path)
+            const note = await vaultReadNote(path, vaultId)
             if (!contextCurrent()) return
             const markdown = rewritePlannerTask(note.markdown,row.task,value)
             if (cancelRef.current) throw new Error(t('plannerWorkspace.cancelledBeforeSave'))

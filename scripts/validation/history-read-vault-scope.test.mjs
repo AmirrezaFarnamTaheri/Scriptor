@@ -31,8 +31,8 @@ test('native current-note read refuses a stale expected vault before reading its
   assert.ok(identity !== -1 && read > identity, 'origin identity must be checked before current-note access')
 })
 
-test('TypeScript history and note bridges carry an optional initiating-vault identity', () => {
-  assert.match(bridge, /vaultReadNote\(path: string, expectedVaultId\?: string \| null\)/)
+test('Note reads require an explicit vault argument and history forwards the initiating vault', () => {
+  assert.match(bridge, /vaultReadNote\(path: string, expectedVaultId: string \| null \| undefined\)/)
   assert.match(bridge, /'vault_read_note', \{ path, expectedVaultId: expectedVaultId \?\? null \}/)
   assert.match(bridge, /vaultListNoteHistory\(path: string, expectedVaultId\?: string \| null\)/)
   assert.match(bridge, /'vault_list_note_history', \{ path, expectedVaultId: expectedVaultId \?\? null \}/)

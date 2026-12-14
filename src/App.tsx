@@ -512,6 +512,7 @@ function App() {
   // The editor's own controlled value stays the immediate draft.
   const deferredDraft = useDeferredValue(workspace.draftMarkdown)
   const editorOrchestration = useEditorOrchestrationController({
+    vaultId: workspace.vault?.id,
     activePath: workspace.activePath,
     draftMarkdown: deferredDraft,
     activeTitle: workspace.activeNote?.metadata.title,

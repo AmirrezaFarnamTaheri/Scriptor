@@ -45,7 +45,7 @@ export async function vaultScan(): Promise<ScannedEntry[]> {
   return invoke<ScannedEntry[]>('vault_scan')
 }
 
-export async function vaultReadNote(path: string, expectedVaultId?: string | null): Promise<NoteDocument> {
+export async function vaultReadNote(path: string, expectedVaultId: string | null | undefined): Promise<NoteDocument> {
   requireNative()
   return invoke<NoteDocument>('vault_read_note', { path, expectedVaultId: expectedVaultId ?? null })
 }

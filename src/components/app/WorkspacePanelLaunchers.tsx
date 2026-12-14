@@ -150,12 +150,17 @@ function WorkspacePanelLaunchersImpl({
     }
   }, [workspace.vault?.id])
 
+  const gitVaultId = workspace.vault?.id
   const gitActivePath = workspace.activePath
   const gitDraftMarkdown = workspace.draftMarkdown
   const gitReadWorking = useCallback(
-    async (path: string) =>
-      path === gitActivePath ? gitDraftMarkdown : (await vaultReadNote(path)).markdown,
-    [gitActivePath, gitDraftMarkdown],
+    async (path: string) => {
+      if (!gitVaultId || currentVaultId.current !== gitVaultId) throw new Error('Vault changed. Reopen Git.')
+      const markdown = path === gitActivePath ? gitDraftMarkdown : (await vaultReadNote(path, gitVaultId)).markdown
+      if (currentVaultId.current !== gitVaultId) throw new Error('Vault changed. Reopen Git.')
+      return markdown
+    },
+    [gitActivePath, gitDraftMarkdown, gitVaultId],
   )
 
   const hasAnyPanelOpen =

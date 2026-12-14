@@ -86,6 +86,7 @@ export function useVaultWorkspace(options?: {
   } = options ?? {}
   const [status, setStatus] = useState<WorkspaceStatus>('idle')
   const [error, setError] = useState<string | null>(null)
+  const openedVaultId = useRef<string | null>(null)
   const [vault, setVault] = useState<VaultDescriptor | null>(null)
   // Always mounted: scheduled backup timers must outlive the Settings dialog.
   const backup = useVaultBackup(Boolean(vault) && status === 'ready' && isNativeBridgeAvailable(), vault?.id ?? null)
@@ -253,6 +254,7 @@ export function useVaultWorkspace(options?: {
   }), [])
 
   const editor = useWorkspaceEditor({
+    openedVaultId,
     editorRefs,
     setError,
     logActivity,
@@ -453,6 +455,7 @@ export function useVaultWorkspace(options?: {
       try {
         const opened = await vaultOpen(rootPath)
         if (!isCurrent()) return cancelled
+        openedVaultId.current = opened.vault.id
         setVault(opened.vault)
         onVaultChanged?.(opened.vault.id)
         setStatus('indexing')

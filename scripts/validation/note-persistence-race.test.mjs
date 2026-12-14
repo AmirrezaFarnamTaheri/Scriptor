@@ -128,6 +128,7 @@ function harness() {
   )
 
   const options = {
+    openedVaultId: { current: null },
     editorRefs: refs,
     setError: (err) => {
       currentError = err

@@ -31,7 +31,7 @@ export function WorkspaceNotePreview({ path, vaultId, onOpen, liveMarkdown }: { 
     // disk mode mounts a clean snapshot rather than showing stale HTML.
     if (isLive) return
     let current = true
-    void vaultReadNote(path).then(note => {
+    void vaultReadNote(path, vaultId).then(note => {
       if (!current) return
       if (note.metadata.vault_id !== vaultId || note.metadata.path !== path) {
         setSnapshot({ identity, markdown: null, failed: true })

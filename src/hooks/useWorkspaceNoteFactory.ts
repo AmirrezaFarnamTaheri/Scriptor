@@ -146,7 +146,7 @@ export function useWorkspaceNoteFactory({
       let templateBody: string | undefined
       if (typeDef) {
         try {
-          const doc = await vaultReadNote(typeDef.path)
+          const doc = await vaultReadNote(typeDef.path, vault.id)
           if (!isCurrent()) return
           const match = doc.markdown.match(/^---[\s\S]*?template:\s*\|\s*\n([\s\S]*?)\n---/m)
           templateBody = match?.[1]?.trim()
@@ -224,7 +224,7 @@ export function useWorkspaceNoteFactory({
         if (!isCurrent()) return
         let exists = false
         try {
-          await vaultReadNote(plan.path)
+          await vaultReadNote(plan.path, vault.id)
           exists = true
         } catch {
           // A read failure must not authorize overwriting an existing note.
