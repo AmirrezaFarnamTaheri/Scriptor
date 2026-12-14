@@ -40,7 +40,7 @@ async function open(page: Page) {
               : sessionStorage.getItem('e2e:overleaf-lf') === '1'
                 ? content.replaceAll('\r\n', '\n')
                 : '\\section{Remote}\r\n'
-        return { watch_id: args.watch ? 'overleaf_test' : undefined, head: 'c'.repeat(40), content: remoteSource, content_hash: 'd'.repeat(64) }
+        return { author: 'Avery', watch_id: args.watch ? 'overleaf_test' : undefined, head: 'c'.repeat(40), content: remoteSource, content_hash: 'd'.repeat(64) }
       }
       if (command === 'overleaf_push') {
         if (sessionStorage.getItem('e2e:overleaf-stale') === '1') throw new Error('Overleaf changed since review. Fetch a new preview before sharing; no files were pushed.')
@@ -69,6 +69,8 @@ test('Overleaf reviews remote source, shares with remote CAS and applies with lo
   await expect(dialog.getByText('1. Choose the remote file')).toBeVisible()
   await dialog.getByRole('button', { name: 'Fetch remote source preview', exact: true }).click()
   const share = dialog.getByRole('button', { name: 'Share reviewed source with Overleaf', exact: true })
+  await expect(dialog.getByText(/Latest project commit by Avery/)).toContainText('several writers')
+  await expect(dialog.getByText(/Git pushes can move or remove comments/)).toBeVisible()
   await expect(share).toBeDisabled()
   await dialog.getByLabel('Reviewed source to apply locally or share', { exact: true }).fill('\\section{Reviewed merged source}\n')
   await attachVisualState(page, testInfo, 'overleaf-remote-local-merged-review', dialog, dialog.getByLabel('Reviewed source to apply locally or share', { exact: true }))
@@ -402,4 +404,29 @@ test('changing the project cannot route a free draft into an existing Git watch'
   await expect(dialog.getByLabel('Paste the complete Overleaf source')).toHaveValue('Private second project')
   await project.fill('abcdef123456')
   await expect(auto).not.toBeChecked()
+})
+
+test('another window can shorten an active watch without restarting its authorization', async ({ page, context }) => {
+  await page.clock.install()
+  const { dialog } = await open(page)
+  const other = await context.newPage()
+  await other.goto('/favicon.svg')
+  await page.bringToFront()
+  const interval = dialog.getByLabel('Check Overleaf every')
+  await page.evaluate(() => sessionStorage.setItem('e2e:overleaf-matching', '1'))
+  await dialog.getByLabel('Auto-sync with Overleaf').check()
+  await page.clock.fastForward(1100)
+  await expect(dialog.locator('.overleaf-current-status')).toContainText('Auto-sync')
+  await interval.selectOption('60')
+  await page.clock.fastForward(5000)
+  await page.clock.setSystemTime(new Date('2020-01-01T00:00:00Z'))
+  await other.evaluate(() => localStorage.setItem('scriptor:sync-interval:Overleaf', '1'))
+  await expect(interval).toHaveValue('1', { timeout: 5000 })
+  await page.clock.fastForward(100)
+  const reads = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e:overleaf-calls') ?? '[]')
+    .filter((call: { command: string }) => call.command === 'overleaf_read'))
+  await expect.poll(reads).toHaveLength(2)
+  expect((await reads())[1].args).toMatchObject({ watchId: 'overleaf_test', authorizationToken: null })
+  await other.evaluate(() => localStorage.removeItem('scriptor:sync-interval:Overleaf'))
+  await expect(interval).toHaveValue('10')
 })

@@ -192,13 +192,15 @@ the revision/conflict model. The Docs transport verifies a canonical encoded
 envelope and checksum, preserving Markdown bytes; optional rich text conversion
 is a separate reviewed workflow. Media files are not carried by these records.
 
+Drive, Docs and Overleaf each have a separate polling interval. Windows sharing browser storage reschedule pending checks from the original monotonic start time when that preference changes. Each watch retains its own authorization, failure count and activity history.
+
 **Write together on Overleaf Free** opens the official editor in a separate window. Overleaf hosts the live session and identifies the collaborators. Copy the saved source into a new file, then paste the complete edited source back into Scriptor for local review. Stop any active Git sync for the saved file before importing a draft, even if the project field has changed. This handoff does not mirror edits, cursors or history into the vault. Scriptor does not receive browser credentials.
 
 Overleaf saved-file sync uses the supported fixed-host Git transport through the process
 broker. A fresh isolated repository preserves the full remote index while only
 the selected source blob is materialized. Blob/object checks avoid Git text
 filter transformations. Reviewed head and content checks precede ordinary
-non-force pushes; a local application uses source-file content CAS.
+non-force pushes; a local application uses source-file content CAS. A project commit can combine edits from several writers, so the byline describes the commit only. Use the Overleaf editor for projects with comments or tracked changes that Git pushes could displace.
 
 Persistent Python kernels are vault-owned broker processes with finite
 lifetimes, per-cell source-bound permission, bounded output and owned plot

@@ -318,6 +318,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
     }} />Auto-sync with Overleaf</label>}
     {(autoEnabled || monitor.events.length > 0) && <SyncMonitor monitor={monitor} />}
     {autoTarget && <p className="health-subtitle">Checks saved changes while this file is open. Read access lasts up to 15 minutes. Sharing needs separate approval.</p>}
+    {autoTarget && <p className="health-subtitle">Git pushes can move or remove comments and tracked changes. Use the Overleaf editor to preserve them.</p>}
     {error && <div className="overleaf-operation-error" role="alert">
       <strong dir="auto">{error}</strong>
     </div>}
@@ -331,7 +332,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
     </details>}
     {snapshot && <>
       <h3 className="overleaf-step-heading">2. Compare and review changes</h3>
-      {snapshot.author && <small>Latest project commit by <bdi>{snapshot.author}</bdi></small>}
+      {snapshot.author && <small>Latest project commit by <bdi>{snapshot.author}</bdi>. This commit may include edits from several writers.</small>}
       <p className="overleaf-diff-legend">Aligned line review · {comparison?.summary.added ?? 0} added · {comparison?.summary.removed ?? 0} removed · {comparison?.summary.changed ?? 0} changed. Local content check <code>{document.content_hash.slice(0, 10)}</code> · Remote revision <code>{snapshot.head.slice(0, 10)}</code>. {comparison?.simplified ? 'Large comparison: simplified alignment; review both full copies before sharing.' : null}</p>
       {remoteEndings && localEndings !== 'none' && remoteEndings !== 'none' && localEndings !== remoteEndings ? <p className="overleaf-diff-legend" role="note">Line-ending formats differ: saved source uses {localEndings}, remote source uses {remoteEndings}. Line counts describe visible text; preserving the chosen source formatting requires checking the exact source.</p> : null}
       <div className="overleaf-comparison">

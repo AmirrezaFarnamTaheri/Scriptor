@@ -18,7 +18,7 @@ export function parseOverleafSnapshot(value: unknown): OverleafSnapshot {
 }
 
 export function projectRevision(snapshot: OverleafSnapshot): string {
-  return `project revision ${snapshot.head.slice(0, 10)}` + (snapshot.author ? ' · ' + snapshot.author : '')
+  return `project revision ${snapshot.head.slice(0, 10)}` + (snapshot.author ? ' · commit by ' + snapshot.author : '')
 }
 
 /** The open editor owns the last common text across panel/background handoffs. */
