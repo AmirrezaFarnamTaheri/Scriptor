@@ -245,6 +245,12 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
     />}
 
     {overleafOpen && document && <OverleafPanel baseline={overleafBase} document={document} onClose={() => setOverleafOpen(false)}
+      onDraft={source => {
+        setDraft(source.replace(/\r?\n/g, lineEnding))
+        setCompileConfirmed(false)
+        setOverleafOpen(false)
+        setStatus('Overleaf draft is unsaved. Review before saving.')
+      }}
       initialTarget={overleafDraftTarget?.vaultId === document.vault_id && overleafDraftTarget.path === document.path
         ? { project: overleafDraftTarget.project, remotePath: overleafDraftTarget.remotePath } : null}
       onDraftTargetChange={(project, remotePath) => setOverleafDraftTarget({

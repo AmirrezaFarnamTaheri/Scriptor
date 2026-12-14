@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Overleaf panel can open the free live editor, copy saved source and bring pasted changes back as an unsaved draft. Automatic file sync still requires Git access.
+
 - Portal snippets, sticky notes, tasks and scratchpad drafts now use separate local caches for each vault. Creating a note preserves edits made while the note was being saved.
 - Portal shortcuts respect extra modifiers. Desktop copy falls back to the native clipboard when the browser blocks clipboard access.
 

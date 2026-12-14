@@ -6,7 +6,8 @@ import { SyncMonitor } from './SyncMonitor'
 import { useSyncMonitor } from '../hooks/useSyncMonitor'
 import { bylineKey, readByline, overleafRead, overleafPush, watchOverleafFile } from '../bridge/commands/overleaf'
 import { readReviewedSource, sourceFileSave } from '../bridge/commands/source_files'
-import { type SourceDocument } from '../lib/sourceFile'
+import { writeClipboardText } from '../lib/clipboardText'
+import { SOURCE_FILE_LIMIT, type SourceDocument } from '../lib/sourceFile'
 import { projectRevision, type OverleafSnapshot, overleafProjectId, overleafFilePath } from '../lib/overleaf'
 import { autoSyncPreferenceKey, browserAutoSyncEnabled, writeAutoSyncEnabled, decideAutoSync } from '../lib/autoSyncPreference'
 import { overleafBindingKey, readOverleafBinding, saveOverleafBinding, forgetOverleafBinding } from '../lib/overleafBinding'
@@ -18,19 +19,28 @@ export interface OverleafPanelProps {
   baseline: OverleafBaseline
   document: SourceDocument
   onClose: () => void
+  onDraft: (source: string) => void
   onApplied: (document: SourceDocument, keepWatching?: boolean) => void
   initialTarget?: { project: string; remotePath: string } | null
   onDraftTargetChange?: (project: string, remotePath: string) => void
 }
 const previewPrompt = 'Fetch a remote preview to compare it with the saved local source.'
 
-export function OverleafPanel({ baseline, document, onClose, onApplied, initialTarget, onDraftTargetChange }: OverleafPanelProps) {
+export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied, initialTarget, onDraftTargetChange }: OverleafPanelProps) {
   const bindingKey = useMemo(() => {
     try { return overleafBindingKey(document.vault_id, document.path) }
     catch { return null }
   }, [document.vault_id, document.path])
   const [linked] = useState(() => bindingKey ? readOverleafBinding(localStorage, bindingKey) : null)
   const [project, setProject] = useState(initialTarget?.project ?? linked?.projectId ?? '')
+  const [pasted, setPasted] = useState('')
+  const [copyNotice, setCopyNotice] = useState('')
+  const liveUrl = useMemo(() => {
+    if (!project.trim()) return 'https://www.overleaf.com/project'
+    try { return 'https://www.overleaf.com/project/' + overleafProjectId(project) }
+    catch { return null }
+  }, [project])
+  const invalidPaste = pasted.includes('\0') || new TextEncoder().encode(pasted).length > SOURCE_FILE_LIMIT
   const [remotePath, setRemotePath] = useState(initialTarget?.remotePath ?? linked?.remotePath ?? document.path)
   const [snapshot, setSnapshot] = useState<OverleafSnapshot | null>(null); const [reviewed, setReviewed] = useState('')
   const [busy, setBusy] = useState(false); const [accepted, setAccepted] = useState(false)
@@ -224,15 +234,32 @@ export function OverleafPanel({ baseline, document, onClose, onApplied, initialT
   return <div className="modal-backdrop"><section className="modal-card overleaf-panel" ref={dialog} role="dialog" aria-modal="true" aria-label="Overleaf source sync" data-help-topic="git">
     <header><h2>Overleaf source sync</h2><button type="button" aria-label="Close Overleaf sync" title="Close" onClick={onClose}><X aria-hidden="true" size={18} /></button></header>
     <div className="overleaf-panel-body" dir="auto">
-    <p>Preview changes before sharing this file. Auto-sync is optional. The first sync, and any edit made on both sides, waits for your review. Nothing else in the project is touched.</p>
+    <h3 className="overleaf-step-heading">1. Choose the remote file</h3>
+    <p>Saved local source: <bdi>{document.path}</bdi></p>
+    <label>Overleaf project ID or official URL<input value={project} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setProject(event.target.value); onDraftTargetChange?.(event.target.value, remotePath) }}/></label>
+    <details className="overleaf-free">
+      <summary>Write together on Overleaf Free</summary>
+      <p>Open the project and use Share to invite one collaborator. Edit together in Overleaf. Your local file stays separate.</p>
+      {liveUrl ? <a href={liveUrl} target="_blank" rel="noopener noreferrer">{project.trim() ? 'Open live project' : 'Open Overleaf projects'}</a>
+        : <p role="alert">Enter an official Overleaf project URL or project ID above.</p>}
+      <p>For a new project, paste the saved source into an empty file. Check existing work before replacing anything.</p>
+      <button type="button" disabled={busy} onClick={() => void writeClipboardText(document.content).then(
+        () => setCopyNotice('Saved source copied.'), () => setCopyNotice('Copy failed. Check clipboard access.'),
+      )}>Copy saved source</button>
+      {copyNotice && <p role="status">{copyNotice}</p>}
+      <label>Paste the complete Overleaf source<textarea value={pasted} disabled={busy} spellCheck={false}
+        onChange={event => setPasted(event.target.value)} /></label>
+      {invalidPaste && <p role="alert">Use plain text without null characters, up to 2 MiB.</p>}
+      {autoEnabled && <p>Turn off Git auto-sync before importing a draft.</p>}
+      <button type="button" disabled={busy || autoEnabled || invalidPaste || !pasted.trim()}
+        onClick={() => onDraft(pasted)}>Review in local editor</button>
+    </details>
+    <p>To sync saved files with Git, preview changes first. Concurrent edits need your review.</p>
     <details className="overleaf-requirements">
       <summary>Connection requirements and limits</summary>
       <p>Needs an Overleaf plan with Git access and a Git token saved in your system credential manager under the username “git”.</p>
       <p>Only the selected UTF-8 .tex, .ltx or .bib file is exchanged. Figures, included files, and compiler settings remain in their projects. Existing remote edits are never force-pushed.</p>
     </details>
-    <h3 className="overleaf-step-heading">1. Choose the remote file</h3>
-    <p>Saved local source: <bdi>{document.path}</bdi></p>
-    <label>Overleaf project ID or official URL<input value={project} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setProject(event.target.value); onDraftTargetChange?.(event.target.value, remotePath) }}/></label>
     <label>Remote project source path<input value={remotePath} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setRemotePath(event.target.value); onDraftTargetChange?.(project, event.target.value) }}/></label>
     {autoTarget && <label>Public Git byline (optional)
       <input ref={byline} key={autoTarget.key} disabled={busy} placeholder="Scriptor" maxLength={100}
