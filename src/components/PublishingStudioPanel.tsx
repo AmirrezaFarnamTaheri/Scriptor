@@ -33,6 +33,10 @@ export function PublishingStudioPanel({ vaultId, onClose, onOpenNote, runSourceN
   const [domain, setDomain] = useState('')
   const [apiToken, setApiToken] = useState('')
   const [runningJob, setRunningJob] = useState<string | null>(null)
+  const feedback = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!busy && (status || error)) feedback.current?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }, [busy, status, error])
   const currentJob = useRef<string | null>(null)
   const occupied = useRef(false)
   const mounted = useRef(true)
@@ -54,6 +58,8 @@ export function PublishingStudioPanel({ vaultId, onClose, onOpenNote, runSourceN
     finally { occupied.current = false; if (mounted.current) setBusy(false) }
   }
   async function replan() {
+    if (!mounted.current) return
+    setReview(null)
     const requested = output.trim()
     if (!requested) throw new Error('Choose a local site folder')
     const next = await vaultPublishPlanStarlight(requested, vaultId)
@@ -71,6 +77,9 @@ export function PublishingStudioPanel({ vaultId, onClose, onOpenNote, runSourceN
       await vaultFrontmatterSet(path, 'publish', publish ? 'true' : 'false', plannedHash ?? document.metadata.content_hash, vaultId)
     })
     if (!changed) throw new Error('The editor could not save its changes. Save the note, refresh the publication plan, and try again.')
+    if (!mounted.current) return
+    setReview(null)
+    setStatus('Publication setting saved. Refresh the plan before building.')
     const saved = await read(path)
     if (mounted.current) setPreview(saved)
     await replan()
@@ -93,9 +102,22 @@ export function PublishingStudioPanel({ vaultId, onClose, onOpenNote, runSourceN
   return <UnifiedPanelShell title="Publishing studio" ariaLabel="Publishing studio" helpTopic="export" onClose={onClose} wide className="publishing-studio">
     <p>Notes marked <code>publish: true</code> are included. Pick a folder, review the changes, then build.</p>
     <div className="research-controls">
-      <label>Local site folder<input dir="ltr" value={output} disabled={busy} maxLength={4096} placeholder="Absolute folder path" onChange={event => setOutput(event.target.value)} /></label>
+      <label>Local site folder<input dir="ltr" value={output} disabled={busy} maxLength={4096} placeholder="Absolute folder path" onChange={event => {
+        setOutput(event.target.value)
+        setReview(null)
+        setPreview(null)
+        setPage(0)
+        setError('')
+        setStatus('')
+        setLogs('')
+        setApiToken('')
+      }} /></label>
       <button disabled={busy || !output.trim()} onClick={() => void action(replan)}>Review publication plan</button>
     </div>
+    {(status || error) && <div ref={feedback}>
+      {status && <p role="status">{status}</p>}
+      {error && <p role="alert">{error}</p>}
+    </div>}
     {site && <>
       <label>Find a note<input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} /></label>
       <table><caption>Choose which notes to publish. Opt in changes the note's publish setting; site filters may still exclude it.</caption><thead><tr><th>Note</th><th>Included in plan</th><th>Review</th></tr></thead><tbody>{visible.map(row => <tr key={row.path}>
@@ -127,6 +149,5 @@ export function PublishingStudioPanel({ vaultId, onClose, onOpenNote, runSourceN
       </details>
     </>}
     {logs && <details open><summary>Bounded build or deployment output</summary><pre>{logs}</pre></details>}
-    {error && <p role="alert">{error}</p>}{status && <p role="status">{status}</p>}
   </UnifiedPanelShell>
 }

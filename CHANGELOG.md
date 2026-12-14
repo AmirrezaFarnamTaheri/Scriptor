@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Publishing Studio clears stale plans after a failed refresh or folder change and brings results into view beside the review controls.
 - Task lists, Planner, Kanban, editor indexing, search, plugin and MCP queries now check the originating vault. Kanban checks the displayed board revision before moving a card.
 - Dropping a Markdown file no longer replaces an existing note. Image pastes retain their editor and original selection, and a delayed Obsidian folder picker cannot overwrite a newer path.
 - Keyboard navigation now moves focus with selection in the dock, inspector, plugin manager, filters and tabbed panels. Saving a palette preserves unreadable data and checks for changes from another window.
