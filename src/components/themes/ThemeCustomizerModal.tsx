@@ -7,6 +7,7 @@ import {
 } from '../../brand/palettes'
 import {
   readStoredCustomThemes,
+  updateCustomThemes,
   type CustomColorPalette,
   type AppTheme,
 } from '../../hooks/useAppTheme'
@@ -29,7 +30,6 @@ const DEFAULT_CUSTOM_COLORS = {
   border: 'rgba(148, 163, 184, 0.2)',
 }
 
-const CUSTOM_STORAGE_KEY = 'scriptor:custom-themes'
 
 function parseHexRgb(value: string): [number, number, number] | null {
   const match = value.trim().match(/^#([0-9a-f]{6})$/i)
@@ -165,7 +165,7 @@ export function ThemeCustomizerModal({
       return
     }
     setSaveError(null)
-    const targetId = editingId ?? `custom-${Date.now()}`
+    const targetId = editingId ?? `custom-${crypto.randomUUID()}`
     const newTheme: CustomColorPalette = {
       id: targetId,
       name: normalizedName,
@@ -173,12 +173,9 @@ export function ThemeCustomizerModal({
       colors,
     }
 
-    const existing = readStoredCustomThemes()
-    const updated = existing.filter((t) => t.id !== targetId)
-    updated.push(newTheme)
-
     try {
-      localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(updated))
+      const previous = customThemes.find(theme => theme.id === targetId)
+      const updated = updateCustomThemes(targetId, previous, newTheme)
       setCustomThemes(updated)
       onSelectTheme(targetId)
       onClose()
@@ -189,17 +186,16 @@ export function ThemeCustomizerModal({
 
   const handleDelete = (id: string) => {
     setSaveError(null)
-    const existing = readStoredCustomThemes()
-    const updated = existing.filter((t) => t.id !== id)
     try {
-      localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(updated))
+      const selected = localStorage.getItem('scriptor:app-theme') === id
+      const updated = updateCustomThemes(id, customThemes.find(theme => theme.id === id))
       setCustomThemes(updated)
       if (editingId === id) {
         setEditingId(null)
         setColors(DEFAULT_CUSTOM_COLORS)
       }
       setPendingDeleteId(null)
-      if (localStorage.getItem('scriptor:app-theme') === id) {
+      if (selected) {
         onSelectTheme('dark')
       }
     } catch {

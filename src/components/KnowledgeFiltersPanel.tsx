@@ -1,4 +1,5 @@
-import { memo, useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { handleTablistKeys } from '../lib/tablistKeys'
+import { memo, useEffect, useId, useMemo, useState } from 'react'
 import { Filter } from 'lucide-react'
 
 import {
@@ -15,7 +16,7 @@ import type { KnowledgeNoteSummary, UnresolvedLinkTarget } from '../types/vault'
 
 interface KnowledgeFiltersPanelProps {
   embedded?: boolean
-  vaultOpen: boolean
+  vaultId: string | null
   onClose: () => void
   onOpenNote: (path: string) => void
   onCreateNoteFromWikilink?: (target: string) => void
@@ -23,18 +24,17 @@ interface KnowledgeFiltersPanelProps {
 
 type FilterTab = 'orphans' | 'dead-ends' | 'placeholders'
 
-const FILTER_TABS: FilterTab[] = ['orphans', 'dead-ends', 'placeholders']
 
 /** Presents indexed link-health filters with retryable loading, keyboard tabs, and triage actions. */
 export const KnowledgeFiltersPanel = memo(function KnowledgeFiltersPanel({
   embedded = false,
-  vaultOpen,
+  vaultId,
   onClose,
   onOpenNote,
   onCreateNoteFromWikilink,
 }: KnowledgeFiltersPanelProps) {
   const { t } = useI18n()
-  const canBrowse = vaultOpen && isNativeBridgeAvailable()
+  const canBrowse = !!vaultId && isNativeBridgeAvailable()
   const [tab, setTab] = useState<FilterTab>('orphans')
   const [orphans, setOrphans] = useState<KnowledgeNoteSummary[]>([])
   const [deadEnds, setDeadEnds] = useState<KnowledgeNoteSummary[]>([])
@@ -46,7 +46,7 @@ export const KnowledgeFiltersPanel = memo(function KnowledgeFiltersPanel({
   const tabIdBase = useId()
 
   useEffect(() => {
-    if (!canBrowse) return
+    if (!canBrowse || !vaultId) return
 
     let cancelled = false
     setLoadState('loading')
@@ -54,9 +54,9 @@ export const KnowledgeFiltersPanel = memo(function KnowledgeFiltersPanel({
     void (async () => {
       try {
         const [orphanRows, deadEndRows, placeholderRows] = await Promise.all([
-          indexerListOrphans(),
-          indexerListDeadEnds(),
-          indexerListUnresolvedTargets(),
+          indexerListOrphans(vaultId),
+          indexerListDeadEnds(vaultId),
+          indexerListUnresolvedTargets(vaultId),
         ])
         if (cancelled) return
         setOrphans(orphanRows)
@@ -75,7 +75,7 @@ export const KnowledgeFiltersPanel = memo(function KnowledgeFiltersPanel({
     return () => {
       cancelled = true
     }
-  }, [canBrowse, loadAttempt, t])
+  }, [canBrowse, loadAttempt, t, vaultId])
 
   const activeNotes = useMemo(() => {
     if (tab === 'orphans') return orphans
@@ -124,33 +124,16 @@ export const KnowledgeFiltersPanel = memo(function KnowledgeFiltersPanel({
     return loadStatus
   }, [canBrowse, loadStatus, t])
 
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    if (direction === 0 && event.key !== 'Home' && event.key !== 'End') return
-    event.preventDefault()
-    const nextIndex =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? FILTER_TABS.length - 1
-          : (index + direction + FILTER_TABS.length) % FILTER_TABS.length
-    const nextTab = FILTER_TABS[nextIndex]!
-    setTab(nextTab)
-    event.currentTarget.parentElement
-      ?.querySelector<HTMLButtonElement>(`#${CSS.escape(`${tabIdBase}-${nextTab}`)}`)
-      ?.focus()
-  }
-
   const body = (
     <>
-      <div className="knowledge-filter-tabs" role="tablist" aria-label={t('knowledge.filters.categories')}>
+      <div className="knowledge-filter-tabs" role="tablist" onKeyDown={handleTablistKeys} aria-label={t('knowledge.filters.categories')}>
         {(
           [
             ['orphans', t('knowledge.filters.orphans', { count: orphans.length })],
             ['dead-ends', t('knowledge.filters.deadEnds', { count: deadEnds.length })],
             ['placeholders', t('knowledge.filters.unresolved', { count: placeholders.length })],
           ] as const
-        ).map(([id, label], index) => (
+        ).map(([id, label]) => (
           <button
             id={`${tabIdBase}-${id}`}
             key={id}
@@ -161,7 +144,6 @@ export const KnowledgeFiltersPanel = memo(function KnowledgeFiltersPanel({
             tabIndex={tab === id ? 0 : -1}
             className={tab === id ? 'active' : undefined}
             onClick={() => setTab(id)}
-            onKeyDown={(event) => handleTabKeyDown(event, index)}
           >
             {label}
           </button>

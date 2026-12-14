@@ -12,7 +12,7 @@ import { editorA11yExtension } from './a11y.ts'
 import { distractionFreeExtension, setDistractionFreeClass } from './distraction-free.ts'
 import { findReplaceExtension } from './find-replace.ts'
 import { markdownLintExtension } from './markdown-lint.ts'
-import { pasteHandlerExtension, setPasteImageHandler } from './paste-handler.ts'
+import { pasteHandlerExtension } from './paste-handler.ts'
 import { typewriterExtension, focusDimExtension } from './typewriter.ts'
 import {
   dispatchEditorAutocompleteContext,
@@ -81,6 +81,7 @@ const visualBlockCompartment = new Compartment()
 const themeCompartment = editorThemeCompartment()
 
 class CodeMirrorAdapter implements EditorAdapter {
+  imageHandler: EditorAdapterOptions['saveImageFromClipboard']
   private view: EditorView
   private collaborationConnection: CollaborativeEditorConnection | null = null
   private collaborationError: ((error: unknown) => void) | null = null
@@ -100,7 +101,7 @@ class CodeMirrorAdapter implements EditorAdapter {
     this.effectiveReadOnly = this.externalReadOnly
     this.snippetContext = options.snippetContext ?? {}
     this.visualBlockRenderer = options.visualBlockRenderer ?? null
-    setPasteImageHandler(options.saveImageFromClipboard ?? null)
+    this.imageHandler = options.saveImageFromClipboard
     const completionSources = [
       snippetAutocompleteSource,
       editorAutocompleteSource,
@@ -123,7 +124,7 @@ class CodeMirrorAdapter implements EditorAdapter {
       }),
       findReplaceExtension(),
       autoPairExtension(),
-      pasteHandlerExtension(),
+      pasteHandlerExtension(() => this.imageHandler),
       markdownLintExtension(),
       taskToggleClickExtension(),
       wikilinkDecorationExtension(),
@@ -479,6 +480,7 @@ class CodeMirrorAdapter implements EditorAdapter {
 
   destroy(): void {
     this.destroyed = true
+    this.imageHandler = undefined
     this.collaborationConnection?.dispose()
     this.collaborationConnection = null
     if (this.scrollListener) {
@@ -651,7 +653,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   }, [collaboration])
 
   useEffect(() => {
-    setPasteImageHandler(saveImageFromClipboard ?? null)
+    if (adapterRef.current) adapterRef.current.imageHandler = saveImageFromClipboard
   }, [saveImageFromClipboard])
 
   useEffect(() => {

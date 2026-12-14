@@ -202,7 +202,13 @@ export function installE2eBridge(): void {
     if (media.handled) return media.value
     const research=researchHarness(cmd,payload)
     if(research.handled)return research.value
+    if ((cmd.startsWith('indexer_') || ['vault_record_recent_note', 'vault_list_recent_notes', 'vault_load_snippets'].includes(cmd))
+      && (payload as { expectedVaultId?: string })?.expectedVaultId !== SCREENSHOT_VAULT.id) {
+      throw new Error('Workspace request has the wrong vault')
+    }
     switch (cmd) {
+      case 'indexer_sync_note_tasks':
+        return undefined
       case 'vault_open':
         if (window.sessionStorage.getItem('e2e:hold-vault-open') === '1') {
           return new Promise((resolve) => {
@@ -474,6 +480,10 @@ export function installE2eBridge(): void {
       }
       case 'indexer_kanban_move_card': {
         const body = payload as { notePath?: string; line?: number; toColumn?: string; newStatus?: string }
+        const board = e2eKanbanBoard(String(body.notePath))
+        if (!board || (payload as { expectedContentHash?: string }).expectedContentHash !== board.contentHash) {
+          throw new Error('Board changed. Refresh before moving a card.')
+        }
         const move = () => e2eKanbanMoveCard(
           String(body.notePath ?? ''),
           Number(body.line),

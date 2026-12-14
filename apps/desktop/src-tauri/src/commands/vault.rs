@@ -135,9 +135,11 @@ pub fn vault_save_note(
 #[tauri::command]
 pub fn vault_list_recent_notes(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     limit: Option<u32>,
 ) -> Result<Vec<RecentNoteEntry>, String> {
     let session = active_session(&state)?;
+    validate_expected_vault(&session.descriptor.id, Some(&expected_vault_id))?;
     list_recent_notes(&session.root, limit.unwrap_or(20) as usize)
         .map_err(|error| error.to_string())
 }
@@ -145,9 +147,11 @@ pub fn vault_list_recent_notes(
 #[tauri::command]
 pub fn vault_record_recent_note(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     path: String,
 ) -> Result<Vec<RecentNoteEntry>, String> {
     let session = active_session(&state)?;
+    validate_expected_vault(&session.descriptor.id, Some(&expected_vault_id))?;
     record_recent_note(&session.root, &path).map_err(|error| error.to_string())
 }
 
@@ -576,8 +580,12 @@ pub fn vault_build_note_markdown(
 }
 
 #[tauri::command]
-pub fn vault_load_snippets(state: tauri::State<AppState>) -> Result<Vec<VaultSnippet>, String> {
+pub fn vault_load_snippets(
+    state: tauri::State<AppState>,
+    expected_vault_id: String,
+) -> Result<Vec<VaultSnippet>, String> {
     let session = active_session(&state)?;
+    validate_expected_vault(&session.descriptor.id, Some(&expected_vault_id))?;
     load_vault_snippets(session.root.root()).map_err(|error| error.to_string())
 }
 

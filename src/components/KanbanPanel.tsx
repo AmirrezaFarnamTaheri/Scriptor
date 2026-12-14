@@ -107,6 +107,7 @@ function kanbanReducer(state: KanbanState, action: KanbanAction): KanbanState {
 }
 
 function useKanbanStore(
+  vaultId: string,
   notePath: string | null,
   runSourceNoteMutation?: (sourcePath: string, runMutation: () => Promise<void>) => Promise<boolean>,
 ): UseKanbanStore {
@@ -128,7 +129,7 @@ function useKanbanStore(
     const requestId = requestIdRef.current + 1
     requestIdRef.current = requestId
     dispatch({ type: 'loading' })
-    return indexerKanbanBoard(path)
+    return indexerKanbanBoard(vaultId, path)
       .then((b) => {
         if (requestId !== requestIdRef.current || activeNotePathRef.current !== path) return
         dispatch({ type: 'success', board: b })
@@ -140,7 +141,7 @@ function useKanbanStore(
           message: err instanceof Error ? err.message : 'Failed to load board',
         })
       })
-  }, [])
+  }, [vaultId])
 
   useEffect(() => {
     activeNotePathRef.current = notePath
@@ -172,7 +173,7 @@ function useKanbanStore(
       const sourcePath = board.sourcePath
       const newStatus = columnNameToStatus(toColumn)
       dispatch({ type: 'move-start', cardLine })
-      const mutation = () => indexerKanbanMoveCard(sourcePath, cardLine, toColumn, newStatus)
+      const mutation = () => indexerKanbanMoveCard(vaultId, board.contentHash, sourcePath, cardLine, toColumn, newStatus)
       const run = runSourceNoteMutation
         ? runSourceNoteMutation(sourcePath, mutation).then((didMutate) => {
             if (!didMutate) {
@@ -199,7 +200,7 @@ function useKanbanStore(
           }
         })
     },
-    [state.board, state.pendingCardLine, load, runSourceNoteMutation],
+    [state.board, state.pendingCardLine, load, runSourceNoteMutation, vaultId],
   )
 
   return {
@@ -381,6 +382,7 @@ const KanbanColumn = memo(function KanbanColumn({ column, sourcePath, columns, p
 // ── Panel ─────────────────────────────────────────────────────────────────────
 
 export interface KanbanPanelProps {
+  vaultId: string
   /** Vault-relative path of the kanban note, or null if none active. */
   notePath: string | null
   onClose: () => void
@@ -388,8 +390,8 @@ export interface KanbanPanelProps {
   runSourceNoteMutation?: (sourcePath: string, runMutation: () => Promise<void>) => Promise<boolean>
 }
 
-export const KanbanPanel = memo(function KanbanPanel({ notePath, onClose, onCreateBoard, runSourceNoteMutation }: KanbanPanelProps) {
-  const store = useKanbanStore(notePath, runSourceNoteMutation)
+export const KanbanPanel = memo(function KanbanPanel({ vaultId, notePath, onClose, onCreateBoard, runSourceNoteMutation }: KanbanPanelProps) {
+  const store = useKanbanStore(vaultId, notePath, runSourceNoteMutation)
   const board = store.board
   const [isCompactLayout, setIsCompactLayout] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 820px)').matches,

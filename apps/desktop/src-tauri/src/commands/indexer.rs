@@ -39,6 +39,15 @@ pub fn indexer_asset_usage(
         .map_err(|error| error.to_string())
 }
 
+fn index_session<'a>(
+    state: &'a tauri::State<'a, AppState>,
+    expected_vault_id: &str,
+) -> Result<ActiveSession<'a>, String> {
+    let session = active_session(state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, Some(expected_vault_id))?;
+    Ok(session)
+}
+
 fn require_graph_capability<'a>(
     state: &'a tauri::State<'a, AppState>,
 ) -> Result<ActiveSession<'a>, String> {
@@ -53,44 +62,53 @@ fn require_graph_capability<'a>(
 }
 
 #[tauri::command]
-pub fn indexer_rebuild(state: tauri::State<AppState>) -> Result<RebuildSummary, String> {
+pub fn indexer_rebuild(
+    state: tauri::State<AppState>,
+    expected_vault_id: String,
+) -> Result<RebuildSummary, String> {
+    let session = index_session(&state, &expected_vault_id)?;
     if use_headless_engine(&state) {
         let json = bridge_rebuild_index(&state)?;
         return parse_daemon_json(&json);
     }
-    let session = active_session(&state)?;
     rebuild_index(&session, &[]).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn indexer_update_note(state: tauri::State<AppState>, path: String) -> Result<bool, String> {
+pub fn indexer_update_note(
+    state: tauri::State<AppState>,
+    expected_vault_id: String,
+    path: String,
+) -> Result<bool, String> {
+    let session = index_session(&state, &expected_vault_id)?;
     if use_headless_engine(&state) {
         return bridge_update_note_index(&state, path);
     }
-    let session = active_session(&state)?;
     incremental_note_index(&session, &path, &[]).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 pub fn indexer_apply_filesystem_changes(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     paths: Vec<String>,
 ) -> Result<IncrementalIndexSummary, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     incremental_notes_index(&session, &paths, &[]).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 pub fn indexer_search(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     query: String,
     limit: Option<u32>,
 ) -> Result<Vec<SearchHit>, String> {
+    let session = index_session(&state, &expected_vault_id)?;
     if use_headless_engine(&state) {
         let json = bridge_search(&state, query, limit.unwrap_or(25))?;
         return parse_daemon_json(&json);
     }
-    let session = active_session(&state)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     search_notes(&cache, &session.descriptor.id, &query, limit.unwrap_or(25))
         .map_err(|error| error.to_string())
@@ -99,13 +117,14 @@ pub fn indexer_search(
 #[tauri::command]
 pub fn indexer_backlinks(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     path: String,
 ) -> Result<Vec<BacklinkHit>, String> {
+    let session = index_session(&state, &expected_vault_id)?;
     if use_headless_engine(&state) {
         let json = bridge_backlinks(&state, path)?;
         return parse_daemon_json(&json);
     }
-    let session = active_session(&state)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     backlinks_for_path(&cache, &session, &path).map_err(|error| error.to_string())
 }
@@ -115,10 +134,10 @@ pub fn indexer_graph(
     state: tauri::State<AppState>,
     focus_path: Option<String>,
     depth: Option<u32>,
-    expected_vault_id: Option<String>,
+    expected_vault_id: String,
 ) -> Result<GraphQueryOutput, String> {
     let session = require_graph_capability(&state)?;
-    super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
+    super::vault::validate_expected_vault(&session.descriptor.id, Some(&expected_vault_id))?;
     if use_headless_engine(&state) {
         let json = bridge_graph(&state, focus_path, depth.unwrap_or(1))?;
         return parse_daemon_json(&json);
@@ -139,10 +158,9 @@ pub fn indexer_graph(
 pub fn indexer_execute_dql(
     state: tauri::State<AppState>,
     query: String,
-    expected_vault_id: Option<String>,
+    expected_vault_id: String,
 ) -> Result<Vec<DqlResultRow>, String> {
-    let session = active_session(&state)?;
-    super::vault::validate_expected_vault(&session.descriptor.id, expected_vault_id.as_deref())?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     execute_dql_query(&cache, &session, &query).map_err(|error| error.to_string())
 }
@@ -150,27 +168,35 @@ pub fn indexer_execute_dql(
 #[tauri::command]
 pub fn indexer_traverse_graph(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     focus_path: String,
     depth: u32,
 ) -> Result<Vec<GraphTraverseStep>, String> {
     let session = require_graph_capability(&state)?;
+    super::vault::validate_expected_vault(&session.descriptor.id, Some(&expected_vault_id))?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     traverse_graph(&cache, &session, &focus_path, depth).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn indexer_health_diagnostics(state: tauri::State<AppState>) -> Result<String, String> {
+pub fn indexer_health_diagnostics(
+    state: tauri::State<AppState>,
+    expected_vault_id: String,
+) -> Result<String, String> {
+    let session = index_session(&state, &expected_vault_id)?;
     if use_headless_engine(&state) {
         return bridge_health_diagnostics(&state);
     }
-    let session = active_session(&state)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     health_diagnostics_json(&cache, &session).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn indexer_list_tags(state: tauri::State<AppState>) -> Result<Vec<TagSummary>, String> {
-    let session = active_session(&state)?;
+pub fn indexer_list_tags(
+    state: tauri::State<AppState>,
+    expected_vault_id: String,
+) -> Result<Vec<TagSummary>, String> {
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     list_vault_tags(&cache, &session.descriptor.id).map_err(|error| error.to_string())
 }
@@ -178,9 +204,10 @@ pub fn indexer_list_tags(state: tauri::State<AppState>) -> Result<Vec<TagSummary
 #[tauri::command]
 pub fn indexer_notes_for_tag(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     tag: String,
 ) -> Result<Vec<TaggedNote>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     notes_for_tag(&cache, &session.descriptor.id, &tag).map_err(|error| error.to_string())
 }
@@ -188,12 +215,13 @@ pub fn indexer_notes_for_tag(
 #[tauri::command]
 pub fn indexer_list_note_summaries(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
 ) -> Result<Vec<NoteIndexSummary>, String> {
+    let session = index_session(&state, &expected_vault_id)?;
     if use_headless_engine(&state) {
         let json = bridge_list_note_summaries(&state)?;
         return parse_daemon_json(&json);
     }
-    let session = active_session(&state)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     list_note_summaries(&cache, &session.descriptor.id).map_err(|error| error.to_string())
 }
@@ -201,9 +229,10 @@ pub fn indexer_list_note_summaries(
 #[tauri::command]
 pub fn indexer_list_inbox(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     period: Option<String>,
 ) -> Result<Vec<NoteIndexSummary>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     let period = scriptor_indexer::InboxPeriod::parse(period.as_deref().unwrap_or("all"));
     list_inbox_notes(&cache, &session.descriptor.id, period).map_err(|error| error.to_string())
@@ -212,8 +241,9 @@ pub fn indexer_list_inbox(
 #[tauri::command]
 pub fn indexer_list_bibliography(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
 ) -> Result<Vec<BibliographyEntry>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     list_bibliography_entries(&cache).map_err(|error| error.to_string())
 }
@@ -221,9 +251,10 @@ pub fn indexer_list_bibliography(
 #[tauri::command]
 pub fn indexer_resolve_wikilink(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     target: String,
 ) -> Result<WikilinkResolution, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     let (note_paths, aliases_by_path) = note_paths_and_aliases(&cache, &session.descriptor.id)
         .map_err(|error| error.to_string())?;
@@ -237,9 +268,10 @@ pub fn indexer_resolve_wikilink(
 #[tauri::command]
 pub fn indexer_list_recent_files(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     limit: Option<u32>,
 ) -> Result<Vec<RecentFileHit>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     list_recent_files(&cache, limit.unwrap_or(20)).map_err(|error| error.to_string())
 }
@@ -247,9 +279,10 @@ pub fn indexer_list_recent_files(
 #[tauri::command]
 pub fn indexer_record_recent_access(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     path: String,
 ) -> Result<(), String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     record_recent_access(&cache, &path).map_err(|error| error.to_string())
 }
@@ -257,8 +290,9 @@ pub fn indexer_record_recent_access(
 #[tauri::command]
 pub fn indexer_list_orphans(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
 ) -> Result<Vec<KnowledgeNoteSummary>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     list_orphan_notes(&cache, &session).map_err(|error| error.to_string())
 }
@@ -266,8 +300,9 @@ pub fn indexer_list_orphans(
 #[tauri::command]
 pub fn indexer_list_dead_ends(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
 ) -> Result<Vec<KnowledgeNoteSummary>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     list_dead_end_notes(&cache, &session).map_err(|error| error.to_string())
 }
@@ -275,10 +310,11 @@ pub fn indexer_list_dead_ends(
 #[tauri::command]
 pub fn indexer_evaluate_view(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     filter_json: String,
     path: String,
 ) -> Result<bool, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let relative = RelativeVaultPath::parse(&path).map_err(|error| error.to_string())?;
     let document = read_note(&session.descriptor.id, &session.root, &relative)
         .map_err(|error| error.to_string())?;
@@ -288,8 +324,9 @@ pub fn indexer_evaluate_view(
 #[tauri::command]
 pub fn indexer_list_unresolved_targets(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
 ) -> Result<Vec<UnresolvedLinkTarget>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|error| error.to_string())?;
     list_unresolved_link_targets(&cache, &session).map_err(|error| error.to_string())
 }
@@ -305,9 +342,10 @@ pub struct NoteMetaHit {
 #[tauri::command]
 pub fn indexer_batch_note_meta(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     paths: Vec<String>,
 ) -> Result<Vec<NoteMetaHit>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let hits = paths
         .into_iter()
         .map(|path| match RelativeVaultPath::parse(&path) {
@@ -337,8 +375,10 @@ pub fn indexer_batch_note_meta(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Flat wire arguments include the originating vault.
 pub fn indexer_query_tasks(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     status: Option<String>,
     tag: Option<String>,
     due_before: Option<String>,
@@ -346,7 +386,7 @@ pub fn indexer_query_tasks(
     limit: Option<u32>,
     offset: Option<u32>,
 ) -> Result<Vec<TaskRow>, String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|e| e.to_string())?;
     let filter = TaskFilter {
         status,
@@ -367,6 +407,7 @@ pub fn indexer_query_tasks(
 #[tauri::command]
 pub fn indexer_update_task(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     task_id: String,
     status: Option<String>,
     due_at: Option<String>,
@@ -382,7 +423,7 @@ pub fn indexer_update_task(
     if status.is_none() && due_at.is_none() {
         return Err("task update requires a status and/or due-date patch".to_string());
     }
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|e| e.to_string())?;
     let task = task_by_id(&cache, &task_id)
         .map_err(|e| e.to_string())?
@@ -429,9 +470,10 @@ pub fn indexer_update_task(
 #[tauri::command]
 pub fn indexer_sync_note_tasks(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     note_path: String,
 ) -> Result<(), String> {
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|e| e.to_string())?;
     let relative = RelativeVaultPath::parse(&note_path).map_err(|e| e.to_string())?;
     let document =
@@ -445,12 +487,21 @@ pub fn indexer_sync_note_tasks(
     .map_err(|e| e.to_string())
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardSnapshot {
+    source_path: String,
+    content_hash: String,
+    columns: Vec<scriptor_indexer::KanbanColumn>,
+}
+
 #[tauri::command]
 pub fn indexer_kanban_board(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     note_path: String,
-) -> Result<Option<scriptor_indexer::KanbanBoard>, String> {
-    let session = active_session(&state)?;
+) -> Result<Option<BoardSnapshot>, String> {
+    let session = index_session(&state, &expected_vault_id)?;
     let relative = RelativeVaultPath::parse(&note_path).map_err(|e| e.to_string())?;
     let document =
         read_note(&session.descriptor.id, &session.root, &relative).map_err(|e| e.to_string())?;
@@ -458,13 +509,19 @@ pub fn indexer_kanban_board(
     if let Some(board) = board.as_ref() {
         scriptor_indexer::validate_board(board).map_err(|e| e.to_string())?;
     }
-    Ok(board)
+    Ok(board.map(|board| BoardSnapshot {
+        source_path: board.source_path,
+        content_hash: document.metadata.content_hash,
+        columns: board.columns,
+    }))
 }
 
 #[tauri::command]
 pub fn indexer_kanban_move_card(
     state: tauri::State<AppState>,
+    expected_vault_id: String,
     note_path: String,
+    expected_content_hash: String,
     line: usize,
     to_column: String,
     new_status: String,
@@ -480,7 +537,7 @@ pub fn indexer_kanban_move_card(
         }
     };
 
-    let session = active_session(&state)?;
+    let session = index_session(&state, &expected_vault_id)?;
     let cache = open_cache_for_session(&session).map_err(|e| e.to_string())?;
     let relative = RelativeVaultPath::parse(&note_path).map_err(|e| e.to_string())?;
     let document =
@@ -491,6 +548,10 @@ pub fn indexer_kanban_move_card(
         &note_path,
         &document.markdown,
     )?;
+    // A reindex can make the cache current while the displayed line is stale.
+    if document.metadata.content_hash != expected_content_hash {
+        return Err("Board changed. Refresh before moving a card.".to_string());
+    }
     let new_markdown = move_card_in_markdown(&document.markdown, line, &to_column, status_char)
         .map_err(|e| e.to_string())?;
 
@@ -525,4 +586,20 @@ fn ensure_note_matches_index_hash(
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod board_tests {
+    #[test]
+    fn board_snapshot_exposes_the_reviewed_path_and_revision() {
+        let board = super::BoardSnapshot {
+            source_path: "Sprint.md".into(),
+            content_hash: "revision".into(),
+            columns: vec![],
+        };
+        assert_eq!(
+            serde_json::to_value(board).unwrap(),
+            serde_json::json!({"sourcePath": "Sprint.md", "contentHash": "revision", "columns": []})
+        );
+    }
 }

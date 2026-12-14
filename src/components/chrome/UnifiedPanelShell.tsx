@@ -1,3 +1,4 @@
+import { handleTablistKeys } from '../../lib/tablistKeys'
 import {
   memo,
   useCallback,
@@ -5,7 +6,6 @@ import {
   useId,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -153,22 +153,6 @@ function UnifiedPanelShellImpl({
     initialFocusKey,
   })
 
-  const handleTabKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (!tabs || !onTabChange) return
-    const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    if (direction === 0 && event.key !== 'Home' && event.key !== 'End') return
-    event.preventDefault()
-    const nextIndex = event.key === 'Home'
-      ? 0
-      : event.key === 'End'
-        ? tabs.length - 1
-        : (index + direction + tabs.length) % tabs.length
-    onTabChange(tabs[nextIndex].id)
-    shellRef.current
-      ?.querySelector<HTMLButtonElement>(`#${CSS.escape(`${titleId}-tab-${tabs[nextIndex].id}`)}`)
-      ?.focus()
-  }, [onTabChange, tabs, titleId])
-
   return (
     <div
       className={embedded ? 'workspace-embedded-panel' : docked ? 'dock-backdrop' : 'modal-backdrop'}
@@ -210,8 +194,8 @@ function UnifiedPanelShellImpl({
         </header>
 
         {tabs && tabs.length > 0 && activeTab && onTabChange ? (
-          <div className="unified-panel-tabs" role="tablist" aria-label={`${title} sections`}>
-            {tabs.map((tab, index) => {
+          <div className="unified-panel-tabs" role="tablist" onKeyDown={handleTablistKeys} aria-label={`${title} sections`}>
+            {tabs.map((tab) => {
               const selected = activeTab === tab.id
               const tabId = `${titleId}-tab-${tab.id}`
               const panelId = `${titleId}-panel-${tab.id}`
@@ -227,7 +211,6 @@ function UnifiedPanelShellImpl({
                   className={selected ? 'active' : undefined}
                   data-help-topic={tab.helpTopic ?? helpTopic}
                   onClick={() => onTabChange(tab.id)}
-                  onKeyDown={(event) => handleTabKeyDown(event, index)}
                 >
                   {tab.label}
                 </button>

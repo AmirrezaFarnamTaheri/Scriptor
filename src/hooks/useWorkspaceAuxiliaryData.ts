@@ -65,17 +65,17 @@ export function useWorkspaceAuxiliaryData({
   const refreshBibliography = useCallback(async () => {
     if (!indexKey) return
     try {
-      const entries = await indexerListBibliography()
+      const entries = await indexerListBibliography(vaultKey)
       setBibliographyState({ key: indexKey, value: entries })
     } catch {
       setBibliographyState({ key: indexKey, value: [] })
     }
-  }, [indexKey])
+  }, [indexKey, vaultKey])
 
   useEffect(() => {
     let cancelled = false
     if (!indexKey) return
-    void indexerListBibliography()
+    void indexerListBibliography(vaultKey)
       .then((entries) => {
         if (!cancelled) setBibliographyState({ key: indexKey, value: entries })
       })
@@ -85,12 +85,12 @@ export function useWorkspaceAuxiliaryData({
     return () => {
       cancelled = true
     }
-  }, [indexKey])
+  }, [indexKey, vaultKey])
 
   useEffect(() => {
     if (!indexKey) return
     let cancelled = false
-    void indexerListTags()
+    void indexerListTags(vaultKey)
       .then((entries) => {
         if (!cancelled) {
           setTagsState({ key: indexKey, value: entries.map((entry) => entry.tag) })
@@ -102,13 +102,13 @@ export function useWorkspaceAuxiliaryData({
     return () => {
       cancelled = true
     }
-  }, [indexKey])
+  }, [indexKey, vaultKey])
 
   useEffect(() => {
     if (!vaultKey) return
     let cancelled = false
     const requestKey = `${vaultKey}:${activePath ?? ''}`
-    void vaultListRecentNotes(16)
+    void vaultListRecentNotes(16, vaultKey)
       .then((entries) => {
         if (!cancelled) {
           setRecentState({

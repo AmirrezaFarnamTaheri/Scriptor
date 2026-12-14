@@ -92,7 +92,7 @@ const TagTree = memo(function TagTree({
 
 interface TagBrowserPanelProps {
   embedded?: boolean
-  vaultOpen: boolean
+  vaultId: string | null
   onClose: () => void
   onInsertTag: (tag: string) => void
   onOpenNote: (path: string) => void
@@ -101,13 +101,13 @@ interface TagBrowserPanelProps {
 
 export const TagBrowserPanel = memo(function TagBrowserPanel({
   embedded = false,
-  vaultOpen,
+  vaultId,
   onClose,
   onInsertTag,
   onOpenNote,
   onRenameTag,
 }: TagBrowserPanelProps) {
-  const canBrowse = vaultOpen && isNativeBridgeAvailable()
+  const canBrowse = !!vaultId && isNativeBridgeAvailable()
   const [tags, setTags] = useState<TagSummary[]>([])
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [taggedNotes, setTaggedNotes] = useState<TaggedNote[]>([])
@@ -124,12 +124,12 @@ export const TagBrowserPanel = memo(function TagBrowserPanel({
   }, [canBrowse, loadStatus])
 
   useEffect(() => {
-    if (!canBrowse) return
+    if (!canBrowse || !vaultId) return
 
     let cancelled = false
     void (async () => {
       try {
-        const summaries = await indexerListTags()
+        const summaries = await indexerListTags(vaultId)
         if (cancelled) return
         setTags(summaries)
         setLoadStatus(summaries.length === 0 ? 'No tags indexed yet.' : `${summaries.length} ${summaries.length === 1 ? 'tag' : 'tags'}`)
@@ -143,15 +143,15 @@ export const TagBrowserPanel = memo(function TagBrowserPanel({
     return () => {
       cancelled = true
     }
-  }, [canBrowse])
+  }, [canBrowse, vaultId])
 
   useEffect(() => {
-    if (!canBrowse || !selectedTag) return
+    if (!canBrowse || !vaultId || !selectedTag) return
 
     let cancelled = false
     void (async () => {
       try {
-        const notes = await indexerNotesForTag(selectedTag)
+        const notes = await indexerNotesForTag(selectedTag, vaultId)
         if (!cancelled) setTaggedNotes(notes)
       } catch {
         if (!cancelled) setTaggedNotes([])
@@ -161,7 +161,7 @@ export const TagBrowserPanel = memo(function TagBrowserPanel({
     return () => {
       cancelled = true
     }
-  }, [canBrowse, selectedTag])
+  }, [canBrowse, selectedTag, vaultId])
 
   const visibleTaggedNotes = selectedTag ? taggedNotes : []
   const tagTree = useMemo(() => buildTagTree(tags), [tags])

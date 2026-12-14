@@ -9,10 +9,10 @@ export function vaultLoadConfig(expectedVaultId?: string | null) {
   return withStableVaultSessionRead(() => loadVaultConfigUncoordinated(expectedVaultId))
 }
 
-export function vaultLoadSnippets() {
-  return withStableVaultSessionRead(loadVaultSnippetsUncoordinated)
+export function vaultLoadSnippets(expectedVaultId: string) {
+  return withStableVaultSessionRead(() => loadVaultSnippetsUncoordinated(expectedVaultId))
 }
 
-export function indexerListNoteSummaries() {
-  return withStableVaultSessionRead(listNoteSummariesUncoordinated)
+export function indexerListNoteSummaries(expectedVaultId: string) {
+  return withStableVaultSessionRead(() => listNoteSummariesUncoordinated(expectedVaultId))
 }

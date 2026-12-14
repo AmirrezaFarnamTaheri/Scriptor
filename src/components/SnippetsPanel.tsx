@@ -37,9 +37,9 @@ export const SnippetsPanel = memo(function SnippetsPanel({ vaultOpen, vaultId, o
   useFocusTrap(dialogRef, { active: true })
 
   useEffect(() => {
-    if (!vaultOpen) return
+    if (!vaultOpen || !vaultId) return
     let active = true
-    void vaultLoadSnippets()
+    void vaultLoadSnippets(vaultId)
       .then((loaded) => {
         if (!active) return
         setSnippets(loaded)

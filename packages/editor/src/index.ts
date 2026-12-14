@@ -73,7 +73,7 @@ export {
   removeListMarkers,
 } from './gfm-commands.ts'
 export { autoPairExtension } from './auto-pair.ts'
-export { htmlToMarkdown, pasteHandlerExtension, setPasteImageHandler } from './paste-handler.ts'
+export { htmlToMarkdown, pasteHandlerExtension } from './paste-handler.ts'
 export type { SaveImageFromClipboard } from './paste-handler.ts'
 export { MERMAID_SNIPPETS, MATH_SNIPPETS } from './snippet-catalogs.ts'
 export { typewriterExtension } from './typewriter.ts'

@@ -749,7 +749,7 @@ function App() {
   }, [cancelExport])
 
   const { handleCloseCommandPalette, handleSearchNotes, handleOpenNoteFromPalette } =
-    usePaletteNoteNavigation(Boolean(workspace.vault), openNote, setCommandPaletteOpen)
+    usePaletteNoteNavigation(workspace.vault?.id, openNote, setCommandPaletteOpen)
 
   const handleCloseQuickCapture = useCallback(() => setQuickCaptureOpen(false), [setQuickCaptureOpen])
   const handleClosePortal = useCallback(() => setPortalOpen(false), [setPortalOpen])

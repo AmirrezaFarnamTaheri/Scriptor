@@ -60,7 +60,7 @@ export function CaptureReviewerPanel({vaultOpen,vaultId,onClose,onSaved,embedded
       setSavedCapture({vaultId,path,sourceId})
       setStatus(`Saved reviewed capture to ${path}; updating search index…`)
       setSource('')
-      await indexerApplyFilesystemChanges([path])
+      await indexerApplyFilesystemChanges([path], vaultId)
       if(request===generation.current){setStatus(`Saved and indexed reviewed capture at ${path}.`);onSaved?.(path)}
     } catch(failure) {
       if(request===generation.current){

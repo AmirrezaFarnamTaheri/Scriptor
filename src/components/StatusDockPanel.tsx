@@ -1,9 +1,9 @@
+import { handleTablistKeys } from '../lib/tablistKeys'
 import { memo, useState, type ReactNode } from 'react'
 
 import { useI18n } from '../lib/i18n'
 import type { ActivityEntry } from '../hooks/useActivityLog'
 import type { ExportJobOutput, ExportJobRecord, SearchHit } from '../types/vault'
-import { useTablistKeys } from '../hooks/useTablistKeys'
 import { searchSnippetParts } from '../lib/searchSnippet'
 
 export type StatusDockTab = 'problems' | 'output' | 'search' | 'jobs'
@@ -29,7 +29,6 @@ interface StatusDockPanelProps {
   onCancelExport: () => void
 }
 
-const DOCK_TABS: readonly string[] = ['problems', 'output', 'search', 'jobs']
 
 function StatusDockPanelImpl({
   activeTab,
@@ -55,7 +54,6 @@ function StatusDockPanelImpl({
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null)
   const runningJob = exportHistory.find((job) => job.status === 'running')
   const liveExportOutput = runningJob?.live_stderr ?? ''
-  const handleTablistKeys = useTablistKeys(DOCK_TABS, activeTab, (id) => onTabChange(id as StatusDockTab))
 
   return (
     <>

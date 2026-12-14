@@ -58,8 +58,8 @@ use commands::google_calendar::{
     google_calendar_list_calendars, google_calendar_list_events, google_calendar_list_task_lists,
     google_calendar_list_tasks, google_calendar_start_auth, google_calendar_update_task,
     google_gmail_disconnect, google_gmail_get_authed_email, google_gmail_get_message,
-    google_gmail_list_messages, google_gmail_list_messages_page, google_gmail_modify_message,
-    google_gmail_send_message, google_gmail_start_auth, google_gmail_trash_message,
+    google_gmail_list_messages_page, google_gmail_modify_message, google_gmail_send_message,
+    google_gmail_start_auth, google_gmail_trash_message,
 };
 use commands::google_calendar::{google_planner_write_event, google_planner_write_task};
 use commands::health_repair::{
@@ -352,7 +352,6 @@ pub fn run() {
             google_gmail_start_auth,
             google_gmail_disconnect,
             google_gmail_get_authed_email,
-            google_gmail_list_messages,
             google_gmail_list_messages_page,
             google_gmail_get_message,
             google_gmail_modify_message,

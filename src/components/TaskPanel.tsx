@@ -265,7 +265,7 @@ function groupVaultTasks(rows: TaskRow[]): VaultTaskNote[] {
 export interface TaskPanelProps {
   embedded?: boolean
   vaultOpen: boolean
-  vaultId?: string | null
+  vaultId: string
   onClose: () => void
   onOpenNote: (path: string) => void
   runSourceNoteMutation?: RunSourceNoteMutation
@@ -283,7 +283,7 @@ export const TaskPanel = memo(function TaskPanel({
   calendarConfig,
 }: TaskPanelProps) {
   const { t } = useI18n()
-  const store = useTaskStore(runSourceNoteMutation)
+  const store = useTaskStore(vaultId, runSourceNoteMutation)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [pushingVaultTasks, setPushingVaultTasks] = useState(false)
   const [vaultSyncSummary, setVaultSyncSummary] = useState<string | null>(null)
@@ -310,7 +310,7 @@ export const TaskPanel = memo(function TaskPanel({
     void (async () => {
       const rows: TaskRow[] = []
       while (!cancelled && rows.length < MAX_LOADED_TASKS) {
-        const page = await indexerQueryTasks({}, ALL_TASKS_PAGE_SIZE, rows.length)
+        const page = await indexerQueryTasks(vaultId, {}, ALL_TASKS_PAGE_SIZE, rows.length)
         if (cancelled) return
         rows.push(...page)
         if (page.length < ALL_TASKS_PAGE_SIZE) {
@@ -321,7 +321,7 @@ export const TaskPanel = memo(function TaskPanel({
       }
       if (cancelled) return
       // An incomplete snapshot must never be used to complete remote tasks.
-      const more = await indexerQueryTasks({}, 1, rows.length)
+      const more = await indexerQueryTasks(vaultId, {}, 1, rows.length)
       if (cancelled) return
       setAllVaultTasks(rows)
       setVaultTasksComplete(more.length === 0)

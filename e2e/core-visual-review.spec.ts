@@ -300,3 +300,28 @@ test('Search results emphasize literal match without interpreting neighboring HT
   await captureCore(page, 'visual-core-search-literal-markup-highlighted.png',
     dock.locator('.dock-list > li').first())
 })
+
+test('a failed publication refresh retires the previous plan and exposes recovery', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('e2e:research', '1')
+    sessionStorage.setItem('e2e:publishing-audit', '1')
+  })
+  await openPanel(page, 'Publishing studio')
+  const studio = page.getByRole('region', { name: 'Publishing studio', exact: true })
+  const folder = studio.getByLabel('Local site folder', { exact: true })
+  const review = studio.getByRole('button', { name: 'Review publication plan', exact: true })
+  const build = studio.getByRole('button', { name: 'Build local site', exact: true })
+  await folder.fill('C:/reviewed-site')
+  await review.click()
+  await expect(build).toBeVisible()
+  await page.evaluate(() => sessionStorage.setItem('e2e:plan-failed', '1'))
+  await review.click()
+  await expect(studio.getByRole('alert')).toContainText('Publication plan unavailable')
+  await expect(build).toHaveCount(0, { timeout: 3000 })
+  await page.evaluate(() => sessionStorage.removeItem('e2e:plan-failed'))
+  await review.click()
+  await expect(build).toBeVisible()
+  await folder.fill('C:/other')
+  await folder.fill('C:/reviewed-site')
+  await expect(build).toHaveCount(0)
+})

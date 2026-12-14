@@ -67,14 +67,14 @@ export async function vaultSaveNote(
   })
 }
 
-export async function vaultListRecentNotes(limit = 20): Promise<RecentNoteEntry[]> {
+export async function vaultListRecentNotes(limit: number, expectedVaultId: string): Promise<RecentNoteEntry[]> {
   requireNative()
-  return invoke<RecentNoteEntry[]>('vault_list_recent_notes', { limit })
+  return invoke<RecentNoteEntry[]>('vault_list_recent_notes', { expectedVaultId, limit })
 }
 
-export async function vaultRecordRecentNote(path: string): Promise<RecentNoteEntry[]> {
+export async function vaultRecordRecentNote(path: string, expectedVaultId: string): Promise<RecentNoteEntry[]> {
   requireNative()
-  return invoke<RecentNoteEntry[]>('vault_record_recent_note', { path })
+  return invoke<RecentNoteEntry[]>('vault_record_recent_note', { expectedVaultId, path })
 }
 
 export async function vaultDeleteNote(
@@ -232,9 +232,9 @@ export async function vaultHealth(): Promise<VaultHealthReport> {
   return parseVaultHealthReport(payload)
 }
 
-export async function vaultHealthDiagnostics(): Promise<VaultHealthDiagnostics> {
+export async function vaultHealthDiagnostics(expectedVaultId: string): Promise<VaultHealthDiagnostics> {
   requireNative()
-  const payload = await invoke<string>('indexer_health_diagnostics')
+  const payload = await invoke<string>('indexer_health_diagnostics', { expectedVaultId })
   return parseVaultHealthDiagnostics(payload)
 }
 
@@ -244,9 +244,9 @@ export async function vaultLintFix(vaultId: string): Promise<LintApplyOutput> {
   return invoke<LintApplyOutput>('vault_lint_fix', { authorizationToken })
 }
 
-export async function vaultLoadSnippets(): Promise<VaultSnippet[]> {
+export async function vaultLoadSnippets(expectedVaultId: string): Promise<VaultSnippet[]> {
   requireNative()
-  return invoke<VaultSnippet[]>('vault_load_snippets')
+  return invoke<VaultSnippet[]>('vault_load_snippets', { expectedVaultId })
 }
 
 export async function vaultListViewNotes(filterJson: string, expectedVaultId?: string | null): Promise<ViewNoteHit[]> {

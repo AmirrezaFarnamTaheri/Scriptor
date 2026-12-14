@@ -67,7 +67,7 @@ test('restore lifecycle freezes persistence before replacement and refreshes der
   const startEvent = useVaultBackup.indexOf("dispatchVaultLifecycleEvent('scriptor:vault-restore-starting'")
   const nativeRestore = useVaultBackup.indexOf('await vaultRestoreBackup(', startEvent)
   const filesRestored = useVaultBackup.indexOf("dispatchVaultLifecycleEvent('scriptor:vault-files-restored'", nativeRestore)
-  const rebuild = useVaultBackup.indexOf('await indexerRebuild()', filesRestored)
+  const rebuild = useVaultBackup.indexOf('await indexerRebuild(requestedVault)', filesRestored)
   const finished = useVaultBackup.indexOf("dispatchVaultLifecycleEvent('scriptor:vault-restored'", rebuild)
   assert.ok(startEvent !== -1 && nativeRestore > startEvent && filesRestored > nativeRestore && rebuild > filesRestored && finished > rebuild)
 

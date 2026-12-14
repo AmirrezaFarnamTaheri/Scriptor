@@ -22,6 +22,7 @@ import type { ActivityEntry } from './useActivityLog'
 type WorkspaceStatus = 'idle' | 'opening' | 'indexing' | 'ready' | 'error'
 
 interface UseWorkspaceDiagnosticsOptions {
+  openedVaultId: MutableRefObject<string | null>
   vault: VaultDescriptor | null
   setStatus: (status: WorkspaceStatus) => void
   setError: (message: string | null) => void
@@ -34,6 +35,7 @@ interface UseWorkspaceDiagnosticsOptions {
 }
 
 export function useWorkspaceDiagnostics({
+  openedVaultId,
   vault,
   setStatus,
   setError,
@@ -50,6 +52,7 @@ export function useWorkspaceDiagnostics({
   const [lastRebuildMs, setLastRebuildMs] = useState<number | null>(null)
   const [backlinks, setBacklinks] = useState<BacklinkHit[]>([])
   const [graph, setGraph] = useState<GraphQueryOutput | null>(null)
+  const [healthGuard] = useState(() => new OperationGuard())
   const [backlinkGuard] = useState(() => new OperationGuard())
   const [graphGuard] = useState(() => new OperationGuard())
   useEffect(() => () => {
@@ -58,6 +61,7 @@ export function useWorkspaceDiagnostics({
   }, [vault?.id, backlinkGuard, graphGuard])
 
   const refreshHealth = useCallback(async (vaultOverride?: VaultDescriptor | null) => {
+    const ticket = healthGuard.issue()
     const activeVault = vaultOverride ?? vault
     if (!activeVault) {
       setHealth(null)
@@ -65,24 +69,27 @@ export function useWorkspaceDiagnostics({
       return
     }
     try {
-      const diagnostics = await vaultHealthDiagnostics()
+      const diagnostics = await vaultHealthDiagnostics(activeVault.id)
+      if (!healthGuard.isCurrent(ticket) || openedVaultId.current !== activeVault.id) return
       setHealth(diagnostics.summary)
       setHealthDiagnostics(diagnostics)
     } catch {
+      if (!healthGuard.isCurrent(ticket) || openedVaultId.current !== activeVault.id) return
       setHealth(null)
       setHealthDiagnostics(null)
     }
-  }, [vault])
+  }, [vault, healthGuard, openedVaultId])
 
-  const loadBacklinks = useCallback(async (path: string) => {
+  const loadBacklinks = useCallback(async (path: string, owner = vault?.id) => {
+    if (!owner) return
     const ticket = backlinkGuard.issue()
     try {
-      const hits = await indexerBacklinks(path)
+      const hits = await indexerBacklinks(path, owner)
       if (backlinkGuard.isCurrent(ticket) && activePathRef.current === path) setBacklinks(hits)
     } catch {
       if (backlinkGuard.isCurrent(ticket) && activePathRef.current === path) setBacklinks([])
     }
-  }, [activePathRef, backlinkGuard])
+  }, [activePathRef, backlinkGuard, vault?.id])
 
   const graphVaultId = vault?.id
   const loadGraph = useCallback(
@@ -110,7 +117,9 @@ export function useWorkspaceDiagnostics({
     setError(null)
     const started = performance.now()
     try {
-      const summary = await indexerRebuild()
+      const summary = await indexerRebuild(vault.id)
+      if (openedVaultId.current !== vault.id) return
+      healthGuard.invalidate()
       setLastRebuildMs(Math.round(performance.now() - started))
       setRebuild(summary)
       setHealth(summary.health)
@@ -121,29 +130,33 @@ export function useWorkspaceDiagnostics({
         `${summary.indexed_notes + summary.skipped_notes} notes processed`,
       )
     } catch (caught) {
+      if (openedVaultId.current !== vault.id) return
       const message = caught instanceof Error ? caught.message : String(caught)
       setError(message)
       logActivity('error', 'Index rebuild failed', message)
     } finally {
-      setStatus('ready')
+      if (openedVaultId.current === vault.id) setStatus('ready')
     }
-  }, [logActivity, refreshVaultEntries, setError, setStatus, vault])
+  }, [logActivity, refreshVaultEntries, setError, setStatus, vault, openedVaultId, healthGuard])
 
   const applyFilesystemChanges = useCallback(
     async (paths: string[]) => {
       const unique = [...new Set(paths.filter(Boolean))]
-      if (unique.length === 0) {
+      if (!vault || openedVaultId.current !== vault.id || unique.length === 0) {
         return
       }
 
       try {
-        const summary = await indexerApplyFilesystemChanges(unique)
+        const summary = await indexerApplyFilesystemChanges(unique, vault.id)
+        if (openedVaultId.current !== vault.id) return
         const knownPaths = new Set(entriesRef.current.map((entry) => entry.path))
         const needsScan = summary.removed > 0 || unique.some((path) => !knownPaths.has(path))
         if (needsScan) {
           await refreshVaultEntries()
         }
+        if (openedVaultId.current !== vault.id) return
         await refreshHealth()
+        if (openedVaultId.current !== vault.id) return
         if (summary.updated > 0 || summary.removed > 0) {
           const active = activePathRef.current
           if (active && unique.includes(active)) {
@@ -155,12 +168,14 @@ export function useWorkspaceDiagnostics({
           }
         }
       } catch {
-        await refreshVaultEntries()
+        if (openedVaultId.current === vault.id) await refreshVaultEntries()
       }
     },
     [
       activePathRef,
       entriesRef,
+      openedVaultId,
+      vault,
       loadBacklinks,
       loadGraph,
       refreshHealth,

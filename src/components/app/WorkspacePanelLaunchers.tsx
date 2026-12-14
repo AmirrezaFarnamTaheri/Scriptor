@@ -242,11 +242,13 @@ function WorkspacePanelLaunchersImpl({
       {kanbanOpen && nativeReady && workspace.vault && workspace.activePath ? (
         <ErrorBoundary
           name="kanban-panel"
-          resetKeys={[workspace.activePath]}
+          resetKeys={[workspace.vault.id, workspace.activePath]}
           fallback={<PanelErrorFallback title="Kanban" onDismiss={onCloseKanban} />}
         >
           <Suspense fallback={<PanelFallback />}>
             <KanbanPanel
+              key={workspace.vault.id}
+              vaultId={workspace.vault.id}
               notePath={workspace.activePath}
               onClose={onCloseKanban}
               onCreateBoard={onCreateKanbanBoard}
@@ -278,7 +280,7 @@ function WorkspacePanelLaunchersImpl({
                 if(!path.endsWith('.bib')||bytes.byteLength>8*1024*1024)throw new Error('Choose a .bib destination and content within the 8 MiB limit.')
                 await vaultSaveAsset(path,Array.from(bytes),true,vaultId)
                 if(currentVaultId.current!==vaultId)return
-                await indexerApplyFilesystemChanges([path])
+                await indexerApplyFilesystemChanges([path], vaultId)
                 if(currentVaultId.current!==vaultId)return
                 showToast?.(`Bibliography saved to ${path}`);refreshBibliography?.()
               }:undefined}

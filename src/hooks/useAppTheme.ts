@@ -84,26 +84,45 @@ function storageSet(key: string, value: string) {
   }
 }
 
+function validThemes(parsed: unknown[]): CustomColorPalette[] {
+  return parsed.filter((candidate): candidate is CustomColorPalette => {
+    if (!candidate || typeof candidate !== 'object') return false
+    const palette = candidate as Partial<CustomColorPalette>
+    const colors = palette.colors
+    return typeof palette.id === 'string' && palette.id.startsWith('custom-') &&
+      typeof palette.name === 'string' &&
+      (palette.category === 'light' || palette.category === 'dark' || palette.category === 'contrast') &&
+      !!colors && typeof colors.bg === 'string' && typeof colors.surface === 'string' &&
+      typeof colors.primary === 'string' && typeof colors.amber === 'string' &&
+      typeof colors.ink === 'string' && typeof colors.border === 'string'
+  })
+}
+
 export function readStoredCustomThemes(): CustomColorPalette[] {
-  if (typeof window === 'undefined') return []
   try {
-    const raw = window.localStorage.getItem(CUSTOM_THEMES_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((candidate): candidate is CustomColorPalette => {
-      if (!candidate || typeof candidate !== 'object') return false
-      const palette = candidate as Partial<CustomColorPalette>
-      const colors = palette.colors
-      return typeof palette.id === 'string' && palette.id.startsWith('custom-') &&
-        typeof palette.name === 'string' &&
-        (palette.category === 'light' || palette.category === 'dark' || palette.category === 'contrast') &&
-        !!colors && typeof colors.bg === 'string' && typeof colors.surface === 'string' &&
-        typeof colors.primary === 'string' && typeof colors.amber === 'string' &&
-        typeof colors.ink === 'string' && typeof colors.border === 'string'
-    })
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(CUSTOM_THEMES_KEY) ?? '[]')
+    return Array.isArray(parsed) ? validThemes(parsed) : []
   } catch {
     return []
   }
+}
+
+/** A forgiving display fallback must never become the input to a destructive write. */
+export function updateCustomThemes(
+  id: string, previous: CustomColorPalette | undefined, replacement?: CustomColorPalette,
+): CustomColorPalette[] {
+  const raw: unknown = JSON.parse(window.localStorage.getItem(CUSTOM_THEMES_KEY) ?? '[]')
+  if (!Array.isArray(raw)) throw new Error('Invalid palette collection')
+  const themes = validThemes(raw)
+  if (themes.length !== raw.length || new Set(themes.map(theme => theme.id)).size !== themes.length) {
+    throw new Error('Invalid or duplicate palettes')
+  }
+  const current = themes.find(theme => theme.id === id)
+  if (JSON.stringify(current) !== JSON.stringify(previous)) throw new Error('Palette changed in another window')
+  const next = themes.filter(theme => theme.id !== id)
+  if (replacement) next.push(replacement)
+  window.localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(next))
+  return next
 }
 
 function customThemeById(id: AppTheme): CustomColorPalette | undefined {
