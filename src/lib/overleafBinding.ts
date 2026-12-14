@@ -1,3 +1,4 @@
+import { autoSyncPreferenceKey } from './autoSyncPreference.ts'
 import { overleafFilePath, overleafProjectId } from './overleaf.ts'
 
 export interface OverleafBinding { projectId: string; remotePath: string }
@@ -30,4 +31,13 @@ export function saveOverleafBinding(storage: Pick<Storage, 'setItem'>, key: stri
 }
 export function forgetOverleafBinding(storage: Pick<Storage, 'removeItem'>, key: string): void {
   storage.removeItem(key)
+}
+
+/** The saved link owns background transfers even while the dialog previews another target. */
+export function linkedOverleafScope(vaultId: string, path: string) {
+  try {
+    const binding = readOverleafBinding(localStorage, overleafBindingKey(vaultId, path))
+    if (!binding) return null
+    return { ...binding, key: autoSyncPreferenceKey('overleaf', vaultId, binding.projectId, binding.remotePath, path) }
+  } catch { return null }
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changing the project in Overleaf Free now keeps the saved Git link visible when it is syncing. Stop that watch before importing a draft to prevent sharing it with the wrong project.
+
 - The Overleaf panel can open the free live editor, copy saved source and bring pasted changes back as an unsaved draft. Automatic file sync still requires Git access.
 
 - Portal snippets, sticky notes, tasks and scratchpad drafts now use separate local caches for each vault. Creating a note preserves edits made while the note was being saved.

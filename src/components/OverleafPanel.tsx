@@ -10,7 +10,7 @@ import { writeClipboardText } from '../lib/clipboardText'
 import { SOURCE_FILE_LIMIT, type SourceDocument } from '../lib/sourceFile'
 import { projectRevision, type OverleafSnapshot, overleafProjectId, overleafFilePath } from '../lib/overleaf'
 import { autoSyncPreferenceKey, browserAutoSyncEnabled, writeAutoSyncEnabled, decideAutoSync } from '../lib/autoSyncPreference'
-import { overleafBindingKey, readOverleafBinding, saveOverleafBinding, forgetOverleafBinding } from '../lib/overleafBinding'
+import { linkedOverleafScope, overleafBindingKey, readOverleafBinding, saveOverleafBinding, forgetOverleafBinding } from '../lib/overleafBinding'
 import type { VaultSwitchDetail } from '../lib/vaultSwitchGuard'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
@@ -74,6 +74,12 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
   const applied = useRef(onApplied)
   useEffect(() => { applied.current = onApplied }, [onApplied])
   const autoEnabled = Boolean(autoTarget && (autoChoice?.key === autoTarget.key ? autoChoice.enabled : browserAutoSyncEnabled(autoTarget.key)))
+  const activeSavedWatch = () => {
+    const saved = linkedOverleafScope(document.vault_id, document.path)
+    return saved && browserAutoSyncEnabled(saved.key) ? saved : null
+  }
+  const savedWatch = activeSavedWatch()
+  const draftBlocked = autoEnabled || Boolean(savedWatch)
   const [refreshGeneration, setRefreshGeneration] = useState(0)
   const autoEnabledRef = useRef(autoEnabled)
   useEffect(() => { autoEnabledRef.current = autoEnabled }, [autoEnabled])
@@ -250,9 +256,19 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
       <label>Paste the complete Overleaf source<textarea value={pasted} disabled={busy} spellCheck={false}
         onChange={event => setPasted(event.target.value)} /></label>
       {invalidPaste && <p role="alert">Use plain text without null characters, up to 2 MiB.</p>}
-      {autoEnabled && <p>Turn off Git auto-sync before importing a draft.</p>}
-      <button type="button" disabled={busy || autoEnabled || invalidPaste || !pasted.trim()}
-        onClick={() => onDraft(pasted)}>Review in local editor</button>
+      {draftBlocked && <p>Turn off auto-sync for the linked file before importing a draft. Changing the project here does not disconnect the saved link.</p>}
+      {savedWatch && savedWatch.key !== autoTarget?.key && <button type="button" disabled={busy} onClick={() => {
+        try {
+          writeAutoSyncEnabled(localStorage, savedWatch.key, false)
+          setAutoChoice(choice => choice?.key === savedWatch.key ? null : choice)
+          setStatus('Auto-sync stopped for the saved link. Your pasted draft is unchanged.')
+        } catch { setError('Could not turn off auto-sync. Check local storage.') }
+      }}>Stop auto-sync for <bdi>{savedWatch.projectId}/{savedWatch.remotePath}</bdi></button>}
+      <button type="button" disabled={busy || draftBlocked || invalidPaste || !pasted.trim()}
+        onClick={() => {
+          if (activeSavedWatch()) { setError('The linked file is syncing. Turn off auto-sync before importing.'); return }
+          onDraft(pasted)
+        }}>Review in local editor</button>
     </details>
     <p>To sync saved files with Git, preview changes first. Concurrent edits need your review.</p>
     <details className="overleaf-requirements">

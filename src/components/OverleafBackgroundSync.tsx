@@ -4,8 +4,8 @@ import { useSyncMonitor } from '../hooks/useSyncMonitor'
 import { SyncMonitor } from './SyncMonitor'
 import { watchOverleafFile, overleafPush } from '../bridge/commands/overleaf'
 import { readReviewedSource, sourceFileSave } from '../bridge/commands/source_files'
-import { autoSyncPreferenceKey, decideAutoSync, browserAutoSyncEnabled } from '../lib/autoSyncPreference'
-import { overleafBindingKey, readOverleafBinding } from '../lib/overleafBinding'
+import { decideAutoSync, browserAutoSyncEnabled } from '../lib/autoSyncPreference'
+import { linkedOverleafScope } from '../lib/overleafBinding'
 import type { SourceDocument } from '../lib/sourceFile'
 
 import { projectRevision } from '../lib/overleaf'
@@ -29,14 +29,7 @@ export function OverleafBackgroundSync({ baseline, enabled, document, canTransfe
   useLayoutEffect(() => { currentDocument.current = document }, [document])
   const lastNotice = useRef('')
   const scope = useMemo(() => {
-    try {
-      const binding = readOverleafBinding(localStorage, overleafBindingKey(document.vault_id, document.path))
-      if (!binding) return null
-      return {
-        ...binding,
-        key: autoSyncPreferenceKey('overleaf', document.vault_id, binding.projectId, binding.remotePath, document.path),
-      }
-    } catch { return null }
+    return linkedOverleafScope(document.vault_id, document.path)
   }, [document.vault_id, document.path])
 
   const monitor = useSyncMonitor('Overleaf', scope?.key ?? '')
@@ -47,8 +40,9 @@ export function OverleafBackgroundSync({ baseline, enabled, document, canTransfe
     let live = true
     let reading = false
     let timer: ReturnType<typeof setTimeout> | null = null
-    const allowed = () => live && !window.document.hidden && callbacks.current.canTransfer()
+    const stillLinked = () => linkedOverleafScope(document.vault_id, document.path)?.key === scope.key
       && browserAutoSyncEnabled(scope.key)
+    const allowed = () => live && !window.document.hidden && callbacks.current.canTransfer() && stillLinked()
     const note = (message: string) => {
       if (live && lastNotice.current !== message) {
         lastNotice.current = message
@@ -56,10 +50,10 @@ export function OverleafBackgroundSync({ baseline, enabled, document, canTransfe
       }
     }
     const again = () => {
-      if (live && browserAutoSyncEnabled(scope.key)) schedule(() => { void tick() })
+      if (live && stillLinked()) schedule(() => { void tick() })
     }
     const tick = async () => {
-      if (!live || !browserAutoSyncEnabled(scope.key)) return
+      if (!live || !stillLinked()) return
       if (window.document.hidden || !callbacks.current.canTransfer()) { again(); return }
       try {
         reading = true
@@ -80,7 +74,7 @@ export function OverleafBackgroundSync({ baseline, enabled, document, canTransfe
           record('Imported changes from ' + projectRevision(remote))
           if (callbacks.current.canTransfer()) callbacks.current.onApplied(saved)
           else note('Overleaf updated the saved source while an editor draft was created. Your draft is preserved; review a reload before saving.')
-          if (callbacks.current.canTransfer()) note('Auto-sync imported a co-author update from Overleaf. Local save was checked for conflicts.')
+          if (callbacks.current.canTransfer()) note('Auto-sync imported a saved change from Overleaf. Local save was checked for conflicts.')
         } else if (direction === 'push' && remote.content !== null) {
           if (!allowed()) return
           await readReviewedSource(local)
