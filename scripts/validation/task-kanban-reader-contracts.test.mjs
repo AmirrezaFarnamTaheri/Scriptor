@@ -101,7 +101,7 @@ test('successful task and kanban mutations reconcile the active editor from disk
   assert.match(workspaceEditor, /const draftRevisionRef = useRef\(0\)/)
   assert.match(
     workspaceEditor,
-    /const doc = await vaultReadNote\(path\)[\s\S]{0,300}?activePathRef\.current !== path[\s\S]{0,300}?draftRevision !== draftRevisionRef\.current/,
+    /const doc = await vaultReadNote\(path, activeNote\.metadata\.vault_id\)[\s\S]{0,300}?activePathRef\.current !== path[\s\S]{0,300}?draftRevision !== draftRevisionRef\.current/,
   )
   assert.match(workspaceEditor, /draftRevisionRef\.current \+= 1\s+setDraftMarkdown\(markdown\)/)
 })

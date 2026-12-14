@@ -75,6 +75,7 @@ export interface WorkspaceEditorRefs {
 }
 
 interface UseWorkspaceEditorOptions {
+  openedVaultId: RefObject<string | null>
   editorRefs: WorkspaceEditorRefs
   setError: React.Dispatch<React.SetStateAction<string | null>>
   logActivity: (kind: ActivityEntry['kind'], message: string, detail?: string) => void
@@ -89,6 +90,7 @@ interface UseWorkspaceEditorOptions {
 
 /** Manages note tabs, navigation, drafts, conflict handling, and serialized saves. */
 export function useWorkspaceEditor({
+  openedVaultId,
   editorRefs,
   setError,
   logActivity,
@@ -400,7 +402,7 @@ export function useWorkspaceEditor({
         }
       }
 
-      const targetVaultId = docVaultsRef.current.get(path) ?? currentVaultId
+      const targetVaultId = openedVaultId.current ?? docVaultsRef.current.get(path) ?? currentVaultId
       if (targetVaultId) {
         const targetDocKey = `${targetVaultId}:${path}`
         const inFlight = inFlightSavesByDocRef.current.get(targetDocKey)
@@ -414,7 +416,7 @@ export function useWorkspaceEditor({
       setError(null)
       setExternalChangeConflict(null)
       saveOverwriteRef.current = false
-      const document = await vaultReadNote(path)
+      const document = await vaultReadNote(path, targetVaultId)
       if (!canApplyRead()) return false
       docVaultsRef.current.set(path, document.metadata.vault_id)
       setActivePath(path)
@@ -446,7 +448,7 @@ export function useWorkspaceEditor({
       }
       return true
     },
-    [activeNoteRef, activePathRef, draftMarkdownRef, hasPendingSave, loadBacklinks, setError],
+    [activeNoteRef, activePathRef, draftMarkdownRef, hasPendingSave, loadBacklinks, openedVaultId, setError],
   )
 
   const recordNoteHistory = useCallback((path: string) => {
@@ -573,7 +575,7 @@ export function useWorkspaceEditor({
     try {
       const path = activePathRef.current
       if (!path) return
-      const document = await vaultReadNote(path)
+      const document = await vaultReadNote(path, openedVaultId.current)
       draftRevisionRef.current += 1
       docVaultsRef.current.set(path, document.metadata.vault_id)
       savedHashesRef.current.set(path, document.metadata.content_hash)
@@ -600,7 +602,7 @@ export function useWorkspaceEditor({
     } finally {
       persistenceSuspendedRef.current = false
     }
-  }, [activeNoteRef, activePathRef, draftMarkdownRef, logActivity, setBacklinks])
+  }, [activeNoteRef, activePathRef, draftMarkdownRef, logActivity, openedVaultId, setBacklinks])
 
   const keepEditingAfterExternalChange = useCallback(() => {
     if (!externalChangeConflict || liveNoteOwnerRef.current) return
@@ -617,7 +619,7 @@ export function useWorkspaceEditor({
       if (activePath !== path || !activeNote || liveNoteOwnerRef.current) return
       const navigationGeneration = expected?.navigationGeneration ?? navigationGenerationRef.current
       const draftRevision = expected?.draftRevision ?? draftRevisionRef.current
-      const doc = await vaultReadNote(path)
+      const doc = await vaultReadNote(path, activeNote.metadata.vault_id)
       if (
         activePathRef.current !== path ||
         navigationGeneration !== navigationGenerationRef.current ||
@@ -645,7 +647,7 @@ export function useWorkspaceEditor({
     const navigationGeneration = navigationGenerationRef.current
     const draftRevision = draftRevisionRef.current
     try {
-      const disk = await vaultReadNote(path)
+      const disk = await vaultReadNote(path, note.metadata.vault_id)
       if (
         navigationGeneration !== navigationGenerationRef.current ||
         draftRevision !== draftRevisionRef.current ||
@@ -891,7 +893,7 @@ export function useWorkspaceEditor({
         if (isCurrent()) {
           if (isContentHashMismatchError(message)) {
             try {
-              const disk = await vaultReadNote(request.path)
+              const disk = await vaultReadNote(request.path, request.vaultId)
               if (!isCurrent()) return false
               setExternalChangeConflict({ path: request.path, loaded_hash: request.contentHash, disk_hash: disk.metadata.content_hash })
             } catch {

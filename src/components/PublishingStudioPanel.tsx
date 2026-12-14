@@ -61,7 +61,7 @@ export function PublishingStudioPanel({ vaultId, onClose, onOpenNote, runSourceN
     if (mounted.current) setReview({ requested, site: next })
   }
   async function read(path: string) {
-    const document = await vaultReadNote(path)
+    const document = await vaultReadNote(path, vaultId)
     if (document.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen Publishing Studio')
     return document
   }

@@ -108,7 +108,7 @@ export function DatabaseStudioPanel({ vaultOpen, vaultId, onClose, onOpenNote, e
       // Four in flight; cumulative content and returned rows both have fixed budgets.
       for (let offset = 0; offset < selected.length; offset += 4) {
         if (request !== generation.current || requestedViewRevision !== viewRevision.current) return
-        const batch = await Promise.allSettled(selected.slice(offset, offset + 4).map((hit) => vaultReadNote(hit.path)))
+        const batch: PromiseSettledResult<NoteDocument>[] = await Promise.allSettled(selected.slice(offset, offset + 4).map((hit) => vaultReadNote(hit.path, vaultId)))
         for (const result of batch) {
           examined += 1
           if (result.status === 'rejected') { skipped += 1; continue }
@@ -166,9 +166,9 @@ export function DatabaseStudioPanel({ vaultOpen, vaultId, onClose, onOpenNote, e
     const editViewRevision = viewRevision.current
     setBusy(true); setError(null)
     try {
-      const mutation=async()=>{if(editViewRevision!==viewRevision.current)throw new Error('The Database Studio view changed before editing. Reload notes.');const fresh=await vaultReadNote(row.note.metadata.path);if(request!==generation.current||editViewRevision!==viewRevision.current||fresh.metadata.vault_id!==vaultId)throw new Error('Vault or view changed before editing.');if(fresh.metadata.content_hash!==row.note.metadata.content_hash)throw new Error('Source note changed since this view was loaded. Reload the notes and review the cell before saving.');await vaultFrontmatterSet(row.note.metadata.path,key,formatScalarCell(value),row.note.metadata.content_hash,vaultId)}
+      const mutation=async()=>{if(editViewRevision!==viewRevision.current)throw new Error('The Database Studio view changed before editing. Reload notes.');const fresh=await vaultReadNote(row.note.metadata.path, vaultId);if(request!==generation.current||editViewRevision!==viewRevision.current||fresh.metadata.vault_id!==vaultId)throw new Error('Vault or view changed before editing.');if(fresh.metadata.content_hash!==row.note.metadata.content_hash)throw new Error('Source note changed since this view was loaded. Reload the notes and review the cell before saving.');await vaultFrontmatterSet(row.note.metadata.path,key,formatScalarCell(value),row.note.metadata.content_hash,vaultId)}
       if (!await runSourceNoteMutation(row.note.metadata.path, mutation)) throw new Error('The source editor could not save its draft.')
-      const note = await vaultReadNote(row.note.metadata.path)
+      const note = await vaultReadNote(row.note.metadata.path, vaultId)
       if (request !== generation.current || editViewRevision !== viewRevision.current || note.metadata.vault_id !== vaultId) return
       setRows((current) => current.map((item) => item.note.metadata.path === note.metadata.path ? { note, values: scalarFields(note.markdown) } : item))
       setStatus(`Saved ${key} in ${note.metadata.path}. Reload the view to reapply filters.`)

@@ -55,7 +55,7 @@ function harness({ native = false } = {}) {
     },
   })
   const refs = Object.fromEntries(['activePath', 'activeNote', 'draftMarkdown', 'isSaving', 'checkExternalChanges'].map((key) => [`${key}Ref`, { current: null }]))
-  const options = { editorRefs: refs, setError() {}, logActivity() {}, loadBacklinks: async () => {}, setBacklinks() {}, refreshVaultCore: async () => {}, searchQuery: '', runSearch: async () => {}, vaultConfig: { export: {} }, exportProfilesRef: { current: [] } }
+  const options = { openedVaultId: { current: null }, editorRefs: refs, setError() {}, logActivity() {}, loadBacklinks: async () => {}, setBacklinks() {}, refreshVaultCore: async () => {}, searchQuery: '', runSearch: async () => {}, vaultConfig: { export: {} }, exportProfilesRef: { current: [] } }
   const render = () => { cursor = 0; effects = []; const result = module.exports.useWorkspaceEditor(options); effects.forEach((fn) => fn()); return result }
   const document = (path, markdown = path, vaultId = 'vault-alpha') => ({ markdown, metadata: { title: path, content_hash: markdown, vault_id: vaultId } })
   const open = async (path, vaultId = 'vault-alpha') => { const task = render().openNote(path); pending.shift().resolve(document(path, path, vaultId)); await task; return render() }
@@ -109,6 +109,7 @@ test('repeated back and forward calls before rerender select distinct paths', as
   assert.equal(h.pending.length, 2)
   assert.equal(h.pending[0].path, 'b.md')
   assert.equal(h.pending[1].path, 'a.md')
+  assert.deepEqual(h.pending.map(read => read.expectedVaultId), ['vault-alpha', 'vault-alpha'])
   h.pending.shift().resolve(h.document('b.md'))
   h.pending.shift().resolve(h.document('a.md'))
   await new Promise(setImmediate)

@@ -128,7 +128,7 @@ export function useWorkspaceAuxiliaryData({
   useEffect(() => {
     if (!vaultKey || !conflictPath) return
     let cancelled = false
-    void Promise.allSettled([vaultReadNote(conflictPath), gitShowMergeBaseFile(conflictPath, vaultKey)]).then(
+    void Promise.allSettled([vaultReadNote(conflictPath, vaultKey), gitShowMergeBaseFile(conflictPath, vaultKey)]).then(
       ([noteResult, baseResult]) => {
         if (cancelled) return
         setConflictState({

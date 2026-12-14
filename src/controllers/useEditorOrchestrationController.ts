@@ -18,6 +18,7 @@ import {
 import type { BibliographyEntry, ScannedEntry } from '../types/vault'
 
 export interface EditorOrchestrationOptions {
+  vaultId: string | undefined
   activePath: string | null
   draftMarkdown: string
   activeTitle?: string
@@ -36,6 +37,7 @@ export interface EditorOrchestrationOptions {
 }
 
 export function useEditorOrchestrationController({
+  vaultId,
   activePath,
   draftMarkdown,
   activeTitle,
@@ -141,17 +143,17 @@ export function useEditorOrchestrationController({
 
   const previewFetchNote = useCallback(
     async (target: string): Promise<string | null> => {
-      if (!nativeReady) return null
+      if (!nativeReady || !vaultId) return null
       const trimmed = target.trim()
       if (!trimmed) return null
       try {
-        const doc = await vaultReadNote(trimmed)
+        const doc = await vaultReadNote(trimmed, vaultId)
         return doc.markdown
       } catch {
         try {
           const resolved = await indexerResolveWikilink(trimmed)
           if (resolved.path) {
-            const doc = await vaultReadNote(resolved.path)
+            const doc = await vaultReadNote(resolved.path, vaultId)
             return doc.markdown
           }
         } catch {
@@ -160,7 +162,7 @@ export function useEditorOrchestrationController({
       }
       return null
     },
-    [nativeReady],
+    [nativeReady, vaultId],
   )
 
   const previewPlantUmlLocal = useCallback(

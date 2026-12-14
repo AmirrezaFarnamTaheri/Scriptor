@@ -124,6 +124,7 @@ SQLite uses WAL, foreign keys, busy timeouts, current-schema validation, FTS, an
 | Boundary | Failure policy |
 |---|---|
 | Renderer -> native | validate, authorize, reject unknown/expired scope |
+| Note reads | Callers supply the initiating vault ID when available. The native session checks that ID before opening a file. Navigation and draft revisions guard late responses. |
 | Runtime JSON | parse from `unknown`; quarantine corrupt persisted state |
 | Filesystem | vault confinement, no symlink/traversal escape |
 | SQLite | current-schema validation; explicit busy/error surfaces |

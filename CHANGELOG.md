@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Note reads now pass the originating vault through navigation, conflict checks, Git comparisons, previews, Planner, publishing, templates and database views. This protects same-named notes during vault switches.
+
 - Changing the project in Overleaf Free now keeps the saved Git link visible when it is syncing. Stop that watch before importing a draft to prevent sharing it with the wrong project.
 
 - The Overleaf panel can open the free live editor, copy saved source and bring pasted changes back as an unsaved draft. Automatic file sync still requires Git access.
