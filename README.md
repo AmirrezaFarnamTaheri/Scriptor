@@ -87,6 +87,14 @@ Production installers are published as GitHub Release assets. The current versio
 
 > **Trust status.** The official upstream installers are intentionally **unsigned**. Releases ship with SHA-256 checksums, a CycloneDX SBOM, a release receipt, source identity evidence, and GitHub provenance attestations. See [`docs/RELEASE-SECURITY.md`](docs/RELEASE-SECURITY.md) for the full verification workflow before you install.
 
+**Windows setup does not appear?** Choose one installer. If double-clicking does nothing, verify the MSI using the instructions above. Open PowerShell in its folder and run the following command with the exact downloaded filename. Leave any Windows security block in place.
+
+```powershell
+msiexec.exe /i "$PWD\scriptor-1.4.0-windows-x86_64.msi" /L*V "$env:TEMP\Scriptor-setup.log" /norestart
+```
+
+If setup fails, check `%TEMP%\Scriptor-setup.log` and Windows Security’s Protection History. Remove personal paths before sharing any log excerpts.
+
 [Download the latest release](https://github.com/AmirrezaFarnamTaheri/Scriptor/releases) or [build from source](#build-from-source).
 
 ## Tech stack

@@ -456,9 +456,35 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  windows-install:
+    name: Verify Windows setup and desktop (${{ matrix.format }})
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [msi, exe]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: scriptor-windows-x86_64-installers
+          path: release-output
+      - name: Check setup UI, install and launch on a clean runner
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem release-output -File -Filter 'scriptor-*-windows-x86_64*.${{ matrix.format }}')
+          if ($files.Count -ne 1) { throw 'Expected one installer of the requested type' }
+          ./scripts/release/windows-installer.ps1 -Installer $files[0].FullName
+
   preview-integrity:
     name: Non-publishing release preview evidence
-    needs: [build, quality]
+    needs: [build, quality, windows-install]
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
@@ -541,7 +567,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: [build, quality]
+    needs: [build, quality, windows-install]
     if: >-
       ${{
         inputs.publish && startsWith(github.ref, 'refs/tags/v')
