@@ -1,0 +1,31 @@
+name: Windows installer verification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-installer.yml'
+      - 'scripts/release/windows-installer.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [msi, exe]
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch and verify published Windows installer
+        shell: pwsh
+        run: |
+          $msi = '${{ matrix.format }}' -eq 'msi'
+          $suffix = if ($msi) { '.msi' } else { '-setup.exe' }
+          $hash = if ($msi) { '27d06664747e1a41159fb83adadc6756b7d6b3db58d70ad8bc0325bda49d8f61' } else { 'e58cb3dfeafa6f2ff384e8d15278e0414a473ead11fd7455ab0233a40b367136' }
+          $file = "scriptor-1.4.0-windows-x86_64$suffix"
+          Invoke-WebRequest "https://github.com/AmirrezaFarnamTaheri/Scriptor/releases/download/v1.4.0/$file" -OutFile $file
+          if ((Get-FileHash $file).Hash -ne $hash) { throw 'Unexpected installer digest' }
+          ./scripts/release/windows-installer.ps1 -Installer (Resolve-Path $file).Path
