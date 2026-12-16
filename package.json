@@ -147,11 +147,11 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "chart.js": "^4.6.3",
-    "citeproc": "^2.4.63",
+    "citeproc": "^2.5.0",
     "d3-force": "^3.0.1",
     "epubjs": "^0.3.93",
     "immer": "^11.2.14",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.91.0",
     "monaco-editor": "^0.58.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
@@ -163,18 +163,18 @@
   "devDependencies": {
     "@axe-core/cli": "^4.14.1",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@types/d3-force": "^3.0.10",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "typescript": "~6.0.2",
-    "typescript-eslint": "^8.74.0",
-    "vite": "^8.4.1"
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.2"
   }
 }
