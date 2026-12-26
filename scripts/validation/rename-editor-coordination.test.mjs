@@ -84,3 +84,36 @@ test('a completed note rename survives a failed index refresh', async () => {
   assert.deepEqual(events, ['rename', 'index', 'refresh', 'open:Renamed.md', 'graph'])
   assert.match(errors[0], /renamed.*index offline/i)
 })
+
+for (const [name, apply, command] of operations.slice(1)) {
+  test(`${name} rename survives a failed index refresh`, async () => {
+    const events = []
+    const errors = []
+    const kind = name[0].toUpperCase() + name.slice(1)
+    const commands = {
+      [command]: async () => { events.push('rename'); return { edits: 1 } },
+      [`vaultRename${kind}DryRun`]: async () => ({ edits: 1 }),
+      indexerRebuild: async () => { events.push('index'); throw new Error('index offline') },
+    }
+    const module = { exports: {} }
+    vm.runInNewContext(source, {
+      module, exports: module.exports,
+      require: id => id === 'react' ? {
+        useRef: current => ({ current }),
+        useState: value => [value, () => {}],
+        useCallback: fn => fn,
+      } : commands,
+    })
+    const hook = module.exports.useWorkspaceRename({
+      vaultId: 'v', activePath: 'Linked.md',
+      setError: message => { if (message) errors.push(message) }, logActivity() {},
+      flushAllPendingSaves: async () => true,
+      runNoteMutation: async (_path, mutation) => { await mutation(); return true },
+      refreshVault: async () => { events.push('refresh') },
+      openNote: async () => {}, loadGraph: async () => {},
+    })
+    await apply(hook)
+    assert.deepEqual(events, ['rename', 'index', 'refresh'])
+    assert.match(errors[0], /renamed.*index offline/i)
+  })
+}

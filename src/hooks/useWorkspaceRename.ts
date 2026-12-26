@@ -110,6 +110,23 @@ export function useWorkspaceRename({
     [activePath, loadGraph, logActivity, openNote, refreshVault, runRenameMutation, setError, vaultId],
   )
 
+  const refreshAfterRewrite = useCallback(async () => {
+    const errors: string[] = []
+    const attempt = async (label: string, action: () => Promise<unknown>) => {
+      try {
+        await action()
+      } catch (caught) {
+        errors.push(`${label}: ${caught instanceof Error ? caught.message : String(caught)}`)
+      }
+    }
+    await attempt('Index', () => indexerRebuild(vaultId))
+    await attempt('Vault', refreshVault)
+    if (errors.length > 0) {
+      const message = `Items renamed, but refresh failed: ${errors.join('; ')}`
+      setError(message)
+      logActivity('error', 'Rename completed with refresh errors', message)
+    }
+  }, [logActivity, refreshVault, setError, vaultId])
   const review = useRef({ generation: 0, key: '' })
   const clearLinkRewritePreview = useCallback(() => {
     review.current = { generation: review.current.generation + 1, key: '' }
@@ -144,8 +161,8 @@ export function useWorkspaceRename({
       try {
         let edits = 0
         await runRenameMutation(async () => { edits = (await vaultRenameTagApply(oldTag, newTag)).edits })
-        await indexerRebuild(vaultId)
-        await refreshVault()
+        await refreshAfterRewrite()
+
         logActivity('success', 'Tag renamed', `#${oldTag} -> #${newTag} (${edits} edits)`)
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : String(caught)
@@ -156,7 +173,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshVault, runRenameMutation, setError, vaultId],
+    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError, vaultId],
   )
 
   const previewSectionRename = useCallback(
@@ -174,8 +191,8 @@ export function useWorkspaceRename({
       try {
         let edits = 0
         await runRenameMutation(async () => { edits = (await vaultRenameSectionApply(notePath, oldSection, newSection, updateHeading)).edits })
-        await indexerRebuild(vaultId)
-        await refreshVault()
+        await refreshAfterRewrite()
+
         logActivity(
           'success',
           'Section renamed',
@@ -190,7 +207,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshVault, runRenameMutation, setError, vaultId],
+    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError, vaultId],
   )
 
   const previewBlockRename = useCallback(
@@ -208,8 +225,8 @@ export function useWorkspaceRename({
       try {
         let edits = 0
         await runRenameMutation(async () => { edits = (await vaultRenameBlockApply(notePath, oldBlock, newBlock, updateAnchor)).edits })
-        await indexerRebuild(vaultId)
-        await refreshVault()
+        await refreshAfterRewrite()
+
         logActivity('success', 'Block renamed', `${oldBlock} -> ${newBlock} (${edits} edits)`)
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : String(caught)
@@ -220,7 +237,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshVault, runRenameMutation, setError, vaultId],
+    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError, vaultId],
   )
 
   return {
