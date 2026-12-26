@@ -59,3 +59,28 @@ test('moving the active note opens its destination after persistence and mutatio
   await hook.applyRename('Renamed.md', true)
   assert.deepEqual(events, ['flush', 'vaultRenameApply', 'indexerRebuild', 'refresh-vault', 'open:Renamed.md'])
 })
+
+test('a completed note rename survives a failed index refresh', async () => {
+  const events = []
+  const errors = []
+  const commands = {
+    vaultRenameApply: async () => { events.push('rename') },
+    indexerRebuild: async () => { events.push('index'); throw new Error('index offline') },
+  }
+  const module = { exports: {} }
+  vm.runInNewContext(source, {
+    module, exports: module.exports,
+    require: id => id === 'react' ? { useRef: current => ({ current }), useState: value => [value, () => {}], useCallback: fn => fn } : commands,
+  })
+  const hook = module.exports.useWorkspaceRename({
+    vaultId: 'v', activePath: 'Other.md',
+    setError: message => { if (message) errors.push(message) }, logActivity() {},
+    flushAllPendingSaves: async () => true, runNoteMutation: async () => true,
+    refreshVault: async () => { events.push('refresh') },
+    openNote: async path => { events.push(`open:${path}`) },
+    loadGraph: async () => { events.push('graph') },
+  })
+  await hook.applyRename('Renamed.md', true)
+  assert.deepEqual(events, ['rename', 'index', 'refresh', 'open:Renamed.md', 'graph'])
+  assert.match(errors[0], /renamed.*index offline/i)
+})

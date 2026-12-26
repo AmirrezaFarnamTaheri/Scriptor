@@ -75,14 +75,29 @@ export function useWorkspaceRename({
       setError(null)
       try {
         await runRenameMutation(async () => { await vaultRenameApply(source, toPath, updateLinks, undefined, vaultId) }, source === activePath)
-        await indexerRebuild(vaultId)
-        await refreshVault()
+        const refreshErrors: string[] = []
+        const tryRefresh = async (label: string, refresh: () => Promise<unknown>) => {
+          try {
+            await refresh()
+          } catch (caught) {
+            const message = caught instanceof Error ? caught.message : String(caught)
+            refreshErrors.push(`${label}: ${message}`)
+          }
+        }
+        await tryRefresh('Index', () => indexerRebuild(vaultId))
+        await tryRefresh('Vault', refreshVault)
         setRenamePreview(null)
         logActivity('success', 'Note renamed', `${source} -> ${toPath}`)
         if (source === activePath) {
-          await openNote(toPath)
-          await loadGraph(toPath)
+          await tryRefresh('Editor', () => openNote(toPath))
+          await tryRefresh('Graph', () => loadGraph(toPath))
         }
+        if (refreshErrors.length > 0) {
+          const message = `Note renamed, but refresh failed: ${refreshErrors.join('; ')}`
+          setError(message)
+          logActivity('error', 'Note renamed with refresh errors', message)
+        }
+
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : String(caught)
         setError(message)
