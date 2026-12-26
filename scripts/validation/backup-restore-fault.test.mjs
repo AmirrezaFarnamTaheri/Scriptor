@@ -13,7 +13,7 @@ const vaultRs = readFileSync(
 const useVaultBackup = readFileSync(
   new URL('../../src/hooks/useVaultBackup.ts', import.meta.url),
   'utf8',
-)
+).replace(/\r\n/g, '\n')
 const vaultBridge = readFileSync(
   new URL('../../src/bridge/commands/vault.ts', import.meta.url),
   'utf8',
