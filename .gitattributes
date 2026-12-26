@@ -6,3 +6,6 @@
 
 # Keep Markdown test fixtures byte-stable across checkout platforms.
 /packages/test-fixtures/markdown/**/*.md text eol=lf
+
+# Keep vendored PDF.js assets byte-identical across checkouts.
+public/reader/vendor/*.mjs text eol=lf
