@@ -91,6 +91,8 @@ export interface GoogleCalendarSyncOptions {
   refreshIntervalSeconds?: number
 }
 
+type ReviewBatch = (changes: readonly GoogleTaskSyncMutation[], pending: number) => boolean
+
 export interface GoogleCalendarSyncResult {
   status: CalendarSyncStatus
   events: CalendarEvent[]
@@ -112,8 +114,8 @@ export interface GoogleCalendarSyncResult {
   pushTask: (task: { title: string; notes?: string; due?: string }) => Promise<GoogleTask | null>
   completeTask: (taskId: string) => Promise<void>
   deleteTask: (taskId: string) => Promise<void>
-  /** Push unchecked vault tasks that have not already been mirrored. */
-  syncVaultTasks: () => Promise<VaultTaskSyncResult>
+  /** Inspect the exact bounded batch before asking for native authorization. */
+  syncVaultTasks: (review: ReviewBatch) => Promise<VaultTaskSyncResult>
   todayAgendaMarkdown: () => string
 }
 
@@ -503,7 +505,7 @@ export function useGoogleCalendarSync({
     [taskListId, tasks],
   )
 
-  const syncVaultTasks = useCallback(async (): Promise<VaultTaskSyncResult> => {
+  const syncVaultTasks = useCallback(async (review: ReviewBatch): Promise<VaultTaskSyncResult> => {
     if (!enabled || !vaultId || !vaultTasksComplete || status !== 'synced' || vaultSyncRunningRef.current) {
       return { created: 0, updated: 0, skipped: 0, failed: 0, pending: 0 }
     }
@@ -624,7 +626,44 @@ export function useGoogleCalendarSync({
       // surprising the user with a chain of authorization dialogs.
       const batch = mutations.slice(0, MAX_TASK_SYNC_MUTATIONS_PER_APPROVAL)
       const pending = mutations.length - batch.length
-      const results = await googleCalendarApplyTaskSync(taskListId, batch)
+      if (review(batch, pending) !== true) {
+        return { created: 0, updated: 0, skipped, failed: 0, pending: mutations.length }
+      }
+      // A transport failure can follow a successful remote write. Invalidate
+      // any in-flight read as well as the cached inventory before retry.
+      const invalidateInventory = () => {
+        if (currentLifecycle !== lifecycleGenerationRef.current) return
+        refreshGenerationRef.current += 1
+        taskMutationRevisionRef.current += 1
+        setStatus('error')
+      }
+      let results
+      try {
+        if (batch.some(change => change.kind === 'create')) {
+          // Creates have no remote revision precondition. Recheck the list
+          // after approval, including ownership markers and unmarked titles.
+          const latest = await googleCalendarListTasks(taskListId)
+          if (currentLifecycle !== lifecycleGenerationRef.current) {
+            return { created: 0, updated: 0, skipped, failed: 0, pending: mutations.length }
+          }
+          const reviewed = new Map(tasks.map(task => [task.id, task]))
+          if (latest.length !== tasks.length || latest.some(task => {
+            const prior = reviewed.get(task.id)
+            return !prior || prior.etag !== task.etag || prior.title !== task.title || prior.notes !== task.notes
+          })) {
+            setTasks(latest)
+            throw new Error('Google Tasks changed. Refresh and review the list before syncing.')
+          }
+        }
+        results = await googleCalendarApplyTaskSync(taskListId, batch)
+        if (!Array.isArray(results) || results.length !== batch.length ||
+          results.some((result, index) => typeof result?.success !== 'boolean' || result.kind !== batch[index]?.kind)) {
+          throw new Error('Incomplete Google Tasks response. Refresh Google before retrying.')
+        }
+      } catch (error) {
+        invalidateInventory()
+        throw error
+      }
       if (currentLifecycle !== lifecycleGenerationRef.current) {
         return { created: 0, updated: 0, skipped, failed: 0, pending }
       }
@@ -644,8 +683,8 @@ export function useGoogleCalendarSync({
       }
 
       const successful = created + updated
-      if (successful > 0) {
-        taskMutationRevisionRef.current += successful
+      if (successful > 0 || failed > 0) {
+        taskMutationRevisionRef.current += batch.length
         try {
           const refreshedTasks = await googleCalendarListTasks(taskListId)
           if (currentLifecycle === lifecycleGenerationRef.current) {
@@ -654,7 +693,7 @@ export function useGoogleCalendarSync({
         } catch (caught) {
           // The provider accepted mutations, so the cached list is no longer
           // authoritative. Require a successful refresh before another mirror.
-          if (currentLifecycle === lifecycleGenerationRef.current) setStatus('error')
+          invalidateInventory()
           errors.push(googleAuthErrorMessage(caught))
         }
       }

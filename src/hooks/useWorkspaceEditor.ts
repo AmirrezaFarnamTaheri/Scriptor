@@ -1,6 +1,6 @@
 import type { ExportProfile } from '@scriptor/core/contracts/export'
 import { findExportProfile } from '@scriptor/export'
-import type { EditorTransformAction, TypographyAction } from '@scriptor/editor'
+import type { EditorTransformAction, MarkdownEditorHandle, TypographyAction } from '@scriptor/editor'
 import { generateLinkReferenceDefinitions } from '@scriptor/editor/pure'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 
@@ -115,15 +115,8 @@ export function useWorkspaceEditor({
   const [noteNav, setNoteNav] = useState<{ paths: string[]; index: number }>({ paths: [], index: -1 })
   const noteNavRef = useRef<{ paths: string[]; index: number }>({ paths: [], index: -1 })
   const [scrollToEditorLine, setScrollToEditorLine] = useState<number | null>(null)
-  const [editorInsertRequest, setEditorInsertRequest] = useState<{ seq: number; text: string } | null>(null)
-  const [editorTransformRequest, setEditorTransformRequest] = useState<{
-    seq: number
-    action: EditorTransformAction
-  } | null>(null)
-  const [editorTypographyRequest, setEditorTypographyRequest] = useState<{
-    seq: number
-    action: TypographyAction
-  } | null>(null)
+  // Commands belong to the current selection. Never retain one for a later mount.
+  const editorTargetRef = useRef<(() => MarkdownEditorHandle | null) | null>(null)
 
   /** Separate, fail-closed source writer. Never clear while a live projection is unresolved. */
   const liveNoteOwnerRef = useRef<LiveNoteSaveOwnership | null>(null)
@@ -450,6 +443,24 @@ export function useWorkspaceEditor({
     },
     [activeNoteRef, activePathRef, draftMarkdownRef, hasPendingSave, loadBacklinks, openedVaultId, setError],
   )
+
+  const remapRenamedNote = useCallback((owner: string, from: string, to: string) => {
+    if (openedVaultId.current !== owner || from === to) return
+    const remap = (tabs: OpenTab[]) => {
+      if (!tabs.some(tab => tab.path === from)) return tabs
+      const title = to.split('/').pop()!.replace(/\.md$/i, '')
+      return tabs.filter(tab => tab.path !== to).map(tab => tab.path === from ? { ...tab, path: to, title } : tab)
+    }
+    setOpenTabs(remap)
+    setClosedTabs(remap)
+    const nav = noteNavRef.current
+    const next = { ...nav, paths: nav.paths.map(path => path === from ? to : path) }
+    noteNavRef.current = next
+    setNoteNav(next)
+    docVaultsRef.current.delete(from)
+    docVaultsRef.current.set(to, owner)
+    draftRevisionsByDocRef.current.delete(`${owner}:${from}`)
+  }, [openedVaultId])
 
   const recordNoteHistory = useCallback((path: string) => {
     const current = noteNavRef.current
@@ -1071,20 +1082,27 @@ export function useWorkspaceEditor({
     }
   }, [activeNoteRef, activePathRef, draftMarkdownRef, scheduleSave])
 
+  const activeVaultId = activeNote?.metadata.vault_id
+  const commandTarget = useCallback(() => {
+    if (!activePath || !activeVaultId || activePathRef.current !== activePath ||
+        activeNoteRef.current?.metadata.path !== activePath || openedVaultId.current !== activeVaultId ||
+        activeNoteRef.current.metadata.vault_id !== activeVaultId || persistenceSuspendedRef.current) return null
+    const target = editorTargetRef.current?.()
+    if (!target) setError('Editor unavailable. Return to the note and try again.')
+    return target
+  }, [activePath, activeVaultId, activePathRef, activeNoteRef, openedVaultId, setError])
+
   const insertSnippet = useCallback((snippet: string) => {
-    if (!activePath) return
-    setEditorInsertRequest({ seq: Date.now(), text: snippet })
-  }, [activePath])
+    commandTarget()?.insertSnippet(snippet)
+  }, [commandTarget])
 
   const applyEditorTransform = useCallback((action: EditorTransformAction) => {
-    if (!activePath) return
-    setEditorTransformRequest({ seq: Date.now(), action })
-  }, [activePath])
+    commandTarget()?.applyTransform(action)
+  }, [commandTarget])
 
   const applyEditorTypography = useCallback((action: TypographyAction) => {
-    if (!activePath) return
-    setEditorTypographyRequest({ seq: Date.now(), action })
-  }, [activePath])
+    commandTarget()?.applyTypography(action)
+  }, [commandTarget])
 
   const saveActiveNoteNow = useCallback(async () => {
     const path = activePathRef.current
@@ -1338,6 +1356,7 @@ export function useWorkspaceEditor({
 
   return {
     openTabs,
+    remapRenamedNote,
     activePath,
     activeNote,
     draftMarkdown,
@@ -1352,9 +1371,7 @@ export function useWorkspaceEditor({
     navigateBack,
     navigateForward,
     scrollToEditorLine,
-    editorInsertRequest,
-    editorTransformRequest,
-    editorTypographyRequest,
+    editorTargetRef,
     inspectorOutline,
     inspectorLinks,
     openNote,

@@ -25,6 +25,27 @@ async function expectFullViewportBounds(target: Locator) {
   })).toBeLessThanOrEqual(1)
 }
 
+test('Database Studio excludes source assets before reading note properties', async ({page}) => {
+  await openResearch(page, 'Database studio')
+  await page.evaluate(() => {
+    const api = (window as unknown as {__TAURI_INTERNALS__: {invoke(cmd:string,args?:Record<string,unknown>,options?:unknown):Promise<unknown>}}).__TAURI_INTERNALS__
+    const invoke = api.invoke.bind(api)
+    api.invoke = async (cmd,args,options) => {
+      if (cmd === 'vault_list_view_notes') {
+        const rows = await invoke(cmd,args,options) as Array<Record<string,unknown>>
+        return [...rows, {...rows[0], path:'references.BIB', title:'Bibliography'}]
+      }
+      if (cmd === 'vault_read_note' && args?.path === 'references.BIB') sessionStorage.setItem('source-read','1')
+      return invoke(cmd,args,options)
+    }
+  })
+  const panel = page.getByRole('region', {name:'Database Studio',exact:true})
+  await panel.getByRole('button',{name:'Load notes',exact:true}).click()
+  await expect(panel.getByRole('button',{name:/Edit Status in Research Plan/})).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('source-read'))).toBeNull()
+  await expect(panel.getByRole('button',{name:/Edit .*references\.BIB/})).toHaveCount(0)
+})
+
 test('Database Studio exposes keyboard-scrollable results and compact controls at mobile width', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 900 })
   await openResearch(page, 'Database studio')
@@ -127,7 +148,8 @@ test('database layouts preserve calculated values and scoped aggregate evidence'
   await expect(panel.locator('tbody tr').filter({ hasText: 'Research Plan' })).toContainText('24')
   await expect(panel.locator('tbody tr').filter({ hasText: 'Field Notes' })).toContainText('6')
   await panel.getByText('Totals for loaded notes',{exact:true}).click()
-  await expect(panel.locator('details')).toContainText('sum 30')
+  await expect(panel.locator('details').filter({ hasText: 'Totals for loaded notes' })).toContainText('sum 30')
+  await panel.getByText('View settings', { exact: true }).click()
   await panel.getByRole('combobox',{name:'Layout',exact:true}).selectOption('list')
   await expect(panel.locator('.database-results-list > li')).toHaveCount(2)
   await panel.getByRole('combobox',{name:'Layout',exact:true}).selectOption('gallery')
@@ -206,6 +228,28 @@ test('bibliography file review preserves existing files and literature notes ret
   expect(saved?.payload.markdown).toContain('[@smith2024]');expect(saved?.payload.markdown).toContain('Methods for careful research.')
 })
 
+test('BibTeX review exposes every conflicting source before import', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('e2e:many-references', '1'))
+  await openResearch(page, 'Browse bibliography')
+  const panel = page.getByRole('dialog', { name: 'Bibliography', exact: true })
+  const review = panel.getByRole('region', { name: 'Review bibliography file' })
+  await panel.getByLabel('Import a .bib file', { exact: true }).setInputFiles({
+    name: 'many.bib', mimeType:'text/plain',
+    buffer: Buffer.from(Array.from({length:12}, (_,i) => '@article{paper' + i + ', title={My paper}}').join('\n')),
+  })
+  await review.getByRole('button', {name:'Next page'}).click({timeout:4000})
+  await expect(review).toContainText('source11.bib')
+  await expect(review.getByRole('button', {name:'Save reviewed bibliography'})).toBeDisabled()
+  await expect(review.locator('input')).toHaveCount(0)
+  await expect(review.locator('pre')).toBeHidden()
+  await review.screenshot({path:test.info().outputPath('references-last-page.png')})
+  await review.getByText('View BibTeX source').click()
+  await expect(review.locator('pre')).toContainText('paper11')
+  await review.getByRole('button', {name:'Previous page'}).click()
+  await expect(review).toContainText('source0.bib')
+  expect(await calls(page,'vault_save_asset')).toHaveLength(0)
+})
+
 test('MAT-013: local BibTeX review blocks key collisions and malformed input before a native write', async ({ page }) => {
   await openResearch(page, 'Browse bibliography')
   const panel = page.getByRole('dialog', { name: 'Bibliography', exact: true })
@@ -217,7 +261,7 @@ test('MAT-013: local BibTeX review blocks key collisions and malformed input bef
     name: 'collision.bib', mimeType: 'text/plain',
     buffer: Buffer.from('@article{smith2024, title={Another paper with an existing key}}'),
   })
-  await expect(review).toContainText('1 existing citation-key collision')
+  await expect(review).toContainText('1 duplicate key')
   await expect(review).toContainText('smith2024')
   await expect(save).toBeDisabled()
   expect(await calls(page, 'vault_save_asset')).toHaveLength(0)

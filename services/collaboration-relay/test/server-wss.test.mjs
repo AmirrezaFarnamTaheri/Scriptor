@@ -75,10 +75,13 @@ test('WSS server routes authenticated updates and persists them before ACK',
 
 test('shutdown closes sockets that have not completed TLS', { skip: !wsPackage, timeout: 5000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'scriptor-stop-wss-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  let store
+  t.after(() => {
+    store?.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
   const tls = writeTestTlsFixture(dir)
-  const store = new RelayRoomStore(join(dir, 'room-store'))
-  t.after(() => store.close())
+  store = new RelayRoomStore(join(dir, 'room-store'))
   const server = await startRelayServer({ store, port: 0, tls })
   const socket = createConnection(server.address().port, '127.0.0.1')
   socket.on('error', () => {})

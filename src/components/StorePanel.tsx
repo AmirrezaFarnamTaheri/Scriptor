@@ -1,6 +1,6 @@
 import { handleTablistKeys } from '../lib/tablistKeys'
 /** Inspector controls for plugins, features and layouts. MCP has its own automation panel. */
-import { memo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import {
   Box,
   FlaskConical,
@@ -41,6 +41,8 @@ export interface FeatureFlagEntry {
 }
 
 interface StorePanelProps {
+  pluginRequest?: { search: string }
+  clearPluginRequest?: () => void
   // --- Plugin tab ---
   plugins: LoadedPlugin[]
   templatePacks: TemplatePackContribution[]
@@ -216,6 +218,7 @@ function hasRequiredConsent(
 }
 
 function PluginsTab({
+  pluginRequest, clearPluginRequest,
   plugins,
   safeMode,
   healthDiagnostics,
@@ -233,6 +236,8 @@ function PluginsTab({
   | 'safeMode'
   | 'healthDiagnostics'
   | 'marketplaceCatalog'
+  | 'pluginRequest'
+  | 'clearPluginRequest'
   | 'pluginPolicies'
   | 'activeVaultId'
   | 'onToggleSafeMode'
@@ -241,12 +246,24 @@ function PluginsTab({
   | 'onRevokeConsent'
   | 'onInstallMarketplace'
 >) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const lintSummary = healthDiagnostics ? summarizeLintIssues(healthDiagnostics.issues) : null
   const installedIds = new Set(plugins.map((p) => p.manifest.id))
   const [pendingConsentPluginId, setPendingConsentPluginId] = useState<string | null>(null)
   const [pluginView, setPluginView] = useState<'installed' | 'marketplace'>('installed')
-  const [pluginFilter, setPluginFilter] = useState('')
+  const [pluginFilter, setPluginFilter] = useState(pluginRequest?.search ?? '')
+  useEffect(() => {
+    if (!pluginRequest) return
+    clearPluginRequest?.()
+  }, [pluginRequest, clearPluginRequest])
+  const [lastSearch, setLastSearch] = useState(pluginRequest)
+  if (lastSearch !== pluginRequest) {
+    setLastSearch(pluginRequest)
+    if (pluginRequest) {
+      setPluginView('installed')
+      setPluginFilter(pluginRequest.search)
+    }
+  }
   const query = pluginFilter.trim().toLowerCase()
   const matchesPlugin = (plugin: { name: string; description?: string; id: string }) =>
     !query || `${plugin.name} ${plugin.description ?? ''} ${plugin.id}`.toLowerCase().includes(query)
@@ -291,7 +308,7 @@ function PluginsTab({
       </label>
 
       {/* Safe mode banner */}
-      <div className={`store-banner${safeMode ? ' danger' : ''}`} hidden={pluginView !== 'installed'}>
+      <div className={`store-banner${safeMode ? ' danger' : ''}`} hidden={pluginView !== 'installed' || (!!query && !safeMode)}>
         {safeMode
           ? <ShieldAlert size={16} color="var(--danger)" />
           : <ShieldCheck size={16} color="var(--success)" />}
@@ -306,15 +323,12 @@ function PluginsTab({
         >
           {safeMode ? t('store.leaveSafeMode') : t('store.enterSafeMode')}
         </button>
-        {!safeMode ? (
-          <small className="store-banner-detail">{t('store.individualApproval')}</small>
-        ) : null}
       </div>
 
       {/* Installed plugins */}
       <section id="store-plugin-panel-installed" role="tabpanel" aria-labelledby={PLUGIN_SUBTABS[0]} tabIndex={0} hidden={pluginView !== 'installed'}>
           <h3 className="store-section-label">
-            {t('store.installedCount', { count: plugins.length })}
+            {t('store.installedCount', { count: installedMatches.length })}
           </h3>
           <div className="store-stack-xs">
             {installedMatches.map((plugin) => {
@@ -489,7 +503,10 @@ function PluginsTab({
                 </div>
               )
             })}
-            {installedMatches.length === 0 ? (
+            {query && availableMatches.length > 0 && <button type="button" className="store-btn-outline" onClick={() => setPluginView('marketplace')}>
+              {t('store.browsePlugins')} ({availableMatches.length})
+            </button>}
+            {installedMatches.length === 0 && (!query || !availableMatches.length) ? (
               <p className="store-plugin-empty" role="status">{t(query ? 'store.noPluginMatches' : 'store.noPluginsInstalled')}</p>
             ) : null}
           </div>
@@ -506,7 +523,7 @@ function PluginsTab({
       {/* Marketplace */}
       <section id="store-plugin-panel-marketplace" role="tabpanel" aria-labelledby={PLUGIN_SUBTABS[1]} tabIndex={0} hidden={pluginView !== 'marketplace'}>
           <h3 className="store-section-label">
-            {t('store.marketplaceAvailable', { count: availableCount })}
+            {t('store.marketplaceAvailable', { count: availableMatches.length })}
           </h3>
           <div className="store-stack-xs">
             {availableMatches.map((catalog) => (
@@ -534,9 +551,9 @@ function PluginsTab({
                 <Package size={16} className="store-icon-dim" aria-hidden="true" />
                 <div className="store-flex1">
                   <div className="store-item-title">{plugin.manifest.name}</div>
-                  <div className="store-desc-dim">Already installed · {plugin.enabled ? 'Enabled' : 'Review permissions and enable in Installed'}</div>
+                  <div className="store-desc-dim">{{en:'Already installed', de:'Bereits installiert', fa:'نصب شده'}[locale]}</div>
                 </div>
-                <button type="button" className="store-btn-outline" onClick={() => setPluginView('installed')}>Manage installed</button>
+                <button type="button" className="store-btn-outline" onClick={() => setPluginView('installed')}>{t('store.manageInstalled')}</button>
               </div>
             ))}
             {availableMatches.length === 0 && alreadyInstalledMatches.length === 0 ? (
@@ -570,6 +587,11 @@ const noopToggleFeature = () => {}
 export const StorePanel = memo(function StorePanel(props: StorePanelProps) {
   const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<StoreTab>('plugins')
+  const [lastRequest, setLastRequest] = useState(props.pluginRequest)
+  if (lastRequest !== props.pluginRequest) {
+    setLastRequest(props.pluginRequest)
+    if (props.pluginRequest) setActiveTab('plugins')
+  }
 
   return (
     <div className="store-root" data-help-topic="plugins">
@@ -607,6 +629,8 @@ export const StorePanel = memo(function StorePanel(props: StorePanelProps) {
           <>
             <h2 className="store-h2">{t('store.pluginManagement')}</h2>
             <PluginsTab
+              pluginRequest={props.pluginRequest}
+              clearPluginRequest={props.clearPluginRequest}
               plugins={props.plugins}
               safeMode={props.safeMode}
               healthDiagnostics={props.healthDiagnostics}

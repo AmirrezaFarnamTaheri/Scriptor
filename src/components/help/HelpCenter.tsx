@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { X } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import { browseGuides, getGuide, helpCategory, helpLocale, HELP_CATEGORIES, searchAnswers } from '../../lib/help/catalog'
+import { browseGuides, helpCategory, helpLocale, HELP_CATEGORIES, searchAnswers } from '../../lib/help/catalog'
 import type { HelpGuide, HelpRequest, HelpView } from '../../lib/help/types'
 import type { HelpProgressStore } from '../../lib/help/progress'
 import { helpLabels } from '../../lib/help/labels'
@@ -32,8 +32,8 @@ export function HelpCenter({ request, store, onClose, onReveal, returnFocus = nu
   const [category, setCategory] = useState('')
   const [confirmReset, setConfirmReset] = useState(false)
   const { storageWarning } = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
-  const guide = getGuide(id, locale)
   const results = browseGuides(id, query, category, locale)
+  const guide = results.find(item => item.id === id) ?? results[0]
   const answers = searchAnswers(query, category, locale).slice(0, 6)
   useEscapeToClose(true, onClose)
 
@@ -81,25 +81,23 @@ export function HelpCenter({ request, store, onClose, onReveal, returnFocus = nu
           <label>{labels.search}<input ref={searchRef} type="search" maxLength={256} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
           <label>{labels.category}<select value={category} onChange={(event) => setCategory(event.target.value)}><option value="">{labels.all}</option>{HELP_CATEGORIES.map((name) => <option value={name} key={name}>{helpCategory(name, locale)}</option>)}</select></label>
           <p className="help-result-count" role="status">{labels.results}: {results.length}</p>
-          <nav aria-label={labels.results}><ul>{results.map((item) => <li key={item.id}><button type="button" aria-current={id === item.id ? 'page' : undefined} onClick={() => selectGuide(item.id)} lang={contentLocale} dir={direction}>{item.title}</button></li>)}</ul></nav>
-          {results.length === 0 ? <p role="status">{labels.noResults}</p> : null}
+          <nav aria-label={labels.results}><ul>{results.map((item) => <li key={item.id}><button type="button" aria-current={guide?.id === item.id ? 'page' : undefined} onClick={() => selectGuide(item.id)} lang={contentLocale} dir={direction}>{item.title}</button></li>)}</ul></nav>
         </aside>
         <div className="help-reading-pane" lang={contentLocale} dir={direction}>
-          {answers.length > 0 ? (
+          {!guide ? <p role="status">{labels.noResults}</p> : answers.length > 0 ? (
             <section className="help-answer-results" aria-labelledby="help-answer-results-title">
               <h2 id="help-answer-results-title">{labels.quickAnswers}</h2>
-              <p className="help-note">{labels.offline}</p>
               {answers.map((hit) => (
                 <article className="help-answer-card" key={`${hit.guide.id}:${hit.question}`} lang={contentLocale} dir={direction}>
                   <p className="help-eyebrow">{hit.guide.title}</p>
                   <h3>{hit.question}</h3>
                   <p>{hit.answer}</p>
-                  <button type="button" className="toolbar-button" onClick={() => { setId(hit.guide.id); setView('questions'); setQuery('') }}>{labels.openGuide}</button>
+                  <button type="button" className="toolbar-button" onClick={() => selectGuide(hit.guide.id)}>{labels.openGuide}</button>
                 </article>
               ))}
             </section>
           ) : (
-            <HelpTopic key={`${id}:${contentLocale}`} guide={guide} locale={contentLocale} view={view} labels={labels} store={store} onView={setView} onGuide={selectGuide} onReveal={onReveal} />
+            <HelpTopic key={`${guide.id}:${contentLocale}`} guide={guide} locale={contentLocale} view={view} labels={labels} store={store} onView={setView} onGuide={selectGuide} onReveal={onReveal} />
           )}
         </div>
       </div>

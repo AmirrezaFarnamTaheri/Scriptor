@@ -14,7 +14,7 @@ interface NoteQualityCardProps {
   bibliographyKeys: Set<string>
   isNoteDirty: boolean
   onOpenWorkbench: () => void
-  onOpenPublish: () => void
+  onOpenPublish?: () => void
   onOpenGraph: () => void
 }
 
@@ -108,10 +108,12 @@ export const NoteQualityCard = memo(function NoteQualityCard({
           <Network size={14} aria-hidden="true" />
           {t('noteQuality.graph')}
         </button>
-        <button type="button" className="toolbar-button" onClick={onOpenPublish}>
-          <FileOutput size={14} aria-hidden="true" />
-          {t('noteQuality.exportPublish')}
-        </button>
+        {onOpenPublish && (
+          <button type="button" className="toolbar-button" onClick={onOpenPublish}>
+            <FileOutput size={14} aria-hidden="true" />
+            {t('noteQuality.exportPublish')}
+          </button>
+        )}
       </div>
     </WidgetCard>
   )

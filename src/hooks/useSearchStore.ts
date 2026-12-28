@@ -4,8 +4,7 @@
  * Keyword results come from the SQLite/FTS path. When the vault opts into
  * semantic search (config `semantic` section), the daemon's embedding
  * overlay is fused in by reciprocal-rank fusion; unconfigured vaults degrade
- * to keyword-only with zero semantic network calls (the overlay reports
- * "unavailable" once and is skipped until the query is cleared).
+ * to keyword-only without requesting network permission.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -15,6 +14,7 @@ import { SemanticUnavailableError, semanticSearch } from '../bridge/commands/sem
 import type { SearchHit } from '../types/vault'
 
 export interface UseSearchStoreOptions {
+  semanticEnabled?: boolean
   vaultId: string | undefined
   onSearchComplete?: (hits: SearchHit[]) => void
   onSearchTiming?: (ms: number) => void
@@ -25,6 +25,7 @@ export interface UseSearchStoreOptions {
 }
 
 export function useSearchStore({
+  semanticEnabled = false,
   vaultId,
   onSearchComplete,
   onSearchTiming,
@@ -65,7 +66,7 @@ export function useSearchStore({
         // reciprocal-rank fusion. Unavailable = skip silently; the vault has
         // no semantic section, so we stop asking until the query is cleared.
         let fused = hits
-        if (semanticSupportedRef.current) {
+        if (semanticEnabled && semanticSupportedRef.current) {
           try {
             const semantic = await semanticSearch(trimmed, maxResults, vaultId)
             if (requestId !== searchRequestId.current) return
@@ -92,7 +93,7 @@ export function useSearchStore({
         if (requestId === searchRequestId.current) setIsSearching(false)
       }
     },
-    [maxResults, onSearchComplete, onSearchTiming, vaultId],
+    [maxResults, onSearchComplete, onSearchTiming, semanticEnabled, vaultId],
   )
 
   /** Update the query and schedule a debounced search. */
@@ -138,11 +139,12 @@ export function useSearchStore({
   }, [])
 
   useEffect(() => {
+    semanticSupportedRef.current = true
     return () => {
       searchRequestId.current += 1
       if (searchTimer.current) window.clearTimeout(searchTimer.current)
     }
-  }, [])
+  }, [vaultId])
 
   return {
     searchQuery,

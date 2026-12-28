@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { deriveEffectiveGitSelection, selectGitPanelState } from '../lib/gitPanelState'
+import { deriveEffectiveGitSelection, isInternalGitPath, selectGitPanelState } from '../lib/gitPanelState'
 import { buildAutoCommitMessage } from '../lib/autoCommitMessage'
 import type { GitStatus } from '../types/vault'
 import { useI18n } from '../lib/i18n'
@@ -43,10 +43,20 @@ export function useGitPanelState({
     [status],
   )
 
-  const changedFingerprint = changedPaths.join('|')
-  const automaticMessage = changedPaths.length > 0
-    ? buildAutoCommitMessage(changedPaths)
-    : t('git.updateVaultNotes')
+  const defaultSelection = useMemo(() => {
+    if (!activePath || !/\.md$/i.test(activePath) || isInternalGitPath(activePath)) return []
+    return status?.changed_files.some(file => file.path === activePath && !file.conflict) ? [activePath] : []
+  }, [activePath, status])
+
+  const effectiveSelection = useMemo(
+    () => deriveEffectiveGitSelection(selected, changedPaths, defaultSelection),
+    [changedPaths, defaultSelection, selected],
+  )
+
+  const changedFingerprint = JSON.stringify(changedPaths)
+  const automaticMessage = effectiveSelection.length > 0
+    ? buildAutoCommitMessage(effectiveSelection)
+    : ''
   const message = messageDraft?.fingerprint === changedFingerprint
     ? messageDraft.value
     : automaticMessage
@@ -54,16 +64,6 @@ export function useGitPanelState({
   const setMessage = useCallback((value: string) => {
     setMessageDraft({ fingerprint: changedFingerprint, value })
   }, [changedFingerprint])
-
-  const defaultSelection = useMemo(() => {
-    if (activePath && changedPaths.includes(activePath)) return [activePath]
-    return changedPaths.slice(0, 1)
-  }, [activePath, changedPaths])
-
-  const effectiveSelection = useMemo(
-    () => deriveEffectiveGitSelection(selected, changedPaths, defaultSelection),
-    [changedPaths, defaultSelection, selected],
-  )
 
   const handleToggleSelect = useCallback((path: string, checked: boolean) => {
     setSelected((current) => {

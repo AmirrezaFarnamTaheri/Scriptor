@@ -92,8 +92,8 @@
 .vault-nav-tabs .vault-nav-label {
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .vault-nav-tabs .toolbar-button > svg,
@@ -531,7 +531,19 @@
   flex: none;
 }
 
+@container vault-rail (max-width: 260px) {
+  .vault-nav-tabs .toolbar-button { padding-inline: 3px; gap: 3px; }
+  .daily-note-label-full { display: none; }
+  .daily-note-label-compact { display: inline; }
+}
+
 @container vault-rail (max-width: 220px) {
+  .vault-panel .vault-nav-tabs .toolbar-button > svg { display: none; }
+}
+
+@container vault-rail (max-width: 220px) {
+  .vault-search { margin-inline: 6px; padding-inline: 6px; gap: 4px; }
+  .vault-search .shortcut { display: none; }
   /* Prefer one compact navigation row over the stacked controls seen at tablet widths. */
   .vault-nav-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));

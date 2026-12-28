@@ -26,6 +26,7 @@ function harness() {
     indexerRebuild() {},
   }
   const react = {
+    useMemo: fn => fn(),
     useCallback: fn => fn,
     useRef: current => ({ current }),
     useState: initial => [initial, () => {}],

@@ -181,6 +181,9 @@ test.describe('visual coverage matrix', () => {
     await expectDarkSurface(page.locator('.inspector-panel'))
 
     await page.locator('.workspace-mode-strip').getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Export & publish' })).toHaveCount(0)
+    await openCommandPalette(page)
+    await runCommand(page, 'Open publish center')
     const publish = page.getByRole('dialog', { name: 'Export & publish' })
     await expectDarkSurface(publish)
     await expectNoHorizontalOverflow(page)

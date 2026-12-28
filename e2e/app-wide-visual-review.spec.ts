@@ -66,6 +66,8 @@ async function openSourceEditor(page: import('@playwright/test').Page, theme: 'l
 
 test('Source file editing default Monaco fills its own workspace rather than only a cropped control', async ({ page }, testInfo) => {
   const editor = await openSourceEditor(page)
+  await expect(editor.getByRole('button', { name: 'New file', exact: true })).toHaveCount(0)
+  await expect(editor.getByRole('button', { name: 'Create file', exact: true })).toBeVisible()
   await expect(editor.getByRole('button', { name: 'Code editor', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(editor.locator('.source-file-monaco .monaco-editor')).toBeVisible({ timeout: 30_000 })
   await expect(editor.locator('.source-file-monaco .margin')).toBeVisible()
@@ -252,6 +254,13 @@ test('populated weekly planner and RTL time blocks have full-app mobile evidence
   await expect(rtlDay.locator('h4 time')).toContainText(/[\u0600-\u06ff]/)
   await expect(rtlBlock.locator('time')).toHaveAttribute('dir', 'ltr')
   await expect(rtlBlock.locator('time')).toContainText(/[\u06f0-\u06f9]/)
+  await settleLayout(page)
+  const days = rtlPlanner.locator('.planner-agenda h4 button')
+  await expect(days).toHaveCount(7)
+  const dayBoxes = await days.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+  for (let index = 1; index < dayBoxes.length; index++) {
+    expect(dayBoxes[index].right).toBeLessThanOrEqual(dayBoxes[index - 1].left - 5)
+  }
   await page.screenshot({ path: testInfo.outputPath('visual-app-planner-populated-rtl-390.png'), animations: 'disabled', caret: 'hide' })
 })
 

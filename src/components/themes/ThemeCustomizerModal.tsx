@@ -320,7 +320,7 @@ export function ThemeCustomizerModal({
                     aria-pressed={category === cat}
                     onClick={() => setCategory(cat)}
                   >
-                    {t(`themeCustomizer.category${cat.charAt(0).toUpperCase() + cat.slice(1)}`)}
+                    {t(`pluginManager.categories.${cat}`)}
                   </button>
                 ))}
               </div>

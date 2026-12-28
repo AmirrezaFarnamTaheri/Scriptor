@@ -120,7 +120,7 @@ export function useWorkspaceExport({ vaultId, activePath, draftMarkdown, vaultCo
     setIsExporting(true)
     setError(null)
     setExportResult(null)
-    setExportHistory(current => [{ id: jobId, profile_label: profile.label, note_path: activePath, status: 'running' as const, finished_at: '' }, ...current].slice(0, 20))
+    setExportHistory(current => [{ id: jobId, profile_id: profile.id, profile_label: profile.label, note_path: activePath, status: 'running' as const, finished_at: '' }, ...current].slice(0, 20))
 
     try {
       let result: ExportJobOutput

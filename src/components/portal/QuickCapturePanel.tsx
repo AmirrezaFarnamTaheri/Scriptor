@@ -53,7 +53,6 @@ export const QuickCapturePanel = memo(function QuickCapturePanel({
   return (
     <UnifiedPanelShell
       title={t('quickCapture.title')}
-      subtitle={t('quickCapture.subtitle')}
       icon={<StickyNote size={18} />}
       ariaLabel={t('quickCapture.title')}
       helpTopic="capture"

@@ -119,9 +119,8 @@ function WorkspaceStatusFooterImpl({
     true,
   )
   const { t } = useI18n()
-  const cacheStatusText = !health
-    ? t('statusDock.noVaultOpen')
-    : cacheStatusLabel(t, health.cache_status)
+  const cacheStatusText = health ? cacheStatusLabel(t, health.cache_status) : null
+  const emptyStatus = t(workspaceStatus === 'opening' ? 'statusDock.openingVault' : 'statusDock.noVaultOpen')
   const previousDockTab = useRef(statusDockTab)
 
   useEffect(() => {
@@ -146,10 +145,12 @@ function WorkspaceStatusFooterImpl({
   }, [chromeCollapsed, setChromeCollapsed])
 
   const summaryTab: StatusDockTab = totalProblemCount > 0 ? 'problems' : 'jobs'
-  const indexComplete = workspaceStatus !== 'indexing' && graphProgress >= 100
-  const completedNoteCount = rebuildSummary
-    ? rebuildSummary.indexed_notes + rebuildSummary.skipped_notes
-    : noteCount
+  const indexComplete = workspaceStatus === 'ready' && Boolean(rebuildSummary)
+  const skipped = rebuildSummary?.skipped_notes ?? 0
+  const indexLabel = skipped > 0 ? t('statusDock.skipped', {count:skipped})
+    : graphProgress === 100 && rebuildSummary?.indexed_notes === noteCount
+      ? t('statusDock.indexReadyAria', { percent: graphProgress })
+      : t('statusDock.indexReady')
 
   return (
     <footer className={`status-strip${!vault || chromeCollapsed ? ' is-dock-collapsed' : ''}`} data-help-topic="status">
@@ -196,17 +197,18 @@ function WorkspaceStatusFooterImpl({
         </button>
 
         {indexComplete ? (
-          <div className="job-progress is-done" aria-label={t('statusDock.indexReadyAria', { percent: graphProgress })}>
+          <div className="job-progress is-done" aria-label={indexLabel}>
             <CheckCircle2 size={14} />
             <div className="job-progress-text">
               <strong>{t('statusDock.indexReady')}</strong>
               <small>
-                {t('statusDock.notesCount', { count: completedNoteCount })}
+                {t('statusDock.notesCount', { count: noteCount })}
+                {skipped > 0 && ' · ' + indexLabel}
                 {diagnosticsOptIn && lastRebuildMs != null ? ` · ${lastRebuildMs}ms` : ''}
               </small>
             </div>
           </div>
-        ) : (
+        ) : workspaceStatus === 'indexing' ? (
           <div
             className="job-progress"
             aria-label={t('statusDock.buildingGraphAria', { percent: graphProgress })}
@@ -221,11 +223,11 @@ function WorkspaceStatusFooterImpl({
             <span>{graphProgress}%</span>
             <small>
               {rebuildSummary
-                ? t('statusDock.notesProgress', { done: completedNoteCount, total: noteCount })
+                ? t('statusDock.notesProgress', { done: rebuildSummary.indexed_notes + rebuildSummary.skipped_notes, total: noteCount })
                 : t('statusDock.notesCount', { count: noteCount })}
             </small>
           </div>
-        )}
+        ) : workspaceStatus === 'opening' ? <span role="status">{emptyStatus}</span> : null}
 
         <div className="repo-state">
           {/* Sits in the same row as the subsystem pills below, which are
@@ -243,7 +245,7 @@ function WorkspaceStatusFooterImpl({
           >
             {t('statusDock.diagnostics')}
           </button>
-          <span>{cacheStatusText}</span>
+          {cacheStatusText && <span>{cacheStatusText}</span>}
           {diagnosticsOptIn && timeToFirstEditMs != null ? <span title="Time to first edit this session">TTFE {timeToFirstEditMs < 1000 ? `${timeToFirstEditMs}ms` : `${(timeToFirstEditMs / 1000).toFixed(1)}s`}</span> : null}
           {diagnosticsOptIn && timeToFirstExportMs != null ? <span title="Time to first export this session">TTFX {(timeToFirstExportMs / 1000).toFixed(1)}s</span> : null}
           <SubsystemToggles
@@ -267,15 +269,25 @@ function WorkspaceStatusFooterImpl({
         </div>
           </>
         ) : (
-          <div className="status-empty-vault" role="status" aria-label={t('statusDock.noVaultOpen')}>
+          <div className="status-empty-vault" role="status" aria-label={emptyStatus}>
             <FolderOpen aria-hidden="true" />
-            <span>{t('statusDock.noVaultOpen')}</span>
+            <span>{emptyStatus}</span>
           </div>
         )}
       </div>
 
       {vault && !chromeCollapsed ? (
-        <div className="bottom-tabs-wrap" id="status-dock-chrome">
+        <div
+          className="bottom-tabs-wrap"
+          id="status-dock-chrome"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.defaultPrevented || !dockExpanded) return
+            event.preventDefault()
+            event.stopPropagation()
+            setDockExpanded(false)
+            event.currentTarget.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus()
+          }}
+        >
           <StatusDockPanel
             activeTab={statusDockTab}
             onTabChange={activateDockTab}

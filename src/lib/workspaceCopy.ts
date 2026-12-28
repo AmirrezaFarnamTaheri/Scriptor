@@ -1,8 +1,8 @@
 import type { AppLocale } from './i18n'
 export function workspaceCopy(locale: AppLocale) {
-  return locale === 'de' ? { navigation: 'Arbeitsbereiche', writing: 'Schreiben', source: 'Quelldatei', open: 'Arbeitsbereich öffnen', restore: 'Gespeicherter Tab. Zum Öffnen auswählen.', unavailable: 'Dieser Arbeitsbereich ist nicht mehr verfügbar.', main: 'Hauptarbeitsbereich', side: 'Nebenarbeitsbereich', preview: 'Notizvorschau', edit: 'Im Editor öffnen', failed: 'Notiz konnte nicht geladen werden.' }
-    : locale === 'fa' ? { navigation: 'فضاهای کاری', writing: 'نوشتن', source: 'فایل منبع', open: 'باز کردن فضای کاری', restore: 'زبانه ذخیره شده است. برای باز کردن انتخاب کنید.', unavailable: 'این فضای کاری دیگر در دسترس نیست.', main: 'فضای کاری اصلی', side: 'فضای کاری کناری', preview: 'پیش‌نمایش یادداشت', edit: 'باز کردن در ویرایشگر', failed: 'یادداشت بارگیری نشد.' }
-      : { navigation: 'Workspaces', writing: 'Writing', source: 'Source file', open: 'Open workspace', restore: 'Saved tab. Select it to open its workspace.', unavailable: 'This workspace is no longer available.', main: 'Main workspace', side: 'Side workspace', preview: 'Note preview', edit: 'Open in editor', failed: 'Note could not be loaded.' }
+  return locale === 'de' ? { navigation: 'Arbeitsbereiche', writing: 'Schreiben', source: 'Quelldatei', reopen: 'Erneut öffnen', retry: 'Noch einmal versuchen', unavailable: 'Dieser Arbeitsbereich ist nicht mehr verfügbar.', main: 'Hauptarbeitsbereich', side: 'Nebenarbeitsbereich', preview: 'Notizvorschau', edit: 'Im Editor öffnen', failed: 'Notiz konnte nicht geladen werden.' }
+    : locale === 'fa' ? { navigation: 'فضاهای کاری', writing: 'نوشتن', source: 'فایل منبع', reopen: 'بازگشایی', retry: 'تلاش دوباره برای باز کردن', unavailable: 'این فضای کاری دیگر در دسترس نیست.', main: 'فضای کاری اصلی', side: 'فضای کاری کناری', preview: 'پیش‌نمایش یادداشت', edit: 'باز کردن در ویرایشگر', failed: 'یادداشت بارگیری نشد.' }
+      : { navigation: 'Workspaces', writing: 'Writing', source: 'Source file', reopen: 'Reopen', retry: 'Retry opening', unavailable: 'This workspace is no longer available.', main: 'Main workspace', side: 'Side workspace', preview: 'Note preview', edit: 'Open in editor', failed: 'Note could not be loaded.' }
 }
 
 export function workspaceTransitionCopy(locale: AppLocale, pending: boolean, limit: boolean) {

@@ -1,3 +1,4 @@
+import { isInternalGitPath } from '../../lib/gitPanelState'
 import React, { useId, useLayoutEffect, useRef } from 'react'
 import type { GitChangedFile } from '../../types/vault'
 import { useI18n } from '../../lib/i18n'
@@ -37,7 +38,8 @@ export const GitFileRow = React.memo(function GitFileRow({
   const { t } = useI18n()
   const checkboxId = useId()
   const contentRef = useRef<HTMLDivElement | null>(null)
-  const isMarkdown = file.path.endsWith('.md')
+  const internal = isInternalGitPath(file.path)
+  const isMarkdown = !internal && /\.md$/i.test(file.path)
   const noteLabel = file.path.replace(/\.md$/i, '').split(/[\\/]/).pop() ?? file.path
 
   useLayoutEffect(() => {
@@ -74,7 +76,7 @@ export const GitFileRow = React.memo(function GitFileRow({
               <span className="git-file-name">{isMarkdown ? noteLabel : file.path}</span>
               {isMarkdown ? <small className="git-file-path">{file.path}</small> : null}
             </span>
-            <small>{file.conflict ? t('git.conflict') : file.status}</small>
+            <small>{internal && <>{t('git.internalFile')} · </>}{file.conflict ? t('git.conflict') : file.status}</small>
           </label>
         </div>
         <div className="git-file-row-actions">

@@ -44,7 +44,7 @@ export function graphCanvasDensityMetrics(
   focusNeighborhoodOnly: boolean,
 ): { radiusScale: number; hitRadius: number; edgeOffsetScale: number; arrowScale: number } {
   if (nodeCount >= 80 && width <= 480 && !focusNeighborhoodOnly) {
-    return { radiusScale: 0.52, hitRadius: 12, edgeOffsetScale: 0.6, arrowScale: 0.7 }
+    return { radiusScale: 0.38, hitRadius: 12, edgeOffsetScale: 0.5, arrowScale: 0.55 }
   }
   return { radiusScale: 1, hitRadius: 20, edgeOffsetScale: 1, arrowScale: 1 }
 }

@@ -112,6 +112,8 @@
 .canvas-header h2 {
   margin: 0;
   font-size: 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .canvas-header span {
@@ -135,7 +137,49 @@
 }
 
 .canvas-header .icon-button {
-  margin-left: auto;
+  margin-inline-start: auto;
+}
+
+/* Keep the dismiss action beside the title even if extra tools or a long
+   board name require another line. */
+:is(.canvas-header, .graph-header) {
+  position: relative;
+  padding-inline-end: 64px;
+}
+
+:is(.canvas-header, .graph-header) > .icon-button {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 10px;
+}
+
+@media (min-width: 1051px) {
+  .graph-overlay-interactive > .graph-header { padding-inline-end: 64px; }
+}
+
+.graph-header > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1050px) {
+  .canvas-template-row,
+  .graph-header .graph-controls {
+    flex-basis: 100%;
+    margin-inline: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .canvas-header { gap: 8px; padding: 10px 12px; }
+  .canvas-header h2 {
+    flex-basis: 100%;
+    padding-inline-end: 44px;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+  }
+  .graph-header > div:first-child { padding-inline-end: 44px; }
 }
 
 .canvas-stage {
@@ -517,7 +561,8 @@
   overflow-wrap:anywhere;
 }
 @media (max-width:600px) {
-  .graph-focus-toggle { flex:1 1 100%; min-height:44px; }
+  .graph-focus-toggle { flex:0 1 auto; min-height:44px; }
+  .graph-focus-hint { flex:1 1 130px; }
 }
 
 /* VIS-005/018: an optional semantic alternative to a 120+ node bitmap.

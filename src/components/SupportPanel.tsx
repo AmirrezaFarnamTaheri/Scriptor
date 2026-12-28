@@ -46,7 +46,6 @@ export function SupportPanel({ onClose }: SupportPanelProps) {
   return (
     <UnifiedPanelShell
       title="Support Scriptor"
-      subtitle="Support Scriptor’s maintenance and development."
       icon={<span className="support-heart-icon"><Heart size={18} fill="currentColor" /></span>}
       ariaLabel="Support Scriptor"
       helpTopic="support"

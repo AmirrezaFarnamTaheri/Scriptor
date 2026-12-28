@@ -15,6 +15,7 @@ import { buildPaletteCommands } from './lib/buildPaletteCommands'
 import { planDailyNotePreview } from './lib/knowledge/templates'
 import { AppTopBar } from './components/shell/AppTopBar'
 import { EditorWorkspace } from './components/shell/EditorWorkspace'
+import { VaultTreeSkeleton } from './components/app/VaultTreeSkeleton'
 import { InspectorRail } from './components/shell/InspectorRail'
 import { WorkspaceStatusFooter } from './components/shell/WorkspaceStatusFooter'
 import { MobileWorkspaceNav } from './components/shell/MobileWorkspaceNav'
@@ -38,9 +39,9 @@ import type { GitPullStrategy } from './bridge/commands/git'
 import { useCommandPalette } from './hooks/useCommandPalette'
 import { useAiProvider } from './hooks/useAiProvider'
 import { useDiagnosticsSettings } from './hooks/useDiagnosticsSettings'
-import { useEscapeToClose } from './hooks/useEscapeToClose'
 import { useLocalDate } from './hooks/useLocalDate'
 import { useMcpRuntime } from './hooks/useMcpRuntime'
+import { useAiDraft } from './hooks/useAiDraft'
 import { usePlatformShell } from './hooks/usePlatformShell'
 import type { DeepLinkTarget } from './hooks/usePlatformShell'
 import { useOnboarding } from './hooks/useOnboarding'
@@ -284,6 +285,8 @@ function App() {
   const nativeReady = isNativeBridgeAvailable() || import.meta.env.VITE_E2E_MODE === 'true'
   const [pluginVaultId, setPluginVaultId] = useState<string | null>(null)
   const plugins = usePluginRegistry(pluginVaultId, { marketplaceActive: activeMode === 'plugins' })
+  const [pluginRequest, setPluginRequest] = useState<{ search: string }>()
+  const clearPluginRequest = useCallback(() => setPluginRequest(undefined), [])
   const gmailPluginEnabled = plugins.activePlugins.some(
     (plugin) => plugin.manifest.id === 'scriptor.gmail-manager',
   )
@@ -294,8 +297,9 @@ function App() {
     }
     patchChrome({ inspectorCollapsed: false })
     setActiveMode('plugins')
-    showToast(t('integrations.google.enableGmail'))
-  }, [gmailPluginEnabled, patchChrome, setActiveMode, setGmailManagerOpen, showToast, t])
+    setMobilePane('inspector')
+    setPluginRequest({ search: 'Gmail' })
+  }, [gmailPluginEnabled, patchChrome, setActiveMode, setMobilePane, setGmailManagerOpen])
   // Pulled out of the per-render registry result so memoized callbacks can depend on the
   // stable `useCallback` identity instead of the whole hook object.
   const canExecutePluginCommand = plugins.canExecutePluginCommand
@@ -319,6 +323,7 @@ function App() {
     hibernateGit,
   })
   const composition = useWorkspaceComposition(workspace, plugins, nativeReady)
+  const [pinnedDraft, setPinnedDraft] = useState<HTMLElement | null>(null)
   const openGoogleWorkspace = useGoogleWorkspaceLauncher(workspace, composition, { setSettingsOpen, setTasksOpen, setGmailManagerOpen: setGmailManagerOpenFromCommands, showToast })
   const { openNote } = composition
   const deleteNoteController = useDeleteNoteController({
@@ -420,6 +425,7 @@ function App() {
     setHibernation: { graph: setHibernateGraph, watcher: setHibernateWatcher, git: setHibernateGit, spellcheck: setHibernateSpellcheck },
   })
   const ai = useAiProvider()
+  const generateAiDraft = useAiDraft(workspace, ai, mcp, promptText, showToast, setMcpPanelOpen)
   const { saveApiKey: aiSaveApiKey, clearApiKey: aiClearApiKey } = ai
   const diagnostics = useDiagnosticsSettings(Boolean(workspace.vault))
   const rendererExtensions = plugins.contributions.rendererExtensions
@@ -603,6 +609,7 @@ function App() {
 
   const handleWorkspaceModeChange = useCallback(
     (mode: WorkspaceMode) => {
+      if (mode === workspaceMode) return
       saveCurrentAsLayout(workspaceMode, {
         splitPreview: splitPreviewActive,
         showStickies: stickiesVisible,
@@ -615,22 +622,14 @@ function App() {
       setGraphDepth(nextLayout.graphDepth)
       setDistractionFree(nextLayout.distractionFree)
       setWorkspaceMode(mode)
-      if (mode === 'knowledge') openKnowledgeWorkbench('repair')
-      if (mode === 'publish') setPublishCenterOpen(true)
-      if (mode === 'review') setHealthDashboardOpen(true)
-      if (mode === 'automation') setMcpPanelOpen(true)
     },
     [
       distractionFree,
       graphDepth,
       layouts,
-      openKnowledgeWorkbench,
       saveCurrentAsLayout,
       setDistractionFree,
       setGraphDepth,
-      setHealthDashboardOpen,
-      setMcpPanelOpen,
-      setPublishCenterOpen,
       setEditorSurfaceMode,
       setStickiesVisible,
       setWorkspaceMode,
@@ -693,9 +692,6 @@ function App() {
       isNoteDirty,
     })
   const healthAction = t(`inspector.health.${vaultHealthStatus(workspace.health)}`)
-
-  const handleCloseProblemsDock = useCallback(() => setStatusDockTab('output'), [setStatusDockTab])
-  useEscapeToClose(statusDockTab === 'problems' && totalProblemCount > 0, handleCloseProblemsDock)
 
   const handleCloseGit = useCallback(() => setGitPanelOpen(false), [setGitPanelOpen])
   const handleRefreshGit = useCallback(() => { void refreshGit() }, [refreshGit])
@@ -806,8 +802,7 @@ function App() {
           reopenClosedTab: workspace.reopenClosedTab,
           closedTabCount: workspace.closedTabs.length,
         },
-        ai,
-        mcp,
+        generateAiDraft,
         splitPreview: splitPreviewActive,
         setStatusDockTab,
         setGraphOpen,
@@ -833,7 +828,6 @@ function App() {
         setTemplatePickerOpen: nativeReady && workspace.vault ? setTemplatePickerOpen : undefined,
         setObsidianImportOpen: nativeReady && workspace.vault ? setObsidianImportOpen : undefined,
         insertSnippet: (text) => workspace.insertSnippet(text),
-        promptText,
         pluginCommands: pluginCommandEntries,
         canExecutePluginCommand,
         runPluginCommand: (entry) => {
@@ -866,19 +860,17 @@ function App() {
     [
       composition.commands,
       composition.sourceCommands,
-      ai,
+      generateAiDraft,
       canExecutePluginCommand,
       chrome.inspectorCollapsed,
       chrome.vaultSidebarCollapsed,
       deleteActiveNote,
-      mcp,
       nativeReady,
       openNote,
       openKnowledgeWorkbench,
       patchChrome,
       pluginCommandEntries,
       pluginCommandRuntime,
-      promptText,
       recentNotes,
       setBibliographyOpen,
       setGmailManagerOpenFromCommands,
@@ -1173,6 +1165,7 @@ function App() {
 
   const inspectorPlugins = useMemo(
     () => ({
+      pluginRequest, clearPluginRequest,
       plugins: plugins.plugins,
       templatePacks: plugins.contributions.templatePacks,
       safeMode: plugins.snapshot.safeMode,
@@ -1187,6 +1180,7 @@ function App() {
       onInstallMarketplace: handlePluginInstallMarketplace,
     }),
     [
+      pluginRequest, clearPluginRequest,
       plugins.plugins,
       plugins.contributions.templatePacks,
       plugins.snapshot.safeMode,
@@ -1286,6 +1280,15 @@ function App() {
   }, [setReaderOpen, setReaderFilePath])
   const handleCloseTasks = useCallback(() => setTasksOpen(false), [setTasksOpen])
   const handleCloseKanban = useCallback(() => setKanbanOpen(false), [setKanbanOpen])
+
+  if (!workspace.vault && workspace.status === 'opening') {
+    return <main className="vault-opening" aria-label={BRAND_WORKSPACE_LABEL}>
+      <section className="vault-panel">
+        <span role="status">{t('statusDock.openingVault')}</span>
+        <VaultTreeSkeleton rows={1} />
+      </section>
+    </main>
+  }
 
   return (
     <main className="app-shell" aria-label={BRAND_WORKSPACE_LABEL} data-workspace-mode={workspaceMode}>
@@ -1412,11 +1415,12 @@ function App() {
           onDoubleClick={vaultResizer.onHandleDoubleClick}
         />
 
-        <WorkspaceLeafDock composition={composition} workspace={workspace} plugins={plugins} onOpenAsset={handleOpenReaderDocument} {...pluginWorkspaceHandlers}>
+        <WorkspaceLeafDock onPinnedDraft={setPinnedDraft} composition={composition} workspace={workspace} plugins={plugins} onOpenAsset={handleOpenReaderDocument} {...pluginWorkspaceHandlers}>
         <EditorWorkspace
           activePath={workspace.activePath}
           onOpenVault={handleChooseVault} onFindNote={() => setCommandPaletteOpen(true)}
           hasOpenVault={Boolean(workspace.vault)}
+          openingVault={workspace.status === 'opening' || workspace.status === 'indexing'}
           onCreateNote={sidebarActions.handleCreateNote}
           openTabs={workspace.openTabs}
           layoutLocked={chrome.layoutLocked}
@@ -1482,9 +1486,7 @@ function App() {
           snippetCatalog={workspace.snippetCatalog}
           editorAutocompleteContext={editorAutocompleteContext}
           monacoCompletionContext={monacoCompletionContext}
-          editorInsertRequest={workspace.editorInsertRequest}
-          editorTransformRequest={workspace.editorTransformRequest}
-          editorTypographyRequest={workspace.editorTypographyRequest}
+          editorTargetRef={workspace.editorTargetRef}
           visualBlockRenderer={visualBlockRenderer}
           scrollToEditorLine={workspace.scrollToEditorLine}
           saveImageFromClipboard={nativeReady ? workspace.saveVaultImage : undefined}
@@ -1528,6 +1530,8 @@ function App() {
           railRef={inspectorPanelRef}
           activeMode={activeMode}
           onModeChange={setActiveMode}
+          openingVault={workspace.status === 'opening'}
+          pinnedDraft={pinnedDraft}
           splitPreview={splitPreviewActive}
           activePath={workspace.activePath}
           previewRef={previewRef}
@@ -1635,6 +1639,8 @@ function App() {
         panelPresentation={panelPresentation}
         onCloseCanvas={handleCloseCanvas}
         onCloseReader={handleCloseReader}
+        onOpenTasks={() => { handleCloseKanban(); setTasksOpen(true) }}
+        onOpenBoard={() => { handleCloseTasks(); setKanbanOpen(true) }}
         onCloseTasks={handleCloseTasks}
         onCloseKanban={handleCloseKanban}
         onCreateKanbanBoard={() => void workspace.createNote('Kanban Board',
@@ -1668,10 +1674,9 @@ function App() {
         onOpenNoteFromGit={handleOpenNoteFromGit}
         mcpPanelOpen={mcpPanelOpen}
         mcp={mcp}
-        ai={ai}
+        generateAiDraft={generateAiDraft}
         editorTheme={editorTheme}
         onCloseMcp={() => setMcpPanelOpen(false)}
-        promptText={promptText}
       />
 
       {commandPalette.open ? (
@@ -1697,6 +1702,8 @@ function App() {
           systemInfo={systemInfo}
           diagnosticsOptIn={diagnostics.optIn}
           onDiagnosticsOptInChange={diagnostics.setOptIn}
+          grammarEnabled={languageTool && !hibernateSpellcheck}
+          agentAccess={t(MCP_MODE_LABEL_KEYS[mcp.mode])}
           aiProvider={ai.provider}
           aiEndpoint={ai.endpoint} aiModel={ai.model}
           aiHasApiKey={ai.hasApiKey}

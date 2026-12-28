@@ -11,7 +11,8 @@ export function buildAutoCommitMessage(changedPaths: string[]): string {
   }
   const basenames = changedPaths.map((path) => path.split('/').pop() ?? path)
   if (changedPaths.length <= 3) {
-    return `Update ${basenames.join(', ')} (${date})`
+    const names = new Set(basenames).size === basenames.length ? basenames : changedPaths
+    return `Update ${names.join(', ')} (${date})`
   }
-  return `Update ${changedPaths.length} notes (${date})`
+  return `Update ${changedPaths.length} files (${date})`
 }

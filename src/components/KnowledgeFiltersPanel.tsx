@@ -202,7 +202,6 @@ export const KnowledgeFiltersPanel = memo(function KnowledgeFiltersPanel({
                 <EmptyState
                   icon={<Filter />}
                   title={t('knowledge.filters.noUnresolvedTitle')}
-                  description={t('knowledge.filters.noUnresolvedDescription')}
                 />
               ) : (
                 <ul className="knowledge-target-list">
@@ -236,11 +235,6 @@ export const KnowledgeFiltersPanel = memo(function KnowledgeFiltersPanel({
               <EmptyState
                 icon={<Filter />}
                 title={t(tab === 'orphans' ? 'knowledge.filters.noOrphansTitle' : 'knowledge.filters.noDeadEndsTitle')}
-                description={
-                  tab === 'orphans'
-                    ? t('knowledge.filters.noOrphansDescription')
-                    : t('knowledge.filters.noDeadEndsDescription')
-                }
               />
             ) : (
               <VirtualKnowledgeNoteList

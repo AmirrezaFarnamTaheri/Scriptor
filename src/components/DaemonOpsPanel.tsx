@@ -11,6 +11,7 @@ import {
   daemonReloadConfig,
   daemonSearch,
 } from '../bridge/commands'
+import { useI18n } from '../lib/i18n'
 import type { BacklinkHit, GraphQueryOutput, RebuildSummary, SearchHit } from '../types/vault'
 
 interface DaemonOpsPanelProps {
@@ -28,6 +29,7 @@ function DaemonOpsPanelImpl({
   onRefresh,
   onStart,
 }: DaemonOpsPanelProps) {
+  const { t } = useI18n()
   const [endpoint, setEndpoint] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState('')
@@ -59,26 +61,22 @@ function DaemonOpsPanelImpl({
         <Server size={16} />
         Daemon operations
       </h4>
-      <p className="health-subtitle">
-        Direct IPC to the headless engine for index rebuild, search, health, and graph probes.
-      </p>
-
       <p className={daemonVersion ? 'settings-status ok' : 'settings-status warn'} role="status">
         {daemonVersion
-          ? `Connected — v${daemonVersion}`
+          ? t('advancedSettings.backgroundConnected', { version: daemonVersion })
           : daemonError
-            ? `Offline — ${daemonError}`
-            : 'Status unknown'}
+            ? t('advancedSettings.backgroundOffline', { error: daemonError })
+            : t('advancedSettings.backgroundUnknown')}
       </p>
 
       <div className="settings-actions">
         <button type="button" className="toolbar-button" disabled={Boolean(busy)} onClick={onRefresh}>
           <RefreshCw size={14} />
-          Refresh status
+          {t('advancedSettings.refreshStatus')}
         </button>
         <button type="button" className="toolbar-button" disabled={Boolean(busy)} onClick={onStart}>
           <Server size={14} />
-          Start daemon
+          {t('advancedSettings.startEngine')}
         </button>
         <button type="button" className="toolbar-button" disabled={!daemonVersion || Boolean(busy)} onClick={() =>
           void run('reload', async () => {

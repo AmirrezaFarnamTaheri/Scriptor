@@ -11,7 +11,7 @@ export function createGoogleEcosystemHarness() {
   ]
   const config = () => JSON.parse(sessionStorage.getItem('e2e:google-config') ?? JSON.stringify({
     ...DEFAULT_VAULT_CONFIG,
-    calendar_sync: { ...DEFAULT_VAULT_CONFIG.calendar_sync, enabled: true, google_client_id: 'desktop.apps.googleusercontent.com', google_calendar_id: 'primary', google_task_list_id: '@default', google_drive_folder_id: 'shared-folder', google_drive_transport: 'drive_json', push_vault_tasks: false },
+    calendar_sync: { ...DEFAULT_VAULT_CONFIG.calendar_sync, enabled: true, google_client_id: 'desktop.apps.googleusercontent.com', google_calendar_id: 'primary', google_task_list_id: '@default', google_drive_folder_id: 'shared-folder', google_drive_transport: 'drive_json', push_vault_tasks: sessionStorage.getItem('e2e:google-bulk') === '1' },
   })) as unknown
   return (cmd: string, payload: unknown): { handled: boolean; value?: unknown } => {
     if (!active) return { handled: false }
@@ -41,6 +41,9 @@ export function createGoogleEcosystemHarness() {
       return reply(null)
     }
     if (cmd === 'vault_save_note' && sessionStorage.getItem('e2e:google-stale-note') === '1') throw new Error('content hash mismatch: note changed since preview')
+    if (cmd === 'vault_read_note' && sessionStorage.getItem('e2e:google-new-saved-copy') === '1') {
+      return reply({ metadata: { vault_id: 'screenshot-vault', path: body.path, content_hash: 'newer' }, markdown: 'New private content' })
+    }
     if (cmd === 'vault_save_note' || cmd === 'vault_read_note') return { handled: false }
     if (cmd === 'google_calendar_start_auth' && Array.isArray(body.workspaceTokens) && body.workspaceTokens.length === 2) {
       sessionStorage.setItem('e2e:workspace-grant', '1')
@@ -124,7 +127,8 @@ export function createGoogleEcosystemHarness() {
     if (cmd === 'google_calendar_get_authed_email') return reply('calendar@example.com')
     if (cmd === 'google_calendar_list_calendars') return reply(calendars)
     if (cmd === 'google_calendar_list_task_lists') return reply([{ id: '@default', title: 'Default tasks' }, { id: 'research-tasks', title: 'Research task list' }])
-    if (cmd === 'google_calendar_list_tasks') return reply([])
+    if (cmd === 'google_calendar_apply_task_sync' && sessionStorage.getItem('e2e:google-batch-uncertain')) return reply([])
+    if (cmd === 'google_calendar_list_tasks') return reply(JSON.parse(sessionStorage.getItem('e2e:google-tasks') ?? '[]'))
     if (cmd === 'google_calendar_list_events') return reply([{ id: 'remote-event', etag: 'fixture-etag', summary: 'Remote meeting', description: null, start: '2026-10-09T09:00:00Z', end: '2026-10-09T10:00:00Z', allDay: false, location: null, meetingLink: null, calendarId: String(body.calendarId), status: 'confirmed', attendees: [], reminders: [], linkedNotePath: null }])
     if (cmd === 'google_planner_write_event' || cmd === 'google_planner_write_task') return reply({ id: (body.request as Record<string, unknown>).eventId ?? 'fixture-task', etag: 'updated-etag' })
     if (cmd === 'google_calendar_create_task') return reply({ id: 'created-task', title: body.title, notes: body.notes, due: body.due, status: 'needsAction', etag: 'task-etag', completed: null, subtasks: [], fromVault: true, sourcePath: null })

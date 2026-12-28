@@ -29,7 +29,7 @@ export function AssetMediaPreview({ path, vaultId, onClose }: { path: string; va
     {state.status === 'ready' && <>
       {kind === 'image' ? <img className="asset-media-image" src={state.url} alt={`Vault source: ${path}`} onError={() => dispatch({ status: 'error', message: 'This image could not be decoded.' })} />
         : <audio className="asset-media-audio" controls preload="metadata" src={state.url} aria-label={`Vault audio: ${path}`} onError={() => dispatch({ status: 'error', message: 'This audio could not be decoded by the current browser.' })} />}
-      <p>Preview loaded from the active vault. Image and audio previews are limited to 32 MiB.</p>
+      <p>Image and audio preview limit · 32 MiB</p>
     </>}
   </EmbeddedPanelShell>
 }

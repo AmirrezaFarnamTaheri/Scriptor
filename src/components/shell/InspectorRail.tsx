@@ -1,7 +1,7 @@
 import { handleTablistKeys } from '../../lib/tablistKeys'
 import type { RefObject } from 'react'
-import { lazy, memo, Suspense, useMemo, useState } from 'react'
-import { Archive, BookOpen, ChevronRight, FileText, Hash, Link2, Pencil, Quote, Tags } from 'lucide-react'
+import { Fragment, lazy, memo, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Archive, BookOpen, ChevronRight, FileText, Pencil, Tags } from 'lucide-react'
 
 import { MarkdownPreview, type MarkdownPreviewHandle, type DqlResultRow, type CodeChunkRunResult } from '@scriptor/renderer'
 import type { LoadedPlugin, PluginRuntimePolicy } from '@scriptor/plugin-api'
@@ -15,7 +15,7 @@ import { ErrorBoundary } from '../ErrorBoundary'
 import { PanelErrorFallback } from '../PanelErrorFallback'
 import { NoteQualityCard } from '../inspector/NoteQualityCard'
 import { PreviewQABar } from '../inspector/PreviewQABar'
-import { INSPECTOR_PRESETS, type InspectorPreset } from '../../lib/inspectorPresets'
+import { INSPECTOR_PRESETS, type InspectorPreset, type InspectorWidget } from '../../lib/inspectorPresets'
 import type { BibliographyEntry, BacklinkHit, ExportJobOutput, VaultHealthDiagnostics, VaultHealthReport } from '../../types/vault'
 import { useI18n } from '../../lib/i18n'
 import { isVaultHealthClear } from '../../lib/vaultHealth'
@@ -28,6 +28,7 @@ interface InspectorRailProps {
   railRef?: RefObject<HTMLElement | null>
   activeMode: 'inspector' | 'preview' | 'plugins'
   onModeChange: (mode: 'inspector' | 'preview' | 'plugins') => void
+  pinnedDraft?: HTMLElement | null
   splitPreview: boolean
   activePath: string | null
   previewRef: RefObject<MarkdownPreviewHandle | null>
@@ -69,6 +70,7 @@ interface InspectorRailProps {
   inspectorPreset: InspectorPreset
   onInspectorPresetChange: (preset: InspectorPreset) => void
   showInspectorHealth?: boolean
+  openingVault?: boolean
   vaultOpen?: boolean
   onOpenKnowledgeWorkbench: () => void
   onOpenPublishCenter: () => void
@@ -90,6 +92,8 @@ interface InspectorRailProps {
     healthDiagnostics: VaultHealthDiagnostics | null
     marketplaceCatalog: Array<{ id: string; name: string; version: string; description: string }>
     activeVaultId: string | null
+    pluginRequest?: { search: string }
+    clearPluginRequest?: () => void
     pluginPolicies: Record<string, PluginRuntimePolicy | null>
     onToggleSafeMode: (enabled: boolean) => void
     onTogglePlugin: (pluginId: string, enabled: boolean) => void
@@ -106,6 +110,7 @@ function InspectorRailImpl({
   railRef,
   activeMode,
   onModeChange,
+  pinnedDraft,
   splitPreview,
   activePath,
   previewRef,
@@ -140,6 +145,7 @@ function InspectorRailImpl({
   inspectorPreset,
   onInspectorPresetChange,
   showInspectorHealth = true,
+  openingVault,
   vaultOpen = true,
   onOpenKnowledgeWorkbench,
   onOpenPublishCenter,
@@ -147,7 +153,7 @@ function InspectorRailImpl({
   plugins,
   store,
 }: InspectorRailProps) {
-  const { t } = useI18n()
+  const { t, locale: previewLocale } = useI18n()
   const presetConfig = useMemo(
     () => INSPECTOR_PRESETS.find((entry) => entry.id === inspectorPreset) ?? INSPECTOR_PRESETS[0],
     [inspectorPreset],
@@ -157,6 +163,24 @@ function InspectorRailImpl({
     [citationRows, bibliographyKeys],
   )
   const vaultChecksClear = isVaultHealthClear(health)
+  const tabsRef = useRef<HTMLDivElement>(null)
+  const [tabsOverflow, setTabsOverflow] = useState(false)
+  useLayoutEffect(() => {
+    const tabs = tabsRef.current
+    if (!tabs) return
+    const observer = new ResizeObserver(() => {
+      const width = tabs.parentElement?.clientWidth ?? 0
+      const style = getComputedStyle(tabs)
+      const required = Array.from(tabs.children).reduce((total, tab) => total + (tab as HTMLElement).offsetWidth, 0)
+        + (tabs.childElementCount - 1) * parseFloat(style.columnGap)
+        + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2
+      setTabsOverflow(width > 0 && required > width)
+    })
+    observer.observe(tabs)
+    for (const tab of tabs.children) observer.observe(tab)
+    return () => observer.disconnect()
+  }, [])
+  const [independentPreview, setIndependentPreview] = useState<WeakRef<HTMLElement> | null>(null)
   const [previewProfileId, setPreviewProfileId] = useState('html-standalone')
   const selectedPreviewProfile = exportProfiles.find((profile) => profile.id === previewProfileId) ?? exportProfiles[0]
   const presetIds = useMemo(
@@ -178,11 +202,241 @@ function InspectorRailImpl({
     document.getElementById(presetIds[next] ?? '')?.focus()
   }
 
+  function renderWidget(widget: InspectorWidget) {
+    if (!activePath && widget !== 'health' && widget !== 'quality') return null
+    switch (widget) {
+      case 'outline':
+        return (
+          <WidgetCard title={t('inspector.outline')}>
+            <div className="compact-list">
+              {inspectorOutline.length === 0 ? (
+                <p className="health-subtitle">{t('inspector.noHeadings')}</p>
+              ) : (
+                inspectorOutline.map((heading) => (
+                  <div className="outline-row" key={`${heading.line}:${heading.label}`}>
+                    <button type="button" onClick={() => jumpToOutlineHeading(heading)}>
+                      <FileText />
+                      <span>{heading.label}</span>
+                      <small>H{heading.level}</small>
+                    </button>
+                    {activePath ? (
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={t('inspector.renameSection', { label: heading.label })}
+                        onClick={() => onRenameSection(heading.label)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    ) : null}
+                  </div>
+                ))
+              )}
+            </div>
+          </WidgetCard>
+        )
+      case 'health':
+        if (!showInspectorHealth) return null
+        return (
+          <WidgetCard title={t('inspector.noteHealth')} action={healthAction} onAction={onOpenHealthDashboard}>
+            {inspectorPreset === 'balanced' && vaultChecksClear ? (
+              <details className="inspector-health-breakdown">
+                <summary>{t('inspector.health.showDetails')}</summary>
+                <div className="metric-grid">
+                  {healthMetrics.map(([label, value]) => (
+                    <div className="metric" key={label}>
+                      <span>{label}</span>
+                      <strong>{value}</strong>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            ) : (
+              <div className="metric-grid">
+                {healthMetrics.map(([label, value]) => (
+                  <div className="metric" key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+          </WidgetCard>
+        )
+      case 'quality':
+        return (
+          <NoteQualityCard
+            activePath={activePath}
+            health={health}
+            outboundLinks={inspectorLinks.length}
+            backlinkCount={backlinks.length}
+            citationKeys={citationRows}
+            bibliographyKeys={bibliographyKeys}
+            isNoteDirty={isNoteDirty}
+            onOpenWorkbench={onOpenKnowledgeWorkbench}
+            onOpenPublish={inspectorPreset === 'publishing' ? undefined : onOpenPublishCenter}
+            onOpenGraph={onOpenGraph}
+          />
+        )
+      case 'links':
+        return (
+          <WidgetCard title={t('inspector.outgoingLinks')}>
+            <div className="compact-list">
+              {inspectorLinks.length === 0 ? (
+                <p className="health-subtitle">{t('inspector.noWikilinks')}</p>
+              ) : (
+                inspectorLinks.map((row) => {
+                  const blockMatch = row.match(/#\^([^\]]+)$/)
+                  return (
+                    <div className="outline-row" key={row}>
+                      <button type="button" onClick={() => openWikilinkTarget(row)}>
+                        <FileText />
+                        <span>{row}</span>
+                      </button>
+                      {blockMatch && activePath && onRenameBlock ? (
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={t('inspector.renameBlock', { label: blockMatch[1] })}
+                          onClick={() => onRenameBlock(blockMatch[1])}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      ) : null}
+                    </div>
+                  )
+                })
+              )}
+            </div>
+          </WidgetCard>
+        )
+      case 'backlinks':
+        return (
+          <WidgetCard title={t('inspector.backlinks')}>
+            <div className="compact-list">
+              {backlinks.length === 0 ? (
+                <p className="health-subtitle">{t('inspector.noBacklinks')}</p>
+              ) : (
+                backlinks.map((hit) => (
+                  <button type="button" key={`${hit.from_path}:${hit.line}`} onClick={() => openNote(hit.from_path)}>
+                    <FileText />
+                    <span>{hit.from_title}</span>
+                    <small>L{hit.line}</small>
+                  </button>
+                ))
+              )}
+            </div>
+          </WidgetCard>
+        )
+      case 'citations':
+        return (
+          <WidgetCard title={t('inspector.citations')}>
+            <div className="compact-list">
+              {citationRows.length === 0 ? (
+                <p className="health-subtitle">{t('inspector.noCitations')}</p>
+              ) : (
+                citationRows.map((key) => {
+                  const resolved = bibliographyKeys.has(key)
+                  const entry = bibliography.find((row) => row.key === key)
+                  return (
+                    <button
+                      type="button"
+                      key={key}
+                      className={resolved ? 'resolved' : 'unresolved'}
+                      onClick={() => {
+                        insertSnippet(`[@${key}] `)
+                        logActivity(
+                          resolved ? 'success' : 'error',
+                          resolved ? t('inspector.citationResolved') : t('inspector.citationUnresolved'),
+                          entry?.title ?? key,
+                        )
+                      }}
+                    >
+                      <Tags />
+                      <span>{key}</span>
+                      <small>
+                        {resolved
+                          ? entry
+                            ? `${formatInline(entry)} · ${formatBibliography(entry)}`
+                            : t('inspector.inBibliography')
+                          : t('inspector.missing')}
+                      </small>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </WidgetCard>
+        )
+      case 'publish':
+        return (
+          <WidgetCard title={t('inspector.publishing')}>
+            <button type="button" className="primary-button" onClick={onOpenPublishCenter}>
+              {t('inspector.openPublishCenter')}
+            </button>
+          </WidgetCard>
+        )
+      case 'formats':
+        return (
+          <details className="inspector-formats" data-help-topic="export">
+            <summary>{t('inspector.exportProfiles')}</summary>
+            <div className="export-grid">
+              {exportProfiles.map((profile) => (
+                <button
+                  type="button"
+                  key={profile.id}
+                  disabled={!activePath || isExporting}
+                  onClick={() => {
+                    setPreviewProfileId(profile.id)
+                    setStatusDockToJobs()
+                    void exportWithProfile(profile.id)
+                  }}
+                >
+                  <Archive />
+                  {profile.label}
+                </button>
+              ))}
+            </div>
+            <label className="export-preview-selection">
+              Preview format
+              <select value={selectedPreviewProfile?.id ?? ''} disabled={isExporting || !selectedPreviewProfile} onChange={(event) => setPreviewProfileId(event.target.value)}>
+                {exportProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.label}</option>)}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="primary-button"
+              disabled={!activePath || isExporting || !selectedPreviewProfile}
+              onClick={() => {
+                setStatusDockToJobs()
+                if (!selectedPreviewProfile) return
+                void exportWithProfile(selectedPreviewProfile.id, true)
+              }}
+            >
+              {isExporting ? t('inspector.exporting') : t('inspector.previewExportCommand')}
+            </button>
+            {isExporting ? (
+              <button type="button" className="toolbar-button" onClick={() => void cancelExport()}>
+                {t('inspector.cancelExport')}
+              </button>
+            ) : null}
+            {exportResult ? (
+              <p className="export-result" role="status">
+                {exportResult.dry_run
+                  ? t('inspector.dryRun', { command: exportResult.command.join(' ') })
+                  : t('inspector.exportedTo', { path: exportResult.artifact_path })}
+              </p>
+            ) : null}
+          </details>
+        )
+    }
+  }
+
   return (
     <aside className="inspector-panel" aria-label={t('inspector.ariaLabel')} ref={railRef} data-help-topic="inspector">
       {/* ── Tab bar ─────────────────────────────────────────────────────────── */}
       <div className="inspector-tabs-shell">
-      <div className="inspector-tabs" role="tablist" aria-label={t('inspector.modeAria')} onKeyDown={handleTablistKeys}>
+      <div ref={tabsRef} className="inspector-tabs" role="tablist" aria-label={t('inspector.modeAria')} onKeyDown={handleTablistKeys}>
         {(['inspector', 'preview', 'plugins'] as const).map((mode) => (
           <button
             type="button"
@@ -201,10 +455,10 @@ function InspectorRailImpl({
           </button>
         ))}
       </div>
-      <button type="button" className="inspector-tabs-reveal" aria-label={t('inspector.moreTabs')}
+      {tabsOverflow && <button type="button" className="inspector-tabs-reveal" aria-label={t('inspector.moreTabs')}
         onClick={() => document.getElementById('inspector-tab-plugins')?.scrollIntoView({ block: 'nearest', inline: 'end', behavior: 'smooth' })}>
         <ChevronRight aria-hidden="true" size={16} />
-      </button>
+      </button>}
       </div>
 
       {/* ── Preset row ──────────────────────────────────────────────────────── */}
@@ -227,9 +481,6 @@ function InspectorRailImpl({
               </button>
             ))}
           </div>
-          <p className="inspector-preset-description">
-            {t(`inspector.preset.${inspectorPreset}.description`)}
-          </p>
         </div>
       ) : null}
 
@@ -251,7 +502,16 @@ function InspectorRailImpl({
               missingCitations={missingCitations}
               onOpenPublish={onOpenPublishCenter}
             />
-            {splitPreview ? (
+            {pinnedDraft && !splitPreview && independentPreview?.deref() !== pinnedDraft ? (
+              <div className="preview-sync-hint">
+                <button className="toolbar-button" onClick={() => pinnedDraft.focus()}>
+                  {{ en: 'Focus pinned preview', de: 'Angeheftete Vorschau fokussieren', fa: 'تمرکز روی پیش‌نمایش سنجاق‌شده' }[previewLocale]}
+                </button>
+                <button className="toolbar-button" onClick={() => setIndependentPreview(new WeakRef(pinnedDraft))}>
+                  {{ en: 'Open separate output', de: 'Separate Ausgabe öffnen', fa: 'باز کردن خروجی جداگانه' }[previewLocale]}
+                </button>
+              </div>
+            ) : splitPreview ? (
               <p className="preview-sync-hint" role="status">
                 {t('inspector.previewSyncSplit')}
               </p>
@@ -296,7 +556,7 @@ function InspectorRailImpl({
                 </WidgetCard>
               </>
             )}
-            {presetConfig.showCitations ? (
+            {presetConfig.widgets.includes('citations') ? (
               <ReferencesPreviewPanel
                 citationKeys={citationRows}
                 bibliography={bibliography}
@@ -318,7 +578,7 @@ function InspectorRailImpl({
                     ))}
                   </div>
                 </WidgetCard>
-                {presetConfig.showQuality ? (
+                {presetConfig.widgets.includes('quality') ? (
                   <NoteQualityCard
                     activePath={activePath}
                     health={health}
@@ -347,228 +607,16 @@ function InspectorRailImpl({
         hidden={activeMode !== 'inspector'}
       >
         {activeMode === 'inspector' ? (
-          vaultOpen ? <>
-            {presetConfig.showOutline ? (
-              <WidgetCard title={t('inspector.outline')}>
-                <div className="compact-list">
-                  {inspectorOutline.length === 0 ? (
-                    <EmptyState icon={<Hash />} title={t('inspector.noHeadings')} description={t('inspector.noHeadingsHint')} />
-                  ) : (
-                    inspectorOutline.map((heading) => (
-                      <div className="outline-row" key={`${heading.line}:${heading.label}`}>
-                        <button type="button" onClick={() => jumpToOutlineHeading(heading)}>
-                          <FileText />
-                          <span>{heading.label}</span>
-                          <small>H{heading.level}</small>
-                        </button>
-                        {activePath ? (
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={t('inspector.renameSection', { label: heading.label })}
-                            onClick={() => onRenameSection(heading.label)}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                        ) : null}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </WidgetCard>
-            ) : null}
-
-            {showInspectorHealth ? (
-              <WidgetCard title={t('inspector.noteHealth')} action={healthAction} onAction={onOpenHealthDashboard}>
-                {inspectorPreset === 'balanced' && vaultChecksClear ? (
-                  <details className="inspector-health-breakdown">
-                    <summary>{t('inspector.health.showDetails')}</summary>
-                    <div className="metric-grid">
-                      {healthMetrics.map(([label, value]) => (
-                        <div className="metric" key={label}>
-                          <span>{label}</span>
-                          <strong>{value}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                ) : (
-                  <div className="metric-grid">
-                    {healthMetrics.map(([label, value]) => (
-                      <div className="metric" key={label}>
-                        <span>{label}</span>
-                        <strong>{value}</strong>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </WidgetCard>
-            ) : null}
-
-            {presetConfig.showQuality ? (
-              <NoteQualityCard
-                activePath={activePath}
-                health={health}
-                outboundLinks={inspectorLinks.length}
-                backlinkCount={backlinks.length}
-                citationKeys={citationRows}
-                bibliographyKeys={bibliographyKeys}
-                isNoteDirty={isNoteDirty}
-                onOpenWorkbench={onOpenKnowledgeWorkbench}
-                onOpenPublish={onOpenPublishCenter}
-                onOpenGraph={onOpenGraph}
-              />
-            ) : null}
-
-            {presetConfig.showLinks ? (
-              <WidgetCard title={t('inspector.outgoingLinks')}>
-                <div className="compact-list">
-                  {inspectorLinks.length === 0 ? (
-                    <EmptyState icon={<Link2 />} title={t('inspector.noWikilinks')} description={t('inspector.noWikilinksHint')} />
-                  ) : (
-                    inspectorLinks.map((row) => {
-                      const blockMatch = row.match(/#\^([^\]]+)$/)
-                      return (
-                        <div className="outline-row" key={row}>
-                          <button type="button" onClick={() => openWikilinkTarget(row)}>
-                            <FileText />
-                            <span>{row}</span>
-                          </button>
-                          {blockMatch && activePath && onRenameBlock ? (
-                            <button
-                              type="button"
-                              className="icon-button"
-                              aria-label={t('inspector.renameBlock', { label: blockMatch[1] })}
-                              onClick={() => onRenameBlock(blockMatch[1])}
-                            >
-                              <Pencil size={14} />
-                            </button>
-                          ) : null}
-                        </div>
-                      )
-                    })
-                  )}
-                </div>
-              </WidgetCard>
-            ) : null}
-
-            {presetConfig.showBacklinks ? (
-              <WidgetCard title={t('inspector.backlinks')}>
-                <div className="compact-list">
-                  {backlinks.length === 0 ? (
-                    <EmptyState icon={<BookOpen />} title={t('inspector.noBacklinks')} description={t('inspector.noBacklinksHint')} />
-                  ) : (
-                    backlinks.map((hit) => (
-                      <button type="button" key={`${hit.from_path}:${hit.line}`} onClick={() => openNote(hit.from_path)}>
-                        <FileText />
-                        <span>{hit.from_title}</span>
-                        <small>L{hit.line}</small>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </WidgetCard>
-            ) : null}
-
-            {presetConfig.showCitations ? (
-              <WidgetCard title={t('inspector.citations')}>
-                <div className="compact-list">
-                  {citationRows.length === 0 ? (
-                    <EmptyState icon={<Quote />} title={t('inspector.noCitations')} description={t('inspector.noCitationsHint')} />
-                  ) : (
-                    citationRows.map((key) => {
-                      const resolved = bibliographyKeys.has(key)
-                      const entry = bibliography.find((row) => row.key === key)
-                      return (
-                        <button
-                          type="button"
-                          key={key}
-                          className={resolved ? 'resolved' : 'unresolved'}
-                          onClick={() => {
-                            insertSnippet(`[@${key}] `)
-                            logActivity(
-                              resolved ? 'success' : 'error',
-                              resolved ? t('inspector.citationResolved') : t('inspector.citationUnresolved'),
-                              entry?.title ?? key,
-                            )
-                          }}
-                        >
-                          <Tags />
-                          <span>{key}</span>
-                          <small>
-                            {resolved
-                              ? entry
-                                ? `${formatInline(entry)} · ${formatBibliography(entry)}`
-                                : t('inspector.inBibliography')
-                              : t('inspector.missing')}
-                          </small>
-                        </button>
-                      )
-                    })
-                  )}
-                </div>
-              </WidgetCard>
-            ) : null}
-
-            {presetConfig.showExportQuick ? (
-              <WidgetCard title={t('inspector.publishing')}>
-                <p className="health-subtitle">{t('inspector.publishingHint')}</p>
-                <button type="button" className="primary-button" onClick={onOpenPublishCenter}>
-                  {t('inspector.openPublishCenter')}
-                </button>
-              </WidgetCard>
-            ) : (
-              <WidgetCard title={t('inspector.exportProfiles')}>
-                <div className="export-grid">
-                  {exportProfiles.map((profile) => (
-                    <button
-                      type="button"
-                      key={profile.id}
-                      disabled={!activePath || isExporting}
-                      onClick={() => {
-                        setPreviewProfileId(profile.id)
-                        setStatusDockToJobs()
-                        void exportWithProfile(profile.id)
-                      }}
-                    >
-                      <Archive />
-                      {profile.label}
-                    </button>
-                  ))}
-                </div>
-                <label className="export-preview-selection">
-                  Preview format
-                  <select value={selectedPreviewProfile?.id ?? ''} disabled={isExporting || !selectedPreviewProfile} onChange={(event) => setPreviewProfileId(event.target.value)}>
-                    {exportProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.label}</option>)}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="primary-button"
-                  disabled={!activePath || isExporting || !selectedPreviewProfile}
-                  onClick={() => {
-                    setStatusDockToJobs()
-                    if (!selectedPreviewProfile) return
-                    void exportWithProfile(selectedPreviewProfile.id, true)
-                  }}
-                >
-                  {isExporting ? t('inspector.exporting') : t('inspector.previewExportCommand')}
-                </button>
-                {isExporting ? (
-                  <button type="button" className="toolbar-button" onClick={() => void cancelExport()}>
-                    {t('inspector.cancelExport')}
-                  </button>
-                ) : null}
-                {exportResult ? (
-                  <p className="export-result" role="status">
-                    {exportResult.dry_run
-                      ? t('inspector.dryRun', { command: exportResult.command.join(' ') })
-                      : t('inspector.exportedTo', { path: exportResult.artifact_path })}
-                  </p>
-                ) : null}
-              </WidgetCard>
+          openingVault ? null : vaultOpen ? <>
+            {inspectorPreset === 'cleanup' && (
+              <button type="button" className="toolbar-button" onClick={onOpenKnowledgeWorkbench}>
+                {t('noteQuality.repairIssues')}
+              </button>
             )}
-          </> : <EmptyState icon={<BookOpen />} title={t('inspector.noVaultTitle')} description={t('inspector.noVaultHint')} />
+            {presetConfig.widgets.map(widget => (
+              <Fragment key={widget}>{renderWidget(widget)}</Fragment>
+            ))}
+          </> : <EmptyState icon={<BookOpen />} title={t('inspector.noVaultTitle')} />
         ) : null}
       </div>
 
@@ -593,6 +641,8 @@ function InspectorRailImpl({
           >
             <Suspense fallback={<div className="panel-loading" role="status">{t('inspector.loadingStore')}</div>}>
               <StorePanel
+              pluginRequest={plugins.pluginRequest}
+              clearPluginRequest={plugins.clearPluginRequest}
               plugins={plugins.plugins}
               templatePacks={plugins.templatePacks}
               safeMode={plugins.safeMode}

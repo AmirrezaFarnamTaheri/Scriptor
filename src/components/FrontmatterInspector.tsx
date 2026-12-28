@@ -102,7 +102,7 @@ export function FrontmatterInspector({
             ))}
           </ul>
         )}
-        {noteHasUnsavedChanges ? <p role="alert">Save the note in the editor first, then reopen Frontmatter to avoid overwriting unsaved text.</p> : null}
+        {noteHasUnsavedChanges ? <p role="alert">Save your edits first, then reopen Frontmatter.</p> : null}
         {error ? <p className="settings-status" role="alert">{error}</p>
           : status ? <p className="settings-status" role="status">{status}</p> : null}
         <footer className="frontmatter-actions">

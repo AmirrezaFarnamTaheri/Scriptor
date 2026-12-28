@@ -36,7 +36,7 @@ export const CheatsheetPanel = memo(function CheatsheetPanel({ onClose }: Cheats
               <BookOpen size={18} />
               Cheatsheet
             </h2>
-            <p className="health-subtitle">Markdown, links between notes, search rules, and ready-to-use examples</p>
+            <p className="health-subtitle">Markdown, diagrams and math</p>
           </div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close cheatsheet">
             <X />
@@ -76,7 +76,7 @@ export const CheatsheetPanel = memo(function CheatsheetPanel({ onClose }: Cheats
               {MATH_SNIPPETS.map((snippet) => (
                 <li key={snippet.name}>
                   <strong>{snippet.description}</strong>
-                  <pre>{snippet.content.trim()}</pre>
+                  <pre>{snippet.content.trim().replace('${1:equation}', 'E = mc^2')}</pre>
                 </li>
               ))}
             </ul>

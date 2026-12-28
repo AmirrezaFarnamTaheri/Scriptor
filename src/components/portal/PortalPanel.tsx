@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import { Layers, Pin, Plus, Search, Trash2 } from 'lucide-react'
 
 import { parseShortcut, formatShortcutLabel, type PortalAction, type PortalCategory, type PortalItem } from '@scriptor/portal'
@@ -45,6 +45,10 @@ export const PortalPanel = memo(function PortalPanel({
   const [error, setError] = useState('')
   const [activeCategory, setActiveCategory] = useState(categories[0]?.id ?? 'custom')
   const [searchQuery, setSearchQuery] = useState('')
+  const [editorOpen, setEditorOpen] = useState(false)
+  const titleField = useRef<HTMLInputElement>(null)
+  const editTrigger = useRef<HTMLButtonElement>(null)
+  const newItemDraft = useRef<Partial<PortalItem>>({})
   const [draft, setDraft] = useState<Partial<PortalItem>>({
     categoryId: activeCategory,
     action: 'copy',
@@ -116,13 +120,13 @@ export const PortalPanel = memo(function PortalPanel({
       createdAt: draft.createdAt ?? now,
       updatedAt: now,
     })
-    setDraft({ categoryId: activeCategory, action: 'copy', shortcut: '' })
+    if (!draft.id || !newItemDraft.current.title && !newItemDraft.current.body) setEditorOpen(false)
+    setDraft(draft.id ? newItemDraft.current : { categoryId: activeCategory, action: 'copy', shortcut: '' })
   }
 
   return (
     <UnifiedPanelShell
       title="Portal"
-      subtitle="Categorized clipboard — copy, insert, or open with optional shortcuts"
       icon={<Layers size={18} />}
       ariaLabel="Portal"
       helpTopic="portal"
@@ -145,6 +149,10 @@ export const PortalPanel = memo(function PortalPanel({
               aria-label="Filter portal items"
             />
           </label>
+          {!editorOpen && <button className="toolbar-button" type="button" onClick={() => {
+            setEditorOpen(true)
+            requestAnimationFrame(() => titleField.current?.focus())
+          }}>New item</button>}
           {pinnedCopies.length > 1 ? (
             <button type="button" className="toolbar-button" onClick={() => void copyPinned()}>
               Copy pinned ({pinnedCopies.length})
@@ -203,10 +211,21 @@ export const PortalPanel = memo(function PortalPanel({
                   <button type="button" className="toolbar-button" onClick={() => void invokeItem(item)} aria-label={actionLabel[item.action] + ' ' + item.title}>
                     {actionLabel[item.action]}
                   </button>
-                  <button type="button" className="toolbar-button" onClick={() => setDraft(item)} title="Edit">
+                    <button type="button" className="toolbar-button" onClick={(event) => {
+                      if (!draft.id) newItemDraft.current = draft
+                      editTrigger.current = event.currentTarget
+                      setError('')
+                      setNotice('')
+                      setEditorOpen(true)
+                      setDraft(item)
+                      requestAnimationFrame(() => titleField.current?.focus())
+                    }} title="Edit">
                     Edit
                   </button>
-                  <button type="button" className="icon-button" onClick={() => onDeleteItem(item.id)} aria-label={'Delete ' + item.title}>
+                  <button type="button" className="icon-button" onClick={() => {
+                    if (draft.id === item.id) setDraft(newItemDraft.current)
+                    onDeleteItem(item.id)
+                  }} aria-label={'Delete ' + item.title}>
                     <Trash2 size={14} />
                   </button>
                 </div>
@@ -215,7 +234,7 @@ export const PortalPanel = memo(function PortalPanel({
           )}
         </ul>
 
-        <form
+        {editorOpen && <form
           className="portal-form saved-views-form"
           onSubmit={(event) => {
             event.preventDefault()
@@ -225,7 +244,7 @@ export const PortalPanel = memo(function PortalPanel({
           <h3>{draft.id ? 'Edit item' : 'New item'}</h3>
           <label>
             Title
-            <input value={draft.title ?? ''} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} />
+            <input ref={titleField} value={draft.title ?? ''} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} />
           </label>
           <label>
             Body
@@ -261,10 +280,19 @@ export const PortalPanel = memo(function PortalPanel({
             <span>Pin for quick invoke bar and shortcut palette</span>
           </label>
           <button type="submit" className="primary-button" disabled={!draft.title?.trim() || !draft.body?.trim()}>
-            <Plus size={14} />
+            {!draft.id && <Plus size={14} />}
             {draft.id ? 'Update item' : 'Add item'}
           </button>
-        </form>
+          {draft.id && (
+            <button type="button" className="toolbar-button" onClick={() => {
+              setDraft(newItemDraft.current)
+              setError('')
+              if (editTrigger.current?.isConnected) editTrigger.current.focus()
+              else titleField.current?.focus()
+            }}>Cancel edit</button>
+          )}
+          {!draft.id && <button type="button" className="toolbar-button" onClick={() => setEditorOpen(false)}>Hide editor</button>}
+        </form>}
       </div>
     </UnifiedPanelShell>
   )

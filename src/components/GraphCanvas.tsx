@@ -201,6 +201,8 @@ export function GraphCanvas({ nodes, edges, focusPath, width, height, onSelectNo
     ctx.translate(tx, ty)
     ctx.scale(scale, scale)
 
+    const compactOverview = radiusScale < 1
+    const activeId = hoveredId ?? keyboardNode?.id ?? (compactOverview ? focusedNodeId : null)
     for (const edge of renderEdges) {
       const src = nodeMap.current.get(edge.source)
       const tgt = nodeMap.current.get(edge.target)
@@ -219,14 +221,14 @@ export function GraphCanvas({ nodes, edges, focusPath, width, height, onSelectNo
       const targetRadius = (tgt.path === focusPath ? 22 : 17) * radiusScale
       const endX = tgt.x + ox - ux * targetRadius
       const endY = tgt.y + oy - uy * targetRadius
-      const faded = Boolean(hoveredId && hoveredId !== edge.source && hoveredId !== edge.target)
+      const faded = Boolean(activeId && activeId !== edge.source && activeId !== edge.target)
       const edgeColor = edge.kind === 'wikilink' ? primaryColor : mutedColor
 
       ctx.save()
       ctx.globalAlpha = faded ? 0.2 : reduceClutter ? 0.85 : edge.kind === 'wikilink' ? 0.65 : 0.50
       ctx.strokeStyle = edgeColor
       ctx.fillStyle = edgeColor
-      ctx.lineWidth = reduceClutter ? 1.8 : 1.25
+      ctx.lineWidth = reduceClutter ? 1.8 : compactOverview && faded ? 0.9 : 1.25
       ctx.beginPath()
       ctx.moveTo(startX, startY)
       ctx.lineTo(endX, endY)
@@ -250,8 +252,8 @@ export function GraphCanvas({ nodes, edges, focusPath, width, height, onSelectNo
     // Opaque label plates must not overlap when a 120-node view is clustered.
     ctx.font = '11px sans-serif'
     ctx.textAlign = 'center'
-    const visibleLabels = renderNodes.filter(node => renderNodes.length < 60 || highlightedNeighborIds.includes(node.id) ||
-      node.path === focusPath || hoveredId === node.id || keyboardNode?.id === node.id)
+    const visibleLabels = renderNodes.filter(node => renderNodes.length < 60 || (!compactOverview && highlightedNeighborIds.includes(node.id)) ||
+      (!compactOverview && node.path === focusPath) || hoveredId === node.id || keyboardNode?.id === node.id)
     const labelText = new Map(visibleLabels.map(node => [node.id, node.label.length > 18 ? node.label.slice(0, 17) + '…' : node.label]))
     const placedLabels = placeGraphLabels(visibleLabels.map(node => ({
       id: node.id, x: node.x, y: node.y,
@@ -259,14 +261,19 @@ export function GraphCanvas({ nodes, edges, focusPath, width, height, onSelectNo
       height: LABEL_PLATE_HEIGHT,
       priority: hoveredId === node.id || keyboardNode?.id === node.id ? 0 : node.path === focusPath ? 1 : 2,
     })), width, height)
-    for (const label of placedLabels) {
-      ctx.fillStyle = surfaceColor
-      ctx.beginPath()
-      ctx.roundRect(label.left, label.top, label.right - label.left, label.bottom - label.top, 3)
-      ctx.fill()
-      ctx.fillStyle = inkColor
-      ctx.fillText(labelText.get(label.id) ?? '', (label.left + label.right) / 2, label.bottom - 4)
+    // The phone header already names the active note. Draw only the inspected
+    // label above the dots so neighboring markers cannot obscure its text.
+    const drawLabels = () => {
+      for (const label of placedLabels) {
+        ctx.fillStyle = surfaceColor
+        ctx.beginPath()
+        ctx.roundRect(label.left, label.top, label.right - label.left, label.bottom - label.top, 3)
+        ctx.fill()
+        ctx.fillStyle = inkColor
+        ctx.fillText(labelText.get(label.id) ?? '', (label.left + label.right) / 2, label.bottom - 4)
+      }
     }
+    if (!compactOverview) drawLabels()
 
     for (const node of renderNodes) {
       const isFocus = node.path === focusPath
@@ -306,6 +313,7 @@ export function GraphCanvas({ nodes, edges, focusPath, width, height, onSelectNo
       ctx.restore()
     }
 
+    if (compactOverview) drawLabels()
     ctx.restore()
   }, [
     renderNodes,

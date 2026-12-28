@@ -27,6 +27,20 @@ function editorText(page: Page): Locator {
 }
 
 test.describe('Note rename', () => {
+  test('editing a rename invalidates the displayed plan', async ({ page }) => {
+    const dialog = await openRenameDialog(page, 'Research Plan.md')
+    const name = dialog.getByLabel('New filename')
+    await name.fill('Renamed')
+    await dialog.getByText('Dry run').click()
+    await expect(dialog.locator('.rename-preview')).toBeVisible()
+    await dialog.getByRole('checkbox').uncheck()
+    await page.screenshot({path:test.info().outputPath('rename.png')})
+    await expect(dialog.locator('.rename-preview')).toHaveCount(0)
+    await dialog.getByText('Dry run').click()
+    await expect(dialog.locator('.rename-preview')).toBeVisible()
+    await name.fill('Second')
+    await expect(dialog.locator('.rename-preview')).toHaveCount(0)
+  })
   test('renaming another note preserves the active draft and refreshes rewritten backlinks', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('scriptor:editor-mode', 'codemirror'))
     await launchApp(page)
@@ -44,6 +58,8 @@ test.describe('Note rename', () => {
     await expect(editor).toContainText('Unsaved research observation')
     await expect(editor).toContainText('[[Renamed Research]]')
     await expect(editor).not.toContainText('[[Research Plan]]')
+    await expect(page.locator('.tab-item .tab-title').filter({ hasText: /^Research Plan$/ })).toHaveCount(0)
+    await expect(page.locator('.tab-item .tab-title').filter({ hasText: /^Renamed Research$/ })).toHaveCount(1)
   })
 
   test('rename dialog structure is accessible', async ({ page }) => {

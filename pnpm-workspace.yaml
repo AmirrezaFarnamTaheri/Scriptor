@@ -2,6 +2,11 @@
 # no longer reads (it warns "The 'pnpm' field in package.json is no longer read").
 # See https://pnpm.io/settings
 overrides:
+  parse5: 8.1.1
+  browserslist: 4.28.7
+  baseline-browser-mapping: 2.11.0
+  zod: 4.6.6
+  semver@6: 6.3.2
   # GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr, and GHSA-c6gr-qvv4-5v3f
   # are fixed in 3.4.17; enforce it for Monaco and other transitive copies.
   dompurify: ">=3.4.17 <4"

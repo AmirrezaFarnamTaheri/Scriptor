@@ -500,8 +500,8 @@
 @container (max-width: 440px) {
   .editor-primary-formatting .tools-trigger {
     width: auto;
-    min-width: 72px;
-    padding-inline: 8px;
+    min-width: 64px;
+    padding-inline: 4px;
     gap: 4px;
   }
   .editor-primary-formatting .tools-trigger .toolbar-menu-trigger-label {
@@ -509,4 +509,10 @@
     font-size: 12px;
     font-weight: 600;
   }
+}
+
+/* The Tools menu also provides customization. Leave the trailing actions
+   unobstructed when a separate customization button would overlap them. */
+@container (max-width: 440px) {
+  .format-row.editor-toolbar .toolbar-pinned .customize-trigger { display: none; }
 }

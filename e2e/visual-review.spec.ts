@@ -244,6 +244,7 @@ test.describe('visual review states', () => {
     const workspace = page.getByRole('main', { name: 'Scriptor workspace' })
     await expect(workspace).toBeVisible()
     await expect(page.getByText('Open your writing workspace', { exact: true })).toBeVisible()
+    await expect(page.locator('.editor-empty-card small, .inspector-panel .empty-state-desc')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Open vault', exact: true })).toBeVisible()
     await expect(page.getByRole('complementary', { name: 'Vault', exact: true }).getByRole('button', { name: 'Open vault folder', exact: true })).toHaveCount(0)
     await expect(page.locator('.inspector-panel')).toContainText('Open a vault to inspect notes')
@@ -411,6 +412,7 @@ test.describe('visual review states', () => {
     // the status badge and source control remain visible without side scrolling.
     await expect.poll(() => tableWrap.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     await expectNoHorizontalOverflow(page)
+    await installedSection.evaluate(section => section.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await captureElement(page, installedSection, 'visual-mcp-sharing-table.png')
   })
 
@@ -652,7 +654,10 @@ test.describe('visual review states', () => {
     await expect(workbench.getByText(/Reviewing 1 of 3/)).toBeVisible()
     await settleLayout(page)
 
+    await expect(rows).toHaveText([/in 0\b/, /in 0\b/, /in 0\b/])
     await captureElement(page, workbench, 'visual-knowledge-triage-populated.png')
+    await workbench.getByRole('tab', { name: /No outgoing links/ }).click()
+    await expect(rows).toHaveText([/out 0\b/])
   })
 
   test('a returning writer keeps diagnostics dock collapsed until requested', async ({ page }) => {
@@ -770,7 +775,11 @@ test.describe('visual review states', () => {
         && rect.bottom <= window.innerHeight
         && element.scrollWidth <= element.clientWidth + 1
     })).toBe(true)
+    await expect(help.locator('.help-preflight')).toBeHidden()
+    await expect(help.getByText('Scope and consequences')).toBeVisible()
     await captureElement(page, help, 'visual-help-mobile-390.png')
+    await help.locator('summary').first().click()
+    await expect(help.locator('.help-preflight')).toBeVisible()
   })
 
   test('Persian RTL Help keeps mixed-direction content bounded', async ({ page }) => {
@@ -823,15 +832,16 @@ test.describe('visual review states', () => {
     const mobileTools = page.locator('.editor-primary-formatting .tools-trigger')
     await expect(mobileTools).toBeInViewport({ ratio: 1 })
     await expect(mobileTools.locator('.toolbar-menu-trigger-label')).toBeVisible()
+    await expect(page.locator('.editor-toolbar .customize-trigger')).toBeHidden()
     await mobileTools.click()
     await expect(page.getByRole('menuitem', { name: /Customize/i })).toBeVisible()
     await page.keyboard.press('Escape')
     const toolbarScroll = page.locator('.format-row.editor-toolbar')
-    await expect.poll(() => toolbarScroll.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(20)
-    await expect(toolbarScroll).toHaveCSS('scrollbar-width', 'thin')
-    await toolbarScroll.evaluate(element => { element.scrollLeft = element.scrollWidth })
-    await expect.poll(() => toolbarScroll.evaluate(element => element.scrollLeft)).toBeGreaterThan(10)
-    await toolbarScroll.evaluate(element => { element.scrollLeft = 0 })
+    // Default formatting commands now move into Tools at phone widths.
+    await expect.poll(() => toolbarScroll.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
+    await mobileTools.click()
+    await expect(page.getByRole('menuitem', { name: /^Bold/ })).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect.poll(() => page.locator('header.topbar').evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     await expectNoHorizontalOverflow(page)
     await captureVisual(page, 'visual-mobile-320.png')
@@ -919,6 +929,8 @@ test.describe('visual review states', () => {
     )).toBe(true)
     await expect(page.locator('.status-strip')).not.toContainText('fresh')
     await expectNoHorizontalOverflow(page)
+    await expect.poll(() => page.locator('.vault-nav-label').evaluateAll(labels =>
+      labels.length === 2 && labels.every(label => label.scrollWidth <= label.clientWidth + 1))).toBe(true)
     await captureVisual(page, 'visual-workspace-de-1024.png')
   })
 
@@ -1148,6 +1160,10 @@ test.describe('visual review states', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     const firstSkeletonRow = page.locator('.vault-skeleton-row').first()
     await expect(firstSkeletonRow).toBeVisible({ timeout: 5_000 })
+    await expect(page.locator('.editor-empty-card')).toHaveCount(0, { timeout: 2000 })
+    await expect(page.getByText('Opening vault…', { exact: true })).toHaveCount(1)
+    await expect(page.locator('.inspector-panel, .topbar')).toHaveCount(0)
+    await expect(page.locator('.editor-status')).toHaveCount(0)
     await expect(page.locator('.vault-tree-skeleton .panel-loading')).toHaveCount(0)
     const skeletonGeometry = await firstSkeletonRow.evaluate((element) => {
       const row = element.getBoundingClientRect()
@@ -1369,6 +1385,8 @@ test.describe('visual review states', () => {
     if (!(await backgroundEngine.isChecked())) await backgroundEngine.check()
     const daemon = settings.locator('.daemon-ops-panel')
     await expect(daemon).toBeVisible()
+    await expect(settings.getByRole('button', { name: 'Refresh status', exact: true })).toHaveCount(1)
+    await expect(daemon.getByRole('button', { name: 'Start engine', exact: true })).toBeVisible()
     await daemon.scrollIntoViewIfNeeded()
     await captureElement(page, daemon, 'visual-settings-daemon-operations.png')
 
@@ -1868,8 +1886,9 @@ test.describe('visual review states', () => {
       expect(style.height).toBeGreaterThanOrEqual(36)
       expect(style.radius).toBeGreaterThan(0)
     }
-    await expect.poll(() => scrollOwner.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
     await captureElement(page, portal, 'visual-portal.png')
+    await portal.getByRole('button', { name: 'New item' }).click()
+    await expect.poll(() => scrollOwner.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
 
     await scrollOwner.evaluate((element) => { element.scrollTop = element.scrollHeight })
     const pinOption = portal.getByText('Pin for quick invoke bar and shortcut palette', { exact: true })
@@ -2121,6 +2140,7 @@ test.describe('visual review states', () => {
       await tab.click()
       await expect(tab).toHaveAttribute('aria-selected', 'true')
       await expect(workbench).toContainText(state.text)
+      if (state.tab === 'Discover') await expect(workbench.locator('.knowledge-discover-actions button')).toHaveCount(1)
       if (state.tab === 'Collections') {
         await expect(workbench).not.toContainText(/Cannot read properties|Search failed/)
       }
@@ -2152,8 +2172,9 @@ test.describe('visual review states', () => {
     const gmail = page.locator('.gmail-manager-panel')
     await expect(gmail).toBeVisible()
     await expect(gmail).toContainText('Gmail is not connected')
-    await expect(gmail.getByRole('searchbox')).toBeDisabled()
-    await expect(gmail.getByRole('button', { name: 'Search or refresh messages' })).toBeDisabled()
+    await expect(gmail.getByRole('searchbox')).toHaveCount(0)
+    await expect(gmail.getByRole('button', { name: 'Search or refresh messages' })).toHaveCount(0)
+    await expect(gmail.getByRole('button', { name: 'Connect with Google' })).toBeEnabled()
     await captureElement(page, gmail, 'visual-gmail-disconnected.png')
   })
 
@@ -2185,6 +2206,7 @@ test.describe('visual review states', () => {
     await expect(themeCustomizer).toBeVisible()
     await expect(themeCustomizer.getByRole('heading', { name: 'Create a color theme', exact: true })).toBeVisible()
     await expect(themeCustomizer.getByRole('button', { name: 'Create New Theme', exact: true })).toBeVisible()
+    await expect(themeCustomizer.locator('.category-toggle button')).toHaveText(['Dark', 'Light', 'Contrast'])
     await captureElement(page, themeCustomizer, 'visual-theme-customizer.png')
   })
 
@@ -2207,6 +2229,9 @@ test.describe('visual review states', () => {
   test('Publish preflight and print-layout evidence', async ({ page }) => {
     await openVisualWorkspace(page)
     await page.locator('.workspace-mode-strip').getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Export & publish' })).toHaveCount(0)
+    await openCommandPalette(page)
+    await runCommand(page, 'Open publish center')
 
     const publish = page.getByRole('dialog', { name: 'Export & publish', exact: true })
     await expect(publish).toBeVisible()
@@ -2318,6 +2343,9 @@ test.describe('visual review states', () => {
     await expect.poll(() => backup.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     // Schedule options may extend beyond the viewport. Capture the bounded,
     // scrollable Settings dialog rather than requiring a long form to fully fit.
+    const inventory = settings.locator('section[aria-labelledby="recovery-center-title"]')
+    await expect(inventory).toContainText('1 reported')
+    await expect(inventory).not.toContainText('items reported by the current-vault source')
     await captureElement(page, settings, 'visual-settings-backups.png')
   })
 
@@ -2424,6 +2452,8 @@ test.describe('visual review states', () => {
     await expect(viewer.locator('#loading')).toBeHidden({ timeout: 30_000 })
     await expect(viewer.locator('#text-layer')).toContainText('Scriptor Reader', { timeout: 30_000 })
     await expect(viewer.locator('#page-shell')).toBeVisible()
+    await expect.poll(() => page.locator('.vault-nav-label').evaluateAll(labels =>
+      labels.length === 2 && labels.every(label => label.scrollWidth <= label.clientWidth + 1))).toBe(true)
     await captureVisual(page, 'visual-reader-pdf-workspace.png')
     await reader.getByRole('button', { name: 'Close' }).click()
 

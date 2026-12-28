@@ -105,6 +105,8 @@ export function McpPanel({
   onGenerateDraft,
 }: McpPanelProps) {
   const { t } = useI18n()
+  const [showDescriptions, setShowDescriptions] = useState(false)
+  const [accessOpen, setAccessOpen] = useState(false)
   const [tab, setTab] = useState<McpTab>('recipes')
   const [selectedTool, setSelectedTool] = useState(tools[0]?.name ?? 'mcp.search')
   const [inputError, setInputError] = useState(false)
@@ -181,7 +183,6 @@ export function McpPanel({
   return (
     <UnifiedPanelShell
       title={t('mcp.title')}
-      subtitle={t('mcp.authorizationSubtitle')}
       icon={<Sparkles size={18} />}
       ariaLabel={t('mcp.title')}
       helpTopic="mcp"
@@ -194,9 +195,13 @@ export function McpPanel({
         { id: 'sharing', label: t('mcp.tabSharing') },
       ]}
       activeTab={tab}
-      onTabChange={(next) => setTab(next as McpTab)}
+      onTabChange={(next) => { setTab(next as McpTab); setAccessOpen(false) }}
     >
-      {tab !== 'sharing' ? (
+      {tab !== 'sharing' && tab !== 'recipes' && mode !== 'off' &&
+        <button type="button" className="toolbar-button" aria-expanded={accessOpen} onClick={() => setAccessOpen(value => !value)}>
+          {t('mcp.authorizationHeading')} · {t(MODE_META[mode].labelKey)}
+        </button>}
+      {tab !== 'sharing' && (tab === 'recipes' || mode === 'off' || accessOpen) ? (
         <section className="mcp-authorization" aria-labelledby="mcp-authorization-heading">
           <div className="mcp-authorization-heading">
             <div>
@@ -245,7 +250,7 @@ export function McpPanel({
               )
             })}
           </div>
-          {vaultRoot && <ExternalMcpSetup vault={vaultRoot} enabled={mode !== 'off'} />}
+
           <div className="mcp-mode-actions">
             {aiEnabled && activePath && onGenerateDraft ? (
               <button type="button" className="toolbar-button" onClick={onGenerateDraft}>
@@ -264,6 +269,7 @@ export function McpPanel({
         </section>
       ) : null}
 
+      {vaultRoot && (tab === 'recipes' || tab === 'tools') && <ExternalMcpSetup vault={vaultRoot} enabled={mode !== 'off'} />}
       {tab === 'sharing' ? (
         <ResourceSyncPanel />
       ) : mode === 'off' ? (
@@ -279,13 +285,17 @@ export function McpPanel({
           {tab === 'recipes' ? (
             tools.length === 0 ? noToolsState : availableRecipes.length === 0 ? noRecipesState : (
               <section className="mcp-recipes" aria-label={t('mcp.guidedAutomationRecipes')}>
-                <p className="health-subtitle">{t('mcp.recipesDescription')}</p>
+                <label className="mcp-recipe-toggle">
+                  <input type="checkbox" checked={showDescriptions} onChange={event => setShowDescriptions(event.target.checked)} />
+                  {t('mcp.showRecipeDescriptions')}
+                </label>
                 <div className="mcp-recipe-grid">
                   {availableRecipes.map((recipe) => (
                     <button
                       key={recipe.id}
                       type="button"
                       className="mcp-recipe-card"
+                      aria-description={showDescriptions ? undefined : recipe.description}
                       onClick={() => {
                         // An already-open panel may lose a tool or the active note
                         // before invocation; keep the UI fail-closed as well.
@@ -299,7 +309,7 @@ export function McpPanel({
                       }}
                     >
                       <strong>{recipe.label}</strong>
-                      <span>{recipe.description}</span>
+                      {showDescriptions && <span>{recipe.description}</span>}
                       {recipe.modeHint ? <em>{recipe.modeHint}</em> : null}
                     </button>
                   ))}

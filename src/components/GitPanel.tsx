@@ -1,3 +1,4 @@
+import { isInternalGitPath } from '../lib/gitPanelState'
 import { AlertCircle, CheckCircle2, GitBranch, RefreshCw } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatLocalDate } from '@scriptor/core/date'
@@ -53,6 +54,9 @@ export const GitPanel = memo(function GitPanel({
   readNoteWorking,
 }: GitPanelProps) {
   const { t } = useI18n()
+  const orderedFiles = useMemo(() => [...(status?.changed_files ?? [])].sort(
+    (a, b) => Number(isInternalGitPath(a.path)) - Number(isInternalGitPath(b.path)),
+  ), [status])
   const {
     panelState,
     changedPaths,
@@ -333,7 +337,7 @@ export const GitPanel = memo(function GitPanel({
                       Math.max(0, Math.floor(listScrollTop / rowHeight) - GIT_ROW_OVERSCAN),
                     )
                     const last = Math.min(status.changed_files.length, first + visible)
-                    return status.changed_files.slice(first, last).map((file, offset) => {
+                    return orderedFiles.slice(first, last).map((file, offset) => {
                       const logicalIndex = first + offset
                       return (
                         <GitFileRow
@@ -370,11 +374,11 @@ export const GitPanel = memo(function GitPanel({
               className="git-commit-form"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (effectiveSelection.length === 0) return
+                if (isBusy || !message.trim() || effectiveSelection.length === 0) return
                 setPendingAction({
                   kind: 'commit',
                   files: effectiveSelection,
-                  message: message.trim() || t('git.updateVaultNotes'),
+                  message: message.trim(),
                 })
               }}
             >
@@ -392,7 +396,7 @@ export const GitPanel = memo(function GitPanel({
                   ))}
                 </div>
               </details>
-              <button type="submit" className="primary-button" disabled={isBusy || effectiveSelection.length === 0}>
+              <button type="submit" className="primary-button" disabled={isBusy || !message.trim() || effectiveSelection.length === 0}>
                 {t('git.commitSelected')} ({effectiveSelection.length})
               </button>
             </form>

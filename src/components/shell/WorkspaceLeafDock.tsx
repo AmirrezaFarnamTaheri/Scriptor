@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { PluginWorkspaceRoute } from '@scriptor/plugin-api'
 import type { useWorkspaceComposition } from '../../hooks/useWorkspaceComposition'
 import type { useVaultWorkspace } from '../../hooks/useVaultWorkspace'
@@ -23,11 +23,12 @@ interface Props {
   workspace: ReturnType<typeof useVaultWorkspace>
   plugins: ReturnType<typeof usePluginRegistry>
   children: ReactNode
+  onPinnedDraft?: (element: HTMLElement | null) => void
   onOpenAsset(path: string): void
   onNavigate(route: PluginWorkspaceRoute): void | Promise<void>
   onPluginCommand(pluginId: string, commandId: string): Promise<void>
 }
-export function WorkspaceLeafDock({ composition: dock, workspace, plugins, children, onOpenAsset, onNavigate, onPluginCommand }: Props) {
+export function WorkspaceLeafDock({ onPinnedDraft, composition: dock, workspace, plugins, children, onOpenAsset, onNavigate, onPluginCommand }: Props) {
   const id = useId()
   const { locale } = useI18n()
   const copy = workspaceCopy(locale)
@@ -44,7 +45,16 @@ export function WorkspaceLeafDock({ composition: dock, workspace, plugins, child
   const vaultId = workspace.vault?.id
   const focusedGroup = revealed?.group ?? dock.activeLeaf?.group ?? 'primary'
   const wideSecondary = Boolean(secondary && (secondary.reference.kind === 'source' || secondary.reference.kind === 'plugin' || (secondary.reference.kind === 'feature' && ['source-editor', 'open-drive-collaboration', 'open-runtime-console', 'open-database-studio', 'open-publishing-studio', 'open-capture-reviewer'].includes(secondary.reference.id))))
-  const focusedWideWorkspace = wideSecondary && focusedGroup === 'secondary'
+  const shell = useRef<HTMLElement>(null)
+  const [constrained, setConstrained] = useState(false)
+  useLayoutEffect(() => {
+    if (!secondary || !shell.current) return
+    const observer = new ResizeObserver(([entry]) => setConstrained(entry.contentRect.width < 980))
+    observer.observe(shell.current)
+    return () => observer.disconnect()
+  }, [secondary])
+  const focusTool = secondary && secondary.reference.kind !== 'note' && constrained
+  const focusedWideWorkspace = (wideSecondary || focusTool) && focusedGroup === 'secondary'
   // The editor owns tabs for opened notes. Saved but unopened note references
   // still need a way to activate their inert restoration prompts.
   const primaryHasTools = dock.state.leaves.some(leaf =>
@@ -63,7 +73,7 @@ export function WorkspaceLeafDock({ composition: dock, workspace, plugins, child
         { id: 'preview', label: copy.preview, disabled: !workspace.activePath, run: () => { if (workspace.activePath) void dock.openPreview(workspace.activePath) } },
         ...dock.commands.map(command => ({ id: command.id, label: command.label, run: () => { void command.run() } })),
       ]} compact /> : null
-  return <section className={`editor-panel workspace-leaf-dock${secondary ? ' has-side' : ''} focus-${focusedGroup}${focusedWideWorkspace ? ' is-focused-workspace' : ''}`} aria-label={copy.navigation}>
+  return <section ref={shell} className={`editor-panel workspace-leaf-dock${secondary ? ' has-side' : ''} focus-${focusedGroup}${focusedWideWorkspace ? ' is-focused-workspace' : ''}${focusTool ? ' is-constrained-tool' : ''}`} aria-label={copy.navigation}>
     {!writingVisible ? workspaceActions : null}
     {focusedWideWorkspace ? <div className="workspace-focus-toolbar"><button type="button" className="toolbar-button" onClick={() => { if (primary) void dock.select(primary.id); else void dock.open({ kind: 'feature', id: 'editor' }, 'primary') }}>Back to writing</button></div> : null}
     {dock.status !== 'idle' && <p className="workspace-transition-status" role="status">{workspaceTransitionCopy(locale, dock.status === 'pending', dock.reason === 'limit')}</p>}
@@ -79,9 +89,14 @@ export function WorkspaceLeafDock({ composition: dock, workspace, plugins, child
         const view = ref.kind === 'plugin' ? plugins.contributions.workspaces.find(view => `${view.pluginId}:${view.id}` === ref.id) ?? null : null
         const active = ref.kind === 'plugin' ? 'plugin' : ref.kind === 'feature' ? featureIds[ref.id] ?? null : null
         return <div key={leaf.id} id={visible(leaf.id, leaf.group) ? `${id}-${leaf.group}` : undefined} className={`workspace-leaf-content ${leaf.group}`} hidden={!visible(leaf.id, leaf.group)} data-leaf-id={leaf.id}>
-          {!dock.visited.has(leaf.id) ? <div className="workspace-restore-prompt"><p>{copy.restore}</p><button type="button" className="toolbar-button" onClick={() => { void dock.select(leaf.id) }}>{copy.open}</button></div> : !vaultId ? null : <WorkspaceLeafLifecycleProvider lifecycle={dock.lifecycle} leafId={leaf.id} onReveal={() => dock.reveal(leaf.id)}><WorkspaceEmbeddedPanel>
+          {!dock.visited.has(leaf.id) ? <div className="workspace-restore-prompt">
+            {ref.kind === 'plugin' && !view ? <p role="status">{copy.unavailable}</p> :
+              <button type="button" className="toolbar-button" disabled={dock.status === 'pending'} onClick={() => { void dock.select(leaf.id) }}>
+                {dock.refusedSelection === leaf.id ? copy.retry : copy.reopen} <bdi>{dock.label(ref)}</bdi>
+              </button>}
+          </div> : !vaultId ? null : <WorkspaceLeafLifecycleProvider lifecycle={dock.lifecycle} leafId={leaf.id} onReveal={() => dock.reveal(leaf.id)}><WorkspaceEmbeddedPanel>
             {ref.kind === 'source' || (ref.kind === 'feature' && ref.id === 'source-editor') ? <SourceFileWorkspace selection={{ vaultId, path: ref.kind === 'source' ? ref.path : null }} onClose={() => { void dock.close(leaf.id) }} onSaved={workspace.refreshVault} latexConfig={workspace.vaultConfig.latex} />
-              : ref.kind === 'note' ? <WorkspaceNotePreview key={workspace.activePath === ref.path && workspace.activeNote?.metadata.vault_id === vaultId ? 'live' : 'saved'} path={ref.path} vaultId={vaultId} liveMarkdown={workspace.activePath === ref.path && workspace.activeNote?.metadata.vault_id === vaultId ? workspace.draftMarkdown : undefined} onOpen={() => { void dock.move(leaf.id, 'primary').then(approved => { if (approved) void dock.select(leaf.id) }) }} />
+              : ref.kind === 'note' ? <WorkspaceNotePreview onPinnedDraft={leaf.group === 'secondary' && visible(leaf.id, leaf.group) ? onPinnedDraft : undefined} key={workspace.activePath === ref.path && workspace.activeNote?.metadata.vault_id === vaultId ? 'live' : 'saved'} path={ref.path} vaultId={vaultId} liveMarkdown={workspace.activePath === ref.path && workspace.activeNote?.metadata.vault_id === vaultId ? workspace.draftMarkdown : undefined} onOpen={() => { void dock.move(leaf.id, 'primary').then(approved => { if (approved) void dock.select(leaf.id) }) }} />
                 : ref.kind === 'plugin' && !view ? <p role="alert">{copy.unavailable}</p> : <ReviewFeatureWorkspaces active={active} workspace={{ ...workspace, openNote: dock.openNote }} onClose={() => { void dock.close(leaf.id) }} onOpenAsset={onOpenAsset} pluginWorkspace={view} pluginPolicy={view ? plugins.pluginPolicies[view.pluginId] ?? null : null} onNavigate={async route => { await onNavigate(route); await dock.close(leaf.id) }} onPluginCommand={onPluginCommand} />}
           </WorkspaceEmbeddedPanel></WorkspaceLeafLifecycleProvider>}
         </div>

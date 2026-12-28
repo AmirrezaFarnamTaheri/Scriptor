@@ -92,14 +92,14 @@ const scoped = (vault, id) => `Scriptor source: vault:${encodeURIComponent(vault
 test('sync never completes unscoped remote tasks whose owning vault is unknown', async () => {
   const h = harness([task('remote-b', 'Other vault task', 'Scriptor source: task-b')])
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0)
 })
 
 test('MAT-016: an unmatched legacy task with the same title cannot authorize adoption or duplicate creation', async () => {
   const h = harness([task('remote-b', 'Buy milk', 'Scriptor source: task-b')], local())
   await h.render().refresh()
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'unknown legacy ownership must not submit provider mutations')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -109,7 +109,7 @@ test('MAT-016: an unmatched legacy task with the same title cannot authorize ado
 test('legacy path-and-line markers cannot prove which vault owns a remote task', async () => {
   const h = harness([task('remote-b', 'Other task', 'Scriptor source: todo.md#L1')], local())
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches[0].length, 1)
   assert.equal(h.batches[0][0].kind, 'create')
 })
@@ -117,7 +117,7 @@ test('legacy path-and-line markers cannot prove which vault owns a remote task',
 test('an exact legacy stable task ID can migrate to the current vault marker', async () => {
   const h = harness([task('remote-a', 'Buy milk', 'Scriptor source: task-a')], local())
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches[0].length, 1)
   assert.equal(h.batches[0][0].kind, 'update')
   assert.equal(h.batches[0][0].taskId, 'remote-a')
@@ -131,7 +131,7 @@ test('only removed tasks explicitly owned by this vault are completed', async ()
     task('unmanaged', 'Personal task', 'No Scriptor ownership'),
   ])
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches[0].length, 1)
   assert.equal(h.batches[0][0].kind, 'complete')
   assert.equal(h.batches[0][0].taskId, 'own')
@@ -143,7 +143,7 @@ test('a moved task with matching title must not silently create and complete dif
     task('foreign', 'Buy milk', scoped('vault-b', 'foreign-task-id')),
   ], local())
   await h.render().refresh()
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   // The old current-vault source ID is now absent and a new local ID has
   // the same title. This may be a move, not deletion plus an unrelated create.
   assert.equal(h.batches.length, 0, 'review source ownership before remote create/complete')
@@ -159,7 +159,7 @@ test('MAT-016 case-only and Unicode-equivalent note moves cannot submit a provid
   ]) {
     const h = harness([task('own', remoteTitle, scoped('vault-a', 'old-task-id'))], local('task-a', localTitle))
     await h.render().refresh()
-    const result = await h.render().syncVaultTasks()
+    const result = await h.render().syncVaultTasks(() => true)
     assert.equal(h.batches.length, 0, 'moved/reformatted identity needs review before provider writes')
     assert.equal(result.created, 0)
     assert.equal(result.updated, 0)
@@ -171,17 +171,30 @@ test('mirroring requires the active vault identity even for an empty task set', 
   const h = harness([task('remote', 'Task', 'Scriptor source: task')])
   h.options.vaultId = null
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
+  assert.equal(h.batches.length, 0)
+})
+
+test('a concurrent create invalidates the reviewed batch before submission', async () => {
+  const h = harness([], local())
+  await h.render().refresh()
+  h.commands.googleCalendarListTasks = async () => [{ id: 'outside', title: 'Concurrent', etag: 'fresh' }]
+  await h.render().syncVaultTasks(() => true)
+  assert.match(h.render().error, /changed/)
   assert.equal(h.batches.length, 0)
 })
 
 test('a failed post-write refresh blocks another sync from duplicating stale creates', async () => {
   const h = harness([], local())
   await h.render().refresh()
-  h.commands.googleCalendarListTasks = async () => { throw new Error('temporary provider read failure') }
-  await h.render().syncVaultTasks()
+  let reads = 0
+  h.commands.googleCalendarListTasks = async () => {
+    if (++reads === 1) return []
+    throw new Error('temporary provider read failure')
+  }
+  await h.render().syncVaultTasks(() => true)
   assert.equal(h.render().status, 'error')
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 1)
 })
 
@@ -276,7 +289,7 @@ test('duplicate scoped remote ownership markers require review instead of comple
   ], local())
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0,
     'two provider records for one local ID must not update or complete either record')
   assert.equal(result.created, 0)
@@ -292,7 +305,7 @@ test('duplicate local stable task IDs across notes cannot create two provider ta
   ])
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0,
     'duplicated local identity must stop the batch before any provider create')
   assert.equal(result.created, 0)
@@ -312,7 +325,7 @@ test('one Google task claiming two distinct local identities must be reviewed', 
   ])
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'a single provider record must not be rebound and duplicated')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -327,7 +340,7 @@ test('two Google tasks with the same legacy stable-ID marker cannot be migrated 
   ], local())
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'legacy ownership shared across records is uncertain')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -346,7 +359,7 @@ test('a duplicated remote task ID with different markers cannot authorize two wr
   ])
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'repeated provider IDs make ownership and revision unreliable')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -359,7 +372,7 @@ test('an empty current-vault ownership marker must not complete an unrelated rem
   ], [])
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'malformed ownership is not proof of a deleted local task')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -374,7 +387,7 @@ test('legacy and scoped records claiming the same local task cannot be reconcile
   ], local())
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'two marker formats must not bypass unique ownership')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -385,7 +398,7 @@ test('a missing local stable task ID cannot be mirrored as an empty ownership ma
   const h = harness([], local('', 'Unidentified task'))
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'empty local identity cannot authorize a provider create')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -402,7 +415,7 @@ test('a provider record claimed by two vaults cannot be mutated for either owner
   ], local())
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'one provider task cannot safely be owned by different vaults')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -418,7 +431,7 @@ test('a legacy marker cannot migrate a provider record already claimed by anothe
   ], local())
   await h.render().refresh()
 
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0, 'legacy migration must not overwrite a foreign vault record')
   assert.equal(result.created, 0)
   assert.equal(result.updated, 0)
@@ -437,7 +450,7 @@ test('MAT-016: indistinguishable task titles reordered in one note require revie
     ],
   }])
   await h.render().refresh()
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0,
     'occurrence-assigned IDs cannot prove identity after indistinguishable duplicates swap')
   assert.equal(result.created, 0)
@@ -454,7 +467,7 @@ test('MAT-016: duplicate title normalization matches the indexer semantic identi
     ],
   }])
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0)
   assert.match(h.render().error ?? '', /duplicate|ambiguous|review/i)
 })
@@ -465,7 +478,7 @@ test('MAT-016: identical titles in different notes are not an ambiguous local oc
     { path: 'second.md', tasks: [{ id: 'task-2', text: 'Submit report', checked: false, line: 0, dueDate: null }] },
   ])
   await h.render().refresh()
-  const result = await h.render().syncVaultTasks()
+  const result = await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 1)
   assert.equal(h.batches[0].length, 2)
   assert.equal(result.created, 2)
@@ -475,7 +488,7 @@ test('Windows line endings cannot turn an owned task into a deletion and a new t
   const marker = scoped('vault-a', 'task-a')
   const h = harness([task('original', 'Old title', marker + '\r\nUser note')], local())
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.deepEqual(h.batches.flat().map(({ kind, taskId, notes }) => ({ kind, taskId, notes })), [
     { kind: 'update', taskId: 'original', notes: marker + '\r\nUser note' },
   ])
@@ -484,7 +497,7 @@ test('Windows line endings cannot turn an owned task into a deletion and a new t
 test('whitespace-damaged ownership cannot complete a live remote task', async () => {
   const h = harness([task('original', 'Old title', scoped('vault-a', 'task-a '))], local())
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.equal(h.batches.length, 0)
   assert.match(h.render().error ?? '', /invalid|review/i)
 })
@@ -493,6 +506,26 @@ test('a mixed legacy and scoped claim on one record upgrades only once', async (
   const marker = scoped('vault-a', 'task-a')
   const h = harness([task('original', 'Old title', 'Scriptor source: task-a\r\nUser note\r\n' + marker)], local())
   await h.render().refresh()
-  await h.render().syncVaultTasks()
+  await h.render().syncVaultTasks(() => true)
   assert.deepEqual(h.batches.flat().map(write => write.notes), [marker + '\r\nUser note\r\n'])
+})
+
+test('vault push reviews the actual batch and never sends unapproved changes', async () => {
+  const h = harness([], local())
+  await h.render().refresh()
+  let reviewed
+  const result = await h.render().syncVaultTasks(batch => { reviewed = batch; return false })
+  assert.equal(h.batches.length, 0)
+  assert.equal(result.pending, 1)
+  assert.equal(reviewed[0].title, 'Buy milk')
+  await h.render().syncVaultTasks(batch => JSON.stringify(batch) === JSON.stringify(reviewed))
+  assert.deepEqual(h.batches, [reviewed])
+})
+
+test('unmarked same-title remote needs ownership review before create', async () => {
+  const h = harness([task('remote-u', ' Buy  milk ', null)], local())
+  await h.render().refresh()
+  await h.render().syncVaultTasks(() => true)
+  assert.equal(h.batches.length, 0)
+  assert.match(h.render().error ?? '', /review/i)
 })

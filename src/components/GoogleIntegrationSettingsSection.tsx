@@ -51,6 +51,9 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
   const patchSync = (patch: Partial<NonNullable<VaultConfig['calendar_sync']>>) => {
     setConfig((current) => ({ ...current, calendar_sync: { ...DEFAULT_VAULT_CONFIG.calendar_sync!, ...current.calendar_sync, ...patch } }))
   }
+  const [reviewScope, setReviewScope] = useState<string | null>(null)
+  const resources = [sync.google_drive_folder_id, calendarId, taskListId]
+  const scope = JSON.stringify([vaultId, clientId, accounts.gmail.email, accounts.drive.email, calendarSync.authedEmail, ...resources])
   const connectCalendar = async (workspace = false) => {
     if (calendarBusy) return
     if (!clientId.trim()) {
@@ -82,7 +85,7 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
     const accountAction = googleConnectionAction(account.status, account.email)
     return <>
       <div className="calendar-sync-actions google-connection-actions">
-        <span className="google-account-state" role="status">{reconnectRequired ? t('integrations.google.reconnect') : account.email || t(`integrations.google.status.${account.status}`)}</span>
+        <span className="google-account-state" role="status">{reconnectRequired ? t('integrations.google.status.error') : account.email || t(`integrations.google.status.${account.status}`)}</span>
         <button type="button" className="primary-button" disabled={setupBusy} onClick={() => {
           if (!clientId.trim()) {
             setSetupError(t('integrations.google.notConfigured'))
@@ -91,7 +94,7 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
           setSetupError(null)
           void accounts.connect(service)
         }}>
-          <ExternalLink size={14} aria-hidden="true" />{t(accountAction === 'switch' ? 'integrations.google.switchAccount' : accountAction === 'reconnect' ? 'integrations.google.reconnect' : 'integrations.google.connect')} · {service === 'drive' ? t('integrations.google.driveDocs') : t('integrations.gmail.title')}
+          <ExternalLink size={14} aria-hidden="true" />{t(accountAction === 'switch' ? 'integrations.google.switchAccount' : accountAction === 'reconnect' ? 'integrations.google.reconnect' : 'integrations.google.connect')}<span className="sr-only"> · {service === 'drive' ? t('integrations.google.driveDocs') : t('integrations.gmail.title')}</span>
         </button>
         {account.email ? <button type="button" className="toolbar-button" disabled={setupBusy} onClick={() => void accounts.disconnect(service)}>{t('integrations.google.disconnect')}</button> : null}
         {account.email || account.status === 'error' || reconnectRequired ? <button type="button" className="toolbar-button" disabled={setupBusy} onClick={() => void accounts.check(service)}>{t('integrations.google.checkConnection')}</button> : null}
@@ -106,20 +109,31 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
     <section className="settings-section google-integration-settings" aria-labelledby="google-integration-heading" data-help-topic="google">
       <div className="settings-section-heading-with-icon">
         <CalendarDays size={18} aria-hidden="true" />
-        <div><h3 id="google-integration-heading">{t('integrations.google.title')}</h3><p className="health-subtitle">{t('integrations.google.description')}</p></div>
+        <h3 id="google-integration-heading">{t('integrations.google.title')}</h3>
+        <span className="health-subtitle">{t('integrations.google.experimental')}</span>
       </div>
-      <div className="integration-maturity-note" role="note"><strong>{t('integrations.google.experimental')}</strong> {t('integrations.google.security')}</div>
       <div className="google-account-auth-explainer" role="note">
-        <strong>{t('integrations.google.authorizationHeading')}</strong>
+        <details>
+          <summary>{t('integrations.google.authorizationHeading')}</summary>
+          <p>{t('integrations.google.security')}</p>
+        </details>
         <p>{t('integrations.google.saveHelp')}</p>
         <p>{t(gmailEnabled ? 'integrations.google.authorizationHelp' : 'integrations.google.gmailDisabled')}</p>
-        {gmailEnabled && <button type="button" className="primary-button" disabled={setupBusy || !clientId.trim()} onClick={() => void connectCalendar(true)}>
+        {gmailEnabled && <button type="button" className="primary-button" disabled={setupBusy || !clientId.trim()} onClick={() => setReviewScope(scope)}>
           <ExternalLink size={14} aria-hidden="true" />{t('integrations.google.connectAll')}
         </button>}
+        {gmailEnabled && reviewScope === scope && <section aria-label="Review shared sign-in">
+          <p>One Google account will replace these connections and enable Calendar.</p>
+          <dl>{[
+            ['Gmail', accounts.gmail.email], ['Drive', accounts.drive.email], ['Calendar', calendarSync.authedEmail],
+          ].map(([label, email]) => <div key={label}><dt>{label}</dt><dd><bdi>{email || '—'}</bdi> → Selected Google account</dd></div>)}</dl>
+          <p>Check these destinations after switching accounts.</p>
+          <p>Drive · <bdi>{resources[0] || '—'}</bdi><br/>Calendar · <bdi>{calendarId}</bdi><br/>Tasks · <bdi>{taskListId}</bdi></p>
+          <button type="button" className="toolbar-button" onClick={() => setReviewScope(null)}>{t('actions.cancel')}</button>
+          <button type="button" className="primary-button" disabled={setupBusy} onClick={() => { setReviewScope(null); void connectCalendar(true) }}>Confirm shared sign-in</button>
+        </section>}
       </div>
-      {hasPackagedGoogleOAuthClient()
-        ? <p className="health-subtitle" role="status">{t('integrations.google.appManaged')}</p>
-        : <>
+      {!hasPackagedGoogleOAuthClient() && <>
           {!clientId && <p className="publish-error" role="alert">{t('integrations.google.notConfigured')}</p>}
           {import.meta.env.DEV ? <details className="google-developer-setup">
             <summary>{t('integrations.google.developerSetup')}</summary>
@@ -148,8 +162,8 @@ export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationS
       <div className="settings-subgroup google-integration-fields" role="group" aria-labelledby="google-calendar-heading">
         <h4 id="google-calendar-heading">{t('integrations.google.calendarTasks')}</h4>
           <div className="calendar-sync-actions google-connection-actions">
-            <span className="google-account-state" role="status">{calendarNeedsReconnect ? t('integrations.google.reconnect') : t(`integrations.google.status.${calendarSync.status}`)}{calendarSync.authedEmail ? ` · ${calendarSync.authedEmail}` : ''}</span>
-            <button type="button" className="primary-button" disabled={setupBusy} onClick={() => void connectCalendar()}>{t(calendarAction === 'switch' ? 'integrations.google.switchAccount' : calendarAction === 'reconnect' ? 'integrations.google.reconnect' : 'integrations.google.connect')} · {t('integrations.google.calendarTasks')}</button>
+            <span className="google-account-state" role="status">{calendarNeedsReconnect ? t('integrations.google.status.error') : t(`integrations.google.status.${calendarSync.status}`)}{calendarSync.authedEmail ? ` · ${calendarSync.authedEmail}` : ''}</span>
+            <button type="button" className="primary-button" disabled={setupBusy} onClick={() => void connectCalendar()}>{t(calendarAction === 'switch' ? 'integrations.google.switchAccount' : calendarAction === 'reconnect' ? 'integrations.google.reconnect' : 'integrations.google.connect')}<span className="sr-only"> · {t('integrations.google.calendarTasks')}</span></button>
             {calendarSync.authedEmail ? <>
               <button type="button" className="toolbar-button" disabled={setupBusy} onClick={() => void calendarSync.refresh()}>{t('integrations.google.syncNow')}</button>
               <button type="button" className="toolbar-button" disabled={setupBusy} onClick={() => void calendarSync.disconnect()}>{t('integrations.google.disconnect')}</button>

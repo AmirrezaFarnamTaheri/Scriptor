@@ -22,6 +22,18 @@
   background: var(--bg);
 }
 .overleaf-panel h2 { margin: 0; }
+.overleaf-close-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px;
+  max-height: 60dvh;
+  overflow: auto;
+  border-block-end: 1px solid var(--border);
+}
+.overleaf-close-prompt p { flex-basis: 100%; margin: 0; }
+.overleaf-close-prompt button { flex: 1 1 128px; }
+.overleaf-panel-body[inert] { opacity: .5; }
 .overleaf-panel-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

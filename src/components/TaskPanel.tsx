@@ -14,7 +14,6 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
-  Filter,
   RefreshCw,
 } from 'lucide-react'
 
@@ -30,6 +29,8 @@ import {
   type CalendarSyncConfig,
   type VaultTaskNote,
 } from '../hooks/useGoogleCalendarSync'
+import type { GoogleTaskSyncMutation } from '../bridge/commands/google_calendar'
+import { ReviewList } from './ReviewList'
 import { indexerQueryTasks } from '../bridge/commands/indexer'
 import { UnifiedPanelShell } from './chrome/UnifiedPanelShell'
 import { TaskStatusGlyph } from './taskStatusGlyph'
@@ -47,6 +48,7 @@ interface TaskRowItemProps {
   task: TaskRow
   expanded: boolean
   isPending: boolean
+  onSchedule?: () => void
   onToggleExpand: () => void
   onPatchStatus: (taskId: string, status: string) => void
   onPatchDue: (taskId: string, dueAt: string | null) => void
@@ -58,12 +60,13 @@ const TaskRowItem = memo(function TaskRowItem({
   task,
   expanded,
   isPending,
+  onSchedule,
   onToggleExpand,
   onPatchStatus,
   onPatchDue,
   onOpenNote,
 }: TaskRowItemProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const statusLabel = t(`tasks.statuses.${task.status}`)
   const isOverdue =
     task.dueAt != null &&
@@ -152,6 +155,9 @@ const TaskRowItem = memo(function TaskRowItem({
 
       {expanded && (
         <div className="task-row__detail">
+          {onSchedule && <button type="button" className="toolbar-button" disabled={isPending} onClick={onSchedule}>
+            {{ en: 'Schedule', de: 'Einplanen', fa: 'زمان‌بندی' }[locale]}
+          </button>}
           <label className="task-row__detail-label">
             {t('tasks.status')}
             <select
@@ -219,7 +225,6 @@ const FilterBar = memo(function FilterBar({ filter, sortKey, onSetFilter, onClea
   const hasActiveFilter = !!(filter.status ?? filter.tag ?? filter.dueBefore)
   return (
     <div className="task-filter-bar">
-      <Filter size={13} aria-hidden className="task-filter-bar__icon" />
       <label className="task-filter-bar__label">
         {t('tasks.status')}
         <select value={filter.status ?? ''} onChange={(e) => onSetFilter({ status: e.target.value || undefined })}>
@@ -263,6 +268,8 @@ function groupVaultTasks(rows: TaskRow[]): VaultTaskNote[] {
 }
 
 export interface TaskPanelProps {
+  taskFilter?: { query: string; change(query: string): void }
+  onOpenBoard?: () => void
   embedded?: boolean
   vaultOpen: boolean
   vaultId: string
@@ -275,6 +282,8 @@ export interface TaskPanelProps {
 /** Renders indexed vault tasks together with optional Google Calendar and Tasks data. */
 export const TaskPanel = memo(function TaskPanel({
   embedded = false,
+  taskFilter,
+  onOpenBoard,
   vaultOpen,
   vaultId,
   onClose,
@@ -284,9 +293,11 @@ export const TaskPanel = memo(function TaskPanel({
 }: TaskPanelProps) {
   const { t } = useI18n()
   const store = useTaskStore(vaultId, runSourceNoteMutation)
+  const scheduleRef = useRef<((id: string) => void) | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [pushingVaultTasks, setPushingVaultTasks] = useState(false)
   const [vaultSyncSummary, setVaultSyncSummary] = useState<string | null>(null)
+  const [allGoogleTasksVisible, setAllGoogleTasksVisible] = useState(false)
   const [vaultTaskLoadError, setVaultTaskLoadError] = useState<string | null>(null)
   const [allVaultTasks, setAllVaultTasks] = useState<TaskRow[]>([])
   const [vaultTasksComplete, setVaultTasksComplete] = useState(false)
@@ -356,12 +367,40 @@ export const TaskPanel = memo(function TaskPanel({
     setExpandedId((prev) => (prev === id ? null : id))
   }, [])
 
-  const handlePushVaultTasks = async () => {
+  const listId = calendarConfig?.google_task_list_id || '@default'
+  const scope = JSON.stringify([vaultId, calendarSync.accountGeneration, calendarSync.authedEmail, listId])
+  const [review, setReview] = useState<{
+    scope: string
+    local: TaskRow[]
+    remote: typeof calendarSync.tasks
+    changes: readonly GoogleTaskSyncMutation[]
+    pending: number
+  } | null>(null)
+  const currentReview = review?.scope === scope && review.local === allVaultTasks &&
+    review.remote === calendarSync.tasks && calendarSync.status === 'synced' &&
+    vaultTasksComplete && calendarConfig?.push_vault_tasks ? review : null
+  useEffect(() => {
+    if (!currentReview) setReview(null)
+  }, [currentReview])
+  const firstKind = currentReview?.changes[0]?.kind
+  const sharedKind = firstKind && currentReview?.changes.every(change => change.kind === firstKind) ? firstKind : null
+  const actionName = (kind: GoogleTaskSyncMutation['kind']) =>
+    t(kind === 'create' ? 'tasks.google.create' : kind === 'complete' ? 'tasks.google.complete' : 'tasks.google.update')
+  const handlePushVaultTasks = async (approve = false) => {
     if (pushingVaultTasks || !vaultTasksComplete || calendarSync.status !== 'synced') return
     setPushingVaultTasks(true)
     setVaultSyncSummary(null)
     try {
-      const result = await calendarSync.syncVaultTasks()
+      let staged = false
+      setReview(null)
+      const result = await calendarSync.syncVaultTasks((changes, pending) => {
+        if (approve && currentReview && pending === currentReview.pending &&
+          JSON.stringify(currentReview.changes) === JSON.stringify(changes)) return true
+        setReview({ scope, local: allVaultTasks, remote: calendarSync.tasks, changes, pending })
+        staged = true
+        return false
+      })
+      if (staged) return
       setVaultSyncSummary(t('tasks.google.pushResult', {
         created: result.created,
         updated: result.updated,
@@ -382,11 +421,16 @@ export const TaskPanel = memo(function TaskPanel({
     ? t('integrations.google.reconnect')
     : t(`integrations.google.status.${calendarSync.status}`)
 
+  const query = taskFilter?.query.trim().toLocaleLowerCase()
+  const listed = query ? store.tasks.filter(task =>
+    task.title.toLocaleLowerCase().includes(query) || task.sourceNotePath?.toLocaleLowerCase().includes(query),
+  ) : store.tasks
   const body = (
-    <>
-      {vaultId ? <PlannerWorkspace key={`${vaultId}:${calendarSync.accountGeneration}:${calendarSync.authedEmail ?? ''}:${calendarConfig?.google_calendar_id ?? ''}:${calendarConfig?.google_task_list_id ?? ''}`} vaultId={vaultId} tasks={calendarConfig?.enabled && vaultTasksComplete ? allVaultTasks : store.tasks} events={calendarConfig?.show_events_in_tasks === false ? [] : calendarSync.events} remoteTasks={calendarSync.tasks} calendarId={calendarConfig?.google_calendar_id || 'primary'} taskListId={calendarConfig?.google_task_list_id || '@default'} connected={calendarSync.status === 'synced'} googleAccount={calendarSync.authedEmail} calendarWritable={calendarSync.calendars.some(calendar => (calendarConfig?.google_calendar_id && calendarConfig.google_calendar_id !== 'primary' ? calendar.id === calendarConfig.google_calendar_id : calendar.primary) && calendar.writable)} runSourceNoteMutation={runSourceNoteMutation} onReload={async()=>{store.load();await calendarSync.refresh()}} onOpenNote={onOpenNote}/> : null}
+    <div className="task-workspace">
+      <div className="task-scheduling">
+      {vaultId ? <PlannerWorkspace scheduleRef={scheduleRef} taskFilter={taskFilter} key={`${vaultId}:${calendarSync.accountGeneration}:${calendarSync.authedEmail ?? ''}:${calendarConfig?.google_calendar_id ?? ''}:${calendarConfig?.google_task_list_id ?? ''}`} vaultId={vaultId} tasks={calendarConfig?.enabled && vaultTasksComplete ? allVaultTasks : store.tasks} showEvents={calendarConfig?.show_events_in_tasks !== false} events={calendarSync.events} remoteTasks={calendarSync.tasks} calendarId={calendarConfig?.google_calendar_id || 'primary'} taskListId={calendarConfig?.google_task_list_id || '@default'} connected={calendarSync.status === 'synced'} googleAccount={calendarSync.authedEmail} calendarWritable={calendarSync.calendars.some(calendar => (calendarConfig?.google_calendar_id && calendarConfig.google_calendar_id !== 'primary' ? calendar.id === calendarConfig.google_calendar_id : calendar.primary) && calendar.writable)} runSourceNoteMutation={runSourceNoteMutation} onReload={async()=>{store.load();await calendarSync.refresh()}} onOpenNote={onOpenNote}/> : null}
       {calendarConfig?.enabled ? (
-        <section className="settings-section" aria-label={t('tasks.google.ariaLabel')}>
+        <section className="task-google" aria-label={t('tasks.google.ariaLabel')}>
           <div className="section-heading-row">
             <div>
               <h3>{t('tasks.google.title')}</h3>
@@ -398,12 +442,12 @@ export const TaskPanel = memo(function TaskPanel({
               <button
                 type="button"
                 className="toolbar-button"
-                onClick={() => void calendarSync.refresh()}
+                onClick={() => { setReview(null); void calendarSync.refresh() }}
                 disabled={calendarSync.status === 'syncing' || calendarSync.status === 'authorizing'}
               >
                 <RefreshCw size={14} /> {t('tasks.google.sync')}
               </button>
-              {calendarConfig.push_vault_tasks && <button
+              {calendarConfig.push_vault_tasks && !currentReview && <button
                 type="button"
                 className="toolbar-button"
                 onClick={() => void handlePushVaultTasks()}
@@ -413,6 +457,28 @@ export const TaskPanel = memo(function TaskPanel({
               </button>}
             </div>
           </div>
+          {calendarConfig.push_vault_tasks && !currentReview && <p className="health-subtitle">{t('tasks.google.bulkScope')}</p>}
+          {currentReview && <section className="task-batch-review" aria-label={t('tasks.google.reviewTitle')}>
+            {sharedKind && <strong>{actionName(sharedKind)}</strong>}
+            <p>{calendarSync.authedEmail} · {calendarSync.taskLists.find(list => list.id === listId)?.title ??
+              (listId === '@default' ? t('tasks.google.defaultList') : listId)}</p>
+            <ReviewList label={t('tasks.google.reviewTitle')} items={currentReview.changes} render={change => {
+              const old = 'taskId' in change ? currentReview.remote.find(task => task.id === change.taskId) : undefined
+              const title = change.kind === 'complete' ? old?.title : change.title
+              return <>
+                {!sharedKind && <strong>{actionName(change.kind)} · </strong>}{old && old.title !== title && <><bdi>{old.title}</bdi> → </>}<bdi>{title}</bdi>
+                {change.kind !== 'complete' && (old?.due || change.due) && <> · {old?.due?.slice(0, 10)}{old?.due && ' → '}{change.due?.slice(0, 10) ?? '—'}</>}
+                {change.kind === 'update' && change.status === 'needsAction' && <> · {t('tasks.google.reopen')}</>}
+              </>
+            }}/>
+            {currentReview.pending > 0 && <p>{t('tasks.google.laterBatch', {count: currentReview.pending})}</p>}
+            <div className="calendar-sync-actions">
+              <button type="button" className="toolbar-button" onClick={() => setReview(null)}>{t('actions.cancel')}</button>
+              <button type="button" className="toolbar-button" disabled={pushingVaultTasks} onClick={() => void handlePushVaultTasks(true)}>
+                {t('tasks.google.approveBatch', {count: currentReview.changes.length})}
+              </button>
+            </div>
+          </section>}
           {calendarSync.error ? <p className="error-state" role="alert">{calendarSync.error}</p> : null}
           {vaultTaskLoadError && <p className="error-state" role="alert">{t(vaultTaskLoadError)}</p>}
           {vaultSyncSummary && <p className="health-subtitle" role="status">{vaultSyncSummary}</p>}
@@ -422,11 +488,12 @@ export const TaskPanel = memo(function TaskPanel({
             {calendarSync.tasks.length === 0 ? (
               <p className="health-subtitle">{t('tasks.google.noTasks')}</p>
             ) : (
-              <ul className="compact-list">
-                {calendarSync.tasks.slice(0, 12).map((task) => (
+              <ul className="google-task-list">
+                {(allGoogleTasksVisible ? calendarSync.tasks : calendarSync.tasks.slice(0, 12)).map((task) => (
                   <li key={task.id}>
-                    <span>{task.title}</span>
-                    {task.due ? <time dateTime={task.due}> · {task.due}</time> : null}
+                    <span><bdi>{task.title}</bdi>
+                      {task.due ? <time dateTime={task.due}> · {task.due.slice(0, 10)}</time> : null}
+                    </span>
                     {task.status !== 'completed' ? (
                       <button type="button" className="toolbar-button" onClick={() => void calendarSync.completeTask(task.id)}>
                         {t('tasks.google.complete')}
@@ -436,10 +503,19 @@ export const TaskPanel = memo(function TaskPanel({
                 ))}
               </ul>
             )}
+            {calendarSync.tasks.length > 12 && (
+              <button type="button" className="toolbar-button" aria-expanded={allGoogleTasksVisible}
+                onClick={() => setAllGoogleTasksVisible(visible => !visible)}>
+                {allGoogleTasksVisible ? t('tasks.google.showFewer') : t('tasks.google.showAll', { count: calendarSync.tasks.length })}
+              </button>
+            )}
           </div>
         </section>
       ) : null}
 
+      </div>
+      <div className="task-local">
+      {onOpenBoard && <button className="toolbar-button" type="button" onClick={onOpenBoard}>{t('tasks.activeNoteBoard')}</button>}
       <FilterBar
         filter={store.filter}
         sortKey={store.sortKey}
@@ -454,15 +530,16 @@ export const TaskPanel = memo(function TaskPanel({
 
       {!store.isLoading && !store.error && (
         <ul className="task-list">
-          {store.tasks.length === 0 ? (
+          {listed.length === 0 ? (
             <li className="empty-state">{t('tasks.noMatches')}</li>
           ) : (
-            store.tasks.map((task) => (
+            listed.map((task) => (
               <TaskRowItem
                 key={task.id}
                 task={task}
                 expanded={expandedId === task.id}
                 isPending={store.pendingTaskIds.has(task.id)}
+                onSchedule={vaultId ? () => scheduleRef.current?.(task.id) : undefined}
                 onToggleExpand={() => handleToggleExpand(task.id)}
                 onPatchStatus={handlePatchStatus}
                 onPatchDue={handlePatchDue}
@@ -475,7 +552,8 @@ export const TaskPanel = memo(function TaskPanel({
       {!store.isLoading && !store.error && store.hasMore && (
         <button className="toolbar-button" type="button" onClick={store.loadMore}>Load more tasks</button>
       )}
-    </>
+      </div>
+    </div>
   )
 
   if (embedded) return <div className="knowledge-workbench-embed">{body}</div>
@@ -483,7 +561,7 @@ export const TaskPanel = memo(function TaskPanel({
   return (
     <UnifiedPanelShell
       title={t('tasks.title')}
-      subtitle={`${store.tasks.length} ${store.tasks.length === 1 ? t('tasks.taskSingular') : t('tasks.taskPlural')}${store.filter.status ? ` · ${t(`tasks.statuses.${store.filter.status}`)}` : ''}`}
+      subtitle={`${listed.length} ${listed.length === 1 ? t('tasks.taskSingular') : t('tasks.taskPlural')}${store.filter.status ? ` · ${t(`tasks.statuses.${store.filter.status}`)}` : ''}`}
       icon={<CheckSquare size={18} />}
       ariaLabel={t('tasks.ariaLabel')}
       helpTopic="tasks"

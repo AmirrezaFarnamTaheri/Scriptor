@@ -1,10 +1,12 @@
-import { memo, type Dispatch, type SetStateAction } from 'react'
+import { memo, useState, type Dispatch, type SetStateAction } from 'react'
 
 import { DEFAULT_VAULT_CONFIG } from '../lib/settingsDefaults'
 import type { VaultConfig } from '../types/vault'
 import { useI18n } from '../lib/i18n'
 
 interface VaultConfigSettingsSectionProps {
+  graphText: string
+  onGraphText: (raw: string) => void
   config: VaultConfig
   setConfig: Dispatch<SetStateAction<VaultConfig>>
   dailyNotePreview: { path: string; title: string }
@@ -17,12 +19,32 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
   config,
   setConfig,
   dailyNotePreview,
+  graphText,
+  onGraphText,
 }: VaultConfigSettingsSectionProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const searchLabel = { en: 'Find vault settings', de: 'Tresoreinstellungen suchen', fa: 'جستجوی تنظیمات خزانه' }[locale]
+  const [query, setQuery] = useState('')
+  const filter = query.trim().toLocaleLowerCase()
+  const matches = (...labels: string[]) => !filter || labels.some(label => label.toLocaleLowerCase().includes(filter))
+
+  const visible = {
+    daily: matches(t('settings.dailyNoteDirectory'), t('settings.filenameFormat'), t('settings.titleFormat'), t('settings.dailyTemplatePath'), t('settings.templatesDirectory')),
+    inbox: matches(t('settings.inboxWorkflow'), t('settings.enableInboxTriage'), t('settings.inboxPeriod'), t('settings.inboxPeriods.all'), t('settings.inboxPeriods.week'), t('settings.inboxPeriods.month'), t('settings.inboxPeriods.quarter'), t('settings.newNoteDirectory'), t('settings.autoAdvance'), t('settings.noteTypesDirectory')),
+    exports: matches(t('settings.exportDefaults'), t('settings.exportDefaultsDescription'), t('settings.bibliographyPath'), t('settings.cslStylePath'), t('settings.exportOnSave'), t('settings.exportOnSaveProfile')),
+    targets: matches(t('settings.writingTargets'), t('settings.dailyWordTarget'), t('settings.statsHistoryPath')),
+    graph: matches(t('settings.graphGroups'), t('settings.graphGroupsDescription')),
+    canvas: matches(t('settings.canvasCollaboration'), t('settings.enableCrdtSync')),
+    roots: matches(t('settings.extraScanRoots'), t('settings.extraScanRootsDescription')),
+  }
+  const noResults = { en: 'No matching settings', de: 'Keine passenden Einstellungen', fa: 'تنظیماتی یافت نشد' }[locale]
+
   return (
     <div className="settings-section">
       <h3>{t('settings.vaultConfig')}</h3>
-      <p className="health-subtitle">{t('settings.vaultConfigStored')}</p>
+      <input className="vault-setting-search" type="search" aria-label={searchLabel} placeholder={searchLabel} value={query} onChange={event => setQuery(event.target.value)} />
+      {!Object.values(visible).some(Boolean) && <p role="status">{noResults}</p>}
+      <div hidden={!visible.daily}>
       <label className="settings-field">
         {t('settings.dailyNoteDirectory')}
         <input
@@ -72,7 +94,7 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
               ...current,
               daily_note: {
                 ...current.daily_note,
-                template_path: event.target.value.trim() || null,
+                template_path: event.target.value || null,
               },
             }))
           }
@@ -87,7 +109,9 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
           }
         />
       </label>
-      <h4 className="settings-subheading">{t('settings.inboxWorkflow')}</h4>
+      </div>
+      <details className="vault-setting-group" hidden={!visible.inbox} open={Boolean(filter)}>
+        <summary>{t('settings.inboxWorkflow')}</summary>
       <label className="settings-checkbox">
         <input
           type="checkbox"
@@ -133,7 +157,7 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
               inbox: {
                 ...DEFAULT_VAULT_CONFIG.inbox!,
                 ...current.inbox,
-                new_note_directory: event.target.value.trim() || null,
+                new_note_directory: event.target.value || null,
               },
             }))
           }
@@ -168,7 +192,9 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
           }
         />
       </label>
-      <h4 className="settings-subheading">{t('settings.exportDefaults')}</h4>
+      </details>
+      <details className="vault-setting-group" hidden={!visible.exports} open={Boolean(filter)}>
+        <summary>{t('settings.exportDefaults')}</summary>
       <p className="health-subtitle">{t('settings.exportDefaultsDescription')}</p>
       <label className="settings-field">
         {t('settings.bibliographyPath')}
@@ -225,14 +251,16 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
                 ...current.export,
                 export_on_save: {
                   enabled: current.export.export_on_save?.enabled ?? false,
-                  profile_id: event.target.value.trim() || null,
+                  profile_id: event.target.value || null,
                 },
               },
             }))
           }
         />
       </label>
-      <h4 className="settings-subheading">{t('settings.writingTargets')}</h4>
+      </details>
+      <details className="vault-setting-group" hidden={!visible.targets} open={Boolean(filter)}>
+        <summary>{t('settings.writingTargets')}</summary>
       <label className="settings-field">
         {t('settings.dailyWordTarget')}
         <input
@@ -255,39 +283,32 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
       <label className="settings-field">
         {t('settings.statsHistoryPath')}
         <input
-          value={config.writing_targets?.history_path ?? '.scriptor/stats-history.json'}
+          value={config.writing_targets?.history_path ?? ''}
           onChange={(event) =>
             setConfig((current) => ({
               ...current,
               writing_targets: {
                 daily_words: current.writing_targets?.daily_words ?? 500,
-                history_path: event.target.value.trim() || null,
+                history_path: event.target.value || null,
               },
             }))
           }
         />
       </label>
-      <h4 className="settings-subheading">{t('settings.graphGroups')}</h4>
+      </details>
+      <details className="vault-setting-group" hidden={!visible.graph} open={Boolean(filter)}>
+        <summary>{t('settings.graphGroups')}</summary>
       <p className="health-subtitle">{t('settings.graphGroupsDescription')}</p>
       <textarea
         className="settings-textarea"
         rows={4}
         aria-label={t('settings.graphGroups')}
-        value={(config.graph_groups ?? []).map((group) => `${group.tag_prefix},${group.color}`).join('\n')}
-        onChange={(event) => {
-          const graph_groups = event.target.value
-            .split('\n')
-            .map((line) => line.trim())
-            .filter(Boolean)
-            .map((line) => {
-              const [tag_prefix, color] = line.split(',').map((part) => part.trim())
-              return { tag_prefix: tag_prefix ?? '', color: color ?? '#888888' }
-            })
-            .filter((group) => group.tag_prefix.length > 0)
-          setConfig((current) => ({ ...current, graph_groups }))
-        }}
+        value={graphText}
+        onChange={(event) => onGraphText(event.target.value)}
       />
-      <h4 className="settings-subheading">{t('settings.canvasCollaboration')}</h4>
+      </details>
+      <details className="vault-setting-group" hidden={!visible.canvas} open={Boolean(filter)}>
+        <summary>{t('settings.canvasCollaboration')}</summary>
       <label className="diagnostics-opt-in">
         <input
           type="checkbox"
@@ -301,7 +322,9 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
         />
         <span>{t('settings.enableCrdtSync')}</span>
       </label>
-      <h4 className="settings-subheading">{t('settings.extraScanRoots')}</h4>
+      </details>
+      <details className="vault-setting-group" hidden={!visible.roots} open={Boolean(filter)}>
+        <summary>{t('settings.extraScanRoots')}</summary>
       <p className="health-subtitle">{t('settings.extraScanRootsDescription')}</p>
       <textarea
         className="settings-textarea"
@@ -311,13 +334,12 @@ export const VaultConfigSettingsSection = memo(function VaultConfigSettingsSecti
         onChange={(event) =>
           setConfig((current) => ({
             ...current,
-            extra_roots: event.target.value
-              .split('\n')
-              .map((line) => line.trim())
-              .filter(Boolean),
+            extra_roots: event.target.value.split('\n'),
           }))
         }
       />
+      </details>
+      <small className="health-subtitle">{t('settings.vaultConfigStored')}</small>
     </div>
   )
 })

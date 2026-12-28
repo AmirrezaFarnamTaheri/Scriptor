@@ -6,7 +6,7 @@
 
 **English** · [فارسی](README.fa.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-1.4.0-0f766e.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.5.0-0f766e.svg)](VERSION)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-0f766e.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f766e.svg)](#download)
 [![Stack](https://img.shields.io/badge/stack-Tauri%202%20%C2%B7%20React%2019%20%C2%B7%20Rust%201.96-0f766e.svg)](#tech-stack)
@@ -79,7 +79,7 @@ planning and Gmail workflows, including recovery and support limits.
 
 ## Get Scriptor
 
-Production installers are published as GitHub Release assets. The current version is **1.4.0** in source; published installers and their release status are listed on GitHub Releases.
+Production installers are published as GitHub Release assets. The current version is **1.5.0** in source; published installers and their release status are listed on GitHub Releases.
 
 - **Windows x86_64** — `.msi` and `.exe` (NSIS)
 - **macOS Apple Silicon (aarch64)** — `.dmg`
@@ -90,7 +90,7 @@ Production installers are published as GitHub Release assets. The current versio
 **Windows setup does not appear?** Choose one installer. If double-clicking does nothing, verify the MSI using the instructions above. Open PowerShell in its folder and run the following command with the exact downloaded filename. Leave any Windows security block in place.
 
 ```powershell
-msiexec.exe /i "$PWD\scriptor-1.4.0-windows-x86_64.msi" /L*V "$env:TEMP\Scriptor-setup.log" /norestart
+msiexec.exe /i "$PWD\scriptor-1.5.0-windows-x86_64.msi" /L*V "$env:TEMP\Scriptor-setup.log" /norestart
 ```
 
 If setup fails, check `%TEMP%\Scriptor-setup.log` and Windows Security’s Protection History. Remove personal paths before sharing any log excerpts.
@@ -218,7 +218,7 @@ Scriptor welcomes contributions. The full workflow, contributor expectations, an
 
 ## Project status
 
-**Active development.** v1.4.0 is the current source version; publication status is tracked on GitHub Releases. Desktop, vault, indexer, knowledge, Git, export, daemon, and web surfaces are implemented and shipped. The capability ledger in [`docs/CAPABILITY-MATURITY.md`](docs/CAPABILITY-MATURITY.md) is authoritative for what is supported, experimental, or design-only. Mobile, encrypted vaults, local embeddings, Tantivy, and the WASM host remain experimental or design-only.
+**Active development.** v1.5.0 is the current source version; publication status is tracked on GitHub Releases. Desktop, vault, indexer, knowledge, Git, export, daemon, and web surfaces are implemented and shipped. The capability ledger in [`docs/CAPABILITY-MATURITY.md`](docs/CAPABILITY-MATURITY.md) is authoritative for what is supported, experimental, or design-only. Mobile, encrypted vaults, local embeddings, Tantivy, and the WASM host remain experimental or design-only.
 
 ## License
 

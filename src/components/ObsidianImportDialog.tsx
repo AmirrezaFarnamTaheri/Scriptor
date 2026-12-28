@@ -5,6 +5,7 @@ import { vaultDetectObsidian, vaultImportObsidian } from '../bridge/commands/vau
 import type { ObsidianImportResult } from '../bridge/commands/vault.ts'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
 import { useFocusTrap } from '../hooks/useFocusTrap'
+import { ReviewList } from './ReviewList'
 
 interface ObsidianImportDialogProps {
   onClose: () => void
@@ -272,10 +273,7 @@ export function ObsidianImportDialog({ onClose, onImported, vaultId, importInFli
             {result.errors.length > 0 ? (
               <details className="obsidian-import-result-errors">
                 <summary>{result.errors.length} import error{result.errors.length === 1 ? '' : 's'}</summary>
-                <ul>
-                  {result.errors.slice(0, 10).map((message) => <li key={message}>{message}</li>)}
-                  {result.errors.length > 10 ? <li>…and {result.errors.length - 10} more</li> : null}
-                </ul>
+                <ReviewList label="Import errors" items={result.errors} render={message => message} />
               </details>
             ) : null}
           </section>

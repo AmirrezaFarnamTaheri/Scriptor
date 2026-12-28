@@ -382,6 +382,8 @@ const KanbanColumn = memo(function KanbanColumn({ column, sourcePath, columns, p
 // ── Panel ─────────────────────────────────────────────────────────────────────
 
 export interface KanbanPanelProps {
+  taskFilter?: { query: string; change(query: string): void }
+  onOpenTasks?: () => void
   vaultId: string
   /** Vault-relative path of the kanban note, or null if none active. */
   notePath: string | null
@@ -390,9 +392,14 @@ export interface KanbanPanelProps {
   runSourceNoteMutation?: (sourcePath: string, runMutation: () => Promise<void>) => Promise<boolean>
 }
 
-export const KanbanPanel = memo(function KanbanPanel({ vaultId, notePath, onClose, onCreateBoard, runSourceNoteMutation }: KanbanPanelProps) {
+export const KanbanPanel = memo(function KanbanPanel({ taskFilter, onOpenTasks, vaultId, notePath, onClose, onCreateBoard, runSourceNoteMutation }: KanbanPanelProps) {
   const store = useKanbanStore(vaultId, notePath, runSourceNoteMutation)
-  const board = store.board
+  const query = taskFilter?.query.trim().toLocaleLowerCase()
+  const board = query && store.board && !store.board.sourcePath.toLocaleLowerCase().includes(query)
+    ? { ...store.board, columns: store.board.columns.map(column => ({
+      ...column, cards: column.cards.filter(card => card.text.toLocaleLowerCase().includes(query)),
+    })) }
+    : store.board
   const [isCompactLayout, setIsCompactLayout] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 820px)').matches,
   )
@@ -444,6 +451,10 @@ export const KanbanPanel = memo(function KanbanPanel({ vaultId, notePath, onClos
         ) : undefined
       }
     >
+      {taskFilter && <div className="kanban-task-search">
+        {onOpenTasks && <button type="button" className="toolbar-button" onClick={onOpenTasks}>Vault tasks</button>}
+        {(board || taskFilter.query) && <input type="search" aria-label="Filter board cards" placeholder="Filter cards" value={taskFilter.query} onChange={event => taskFilter.change(event.target.value)} />}
+      </div>}
       {!notePath && (
         <p className="empty-state">Open a board note to view its cards.</p>
       )}

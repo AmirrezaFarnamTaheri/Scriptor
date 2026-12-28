@@ -8,6 +8,7 @@
 .publishing-studio th, .publishing-studio td { text-align: start; padding: 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .publishing-studio td button { margin-inline: 4px; }
 .publishing-studio pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.publishing-studio .research-controls > label { flex: 1 1 18rem; }
 .publishing-studio .research-controls input { max-width: 100%; }
 .publishing-studio details { margin-block: 12px; }
 .publishing-studio details > summary { min-height:44px; padding-block:10px; box-sizing:border-box; cursor:pointer; }

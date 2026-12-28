@@ -56,10 +56,12 @@ test('MAT-004 lost native history-restore reply requires reopening before anothe
   await expect(confirmation).toBeVisible()
   await confirmation.getByRole('button', { name: 'Restore revision' }).click()
 
+  await expect(panel.getByRole('alert')).toHaveCount(1)
+  await expect(panel.locator('.note-history-current-markdown')).not.toContainText('Loading')
   await expect(panel.getByText('Restore outcome unconfirmed.', { exact: false })).toBeVisible()
   await expect(confirmation).toBeHidden()
   await expect(restore).toBeDisabled()
-  await expect(panel.getByRole('alert').filter({ hasText: 'The previous native history restore result is unconfirmed' }))
+  await expect(panel.getByRole('alert').filter({ hasText: 'Restore outcome unconfirmed.' }))
     .toContainText('Reopen this vault')
   await expect.poll(() =>
     page.evaluate(() => window.__scriptorE2eHistoryRestoreAttempts ?? 0)

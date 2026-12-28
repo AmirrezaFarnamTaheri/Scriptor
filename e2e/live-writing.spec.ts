@@ -2,6 +2,38 @@ import { test, expect, type Page } from '@playwright/test'
 import * as Y from 'yjs'
 import { launchApp, openCommandPalette, runCommand } from './helpers'
 
+test('live writing releases a failed start and keeps the invitation available for retry', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('e2e:live-writing', '1'))
+  await launchApp(page)
+  await page.evaluate(() => {
+    const bridge = (window as unknown as { __TAURI_INTERNALS__: {
+      invoke(cmd: string, args?: unknown): Promise<unknown>
+    } }).__TAURI_INTERNALS__
+    const invoke = bridge.invoke.bind(bridge)
+    let attempts = 0
+    bridge.invoke = async (cmd, args) => {
+      if (cmd === 'collaboration_live_start') throw new Error('Room unavailable ' + ++attempts)
+      return invoke(cmd, args)
+    }
+  })
+  await openCommandPalette(page)
+  await runCommand(page, 'Drive collaboration')
+  await page.getByRole('button', { name: 'Write together live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Write together' })
+  await dialog.getByRole('button', { name: 'Create room details' }).click()
+  await expect(dialog.getByLabel('Room ID')).toHaveValue(/.+/)
+  await dialog.getByLabel('Room ID').fill('team')
+  await dialog.getByLabel('Document ID').fill('paper')
+  await dialog.getByLabel('Your writer ID').fill('writer')
+  for (const attempt of [1, 2]) {
+    await dialog.getByText('Prepare saved note').click()
+    await expect(dialog.getByRole('alert')).toContainText('Room unavailable ' + attempt)
+    await expect(dialog.getByLabel('Room ID')).toHaveValue('team', { timeout: 3000 })
+  }
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
 // Two independent app instances. Native IPC and the transport are simulated here.
 // The authenticated TLS path has its own three-client test in yjs-wss.test.mjs.
 async function join(page: Page, peer: string, seed: string) {
@@ -135,7 +167,8 @@ test('two live writers converge, attribute changes, follow role changes and rele
   await b.editor.press('x')
   expect(await other.evaluate(() => sessionStorage.getItem('projected'))).toBe('Hello Shared draft world')
   for (const { room } of [a, b]) {
-    await room.getByText('Save and leave').click()
+    if (room === a.room) await room.getByText('Save and leave').press('Escape')
+    else await room.getByText('Save and leave').click()
     await expect(room).toHaveCount(0)
   }
 })

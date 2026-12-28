@@ -346,7 +346,10 @@ function AppTopBarImpl({
           aria-label={t('topBar.openCommandPalette', { shortcut: commandShortcut })}
         >
           <Search aria-hidden="true" />
-          <span className="command-search-placeholder">{t('topBar.typeCommandOrSearch')}</span>
+          <span className="command-search-placeholder">
+            <span className="command-label-full">{t('topBar.typeCommandOrSearch')}</span>
+            <span className="command-label-short">{t('mobile.command')}</span>
+          </span>
           <kbd className="kbd" aria-hidden="true">{commandShortcut}</kbd>
         </button>
 

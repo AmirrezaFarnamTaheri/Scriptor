@@ -956,10 +956,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
+.canvas-board-picker label { min-width: 0; max-width: 100%; }
+
 .canvas-board-picker select {
-  min-width: 180px;
+  min-width: min(180px, 100%);
+  max-width: 100%;
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 6px 8px;

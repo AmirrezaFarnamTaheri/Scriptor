@@ -35,7 +35,7 @@ export function CollaborationResources(props: Props) {
       {props.hasMore && <button type="button" disabled={props.busy || props.canAccess === false || (props.resources?.length ?? 0) >= 1000} onClick={() => props.onBrowse(true)}>{folders ? copy.more : copy.moreDocs}</button>}
     </div>
     {props.resources && <>
-      <label htmlFor={id}>{folders ? copy.folders : copy.docs}</label>
+      <label className="sr-only" htmlFor={id}>{folders ? copy.folders : copy.docs}</label>
       <select id={id} value={props.resources.some(item => item.id === props.selectedId) ? props.selectedId : ''} disabled={props.busy} onChange={event => props.onSelect(event.target.value)}>
         <option value="">{folders ? copy.select : copy.chooseDoc}</option>
         {props.resources.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}

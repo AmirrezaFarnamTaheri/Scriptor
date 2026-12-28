@@ -455,6 +455,7 @@ export interface ExportJobOutput {
 
 export interface ExportJobRecord {
   id: string
+  profile_id?: string
   profile_label: string
   note_path: string
   status: 'running' | 'success' | 'error' | 'dry-run' | 'cancelled'

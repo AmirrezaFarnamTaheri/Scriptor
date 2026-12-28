@@ -25,13 +25,13 @@ const NumberedConflictBlock = memo(function NumberedConflictBlock({
   return (
     <article className={`conflict-hunk-column${tone ? ` is-${tone}` : ''}`}>
       <h3>{title}</h3>
-      <pre className="numbered-conflict-pre">
+      <pre dir="auto" className="numbered-conflict-pre">
         {text.split('\n').map((line, index) => (
           <div key={`${title}-${index}`} className="numbered-conflict-line">
             <span className="line-num" aria-hidden>
               {startLine + index + 1}
             </span>
-            <code>{line || ' '}</code>
+            <code dir="auto">{line || ' '}</code>
           </div>
         ))}
       </pre>
@@ -92,7 +92,7 @@ export const ConflictResolverModal = memo(function ConflictResolverModal({
         <header>
           <div>
             <h2>Choose which changes to keep</h2>
-            <p>Choose a version for each conflicting section. Review the result before applying it. Nothing is selected automatically.</p>
+            <p>Choose each section, then review the result.</p>
           </div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
             <X />
@@ -156,7 +156,7 @@ export const ConflictResolverModal = memo(function ConflictResolverModal({
             <p className="health-subtitle">
               For reference only. You can select an earlier version for a conflict only if that version is included in the conflict.
             </p>
-            <pre className="numbered-conflict-pre conflict-ancestor-body">{basePreview}</pre>
+            <pre dir="auto" className="numbered-conflict-pre conflict-ancestor-body">{basePreview}</pre>
           </details>
         ) : null}
 
@@ -172,7 +172,7 @@ export const ConflictResolverModal = memo(function ConflictResolverModal({
               <span className="conflict-resolved-status" role="status">All conflicts resolved</span>
             )}
           </div>
-          <pre className="numbered-conflict-pre conflict-merged-body">{mergedPreview}</pre>
+          <pre dir="auto" className="numbered-conflict-pre conflict-merged-body">{mergedPreview}</pre>
         </section>
 
         <footer className="conflict-resolver-actions">

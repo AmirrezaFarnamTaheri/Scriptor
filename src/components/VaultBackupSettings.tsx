@@ -161,7 +161,7 @@ export const VaultBackupSettings = memo(function VaultBackupSettings({ backup, v
         <HardDrive size={16} style={{ marginRight: 6, verticalAlign: 'text-bottom' }} />
         Backup
       </h3>
-      <p className="health-subtitle">A recovery copy inside the vault cannot protect you if that folder is lost. Save important backups on another drive or backup location.</p>
+      <p className="health-subtitle">Keep a backup outside the vault in case the folder is lost.</p>
 
       <div className="settings-actions">
         <button type="button" className="primary-button" disabled={isBusy || recoveryRequired} onClick={() => void triggerBackup()}>
@@ -208,7 +208,7 @@ export const VaultBackupSettings = memo(function VaultBackupSettings({ backup, v
           <input
             value={settings.backupPath}
             disabled={isBusy || recoveryRequired}
-            placeholder="Leave empty to keep recovery copies in this vault"
+            placeholder="Default: this vault"
             onChange={(event) => {
               setPendingAction(null)
               setVisibleBackupCount(BACKUP_PAGE_SIZE)
@@ -249,12 +249,14 @@ export const VaultBackupSettings = memo(function VaultBackupSettings({ backup, v
 
       {vaultId ? <section className="backup-recovery-tools" aria-labelledby="recovery-center-title">
         <h4 id="recovery-center-title" className="settings-subheading">Recovery Center · read-only</h4>
-        <p className="health-subtitle">This overview never restores files. Counts appear only when the current vault's source has been inspected. Unverified sources are not empty.</p>
+        <p className="health-subtitle">Counts appear after inspection. An unverified source may contain files.</p>
         <ul className="backup-list">
           {recoveryEntries.map(entry => <li key={entry.source} className="backup-entry">
-            <strong>{recoveryLabels[entry.source]}</strong> · {entry.status}
-            {entry.count !== null ? ` · ${entry.count} reported` : null}
-            <p className="backup-meta">{entry.explanation}</p>
+            <div>
+              <strong>{recoveryLabels[entry.source]}</strong> · {entry.status}
+              {entry.count !== null ? ` · ${entry.count} reported` : null}
+            </div>
+            {entry.explanation && <p className="backup-meta">{entry.explanation}</p>}
             {entry.route === 'canvas' ? <button type="button" className="toolbar-button"
               onClick={onOpenCanvas}>Open Canvas workspace</button> : null}
             {entry.route === 'git' ? <button type="button" className="toolbar-button"
@@ -266,7 +268,7 @@ export const VaultBackupSettings = memo(function VaultBackupSettings({ backup, v
       </section> : null}
       <section className="backup-recovery-tools" aria-label="Other recovery options">
         <h4 className="settings-subheading">Other recovery options</h4>
-        <p className="health-subtitle">Restore a single note from its history instead of the whole vault. Browsing history changes nothing.</p>
+        <p className="health-subtitle">Use note history to restore just one note.</p>
         <button type="button" className="toolbar-button"
           disabled={!historyAccess.allowed}
           onClick={onOpenNoteHistory}>
@@ -287,7 +289,7 @@ export const VaultBackupSettings = memo(function VaultBackupSettings({ backup, v
                 </span>
                 {!entry.verified ? (
                   <p id={`backup-verification-${entry.name}`} className="backup-meta">
-                    This backup could not be verified, so it cannot be restored. Keep it for investigation or delete it after reviewing the consequences.
+                    This backup could not be verified, so it cannot be restored.
                   </p>
                 ) : null}
                 {isBackupDeleteUnconfirmed(entry.name) ? (
@@ -360,7 +362,7 @@ export const VaultBackupSettings = memo(function VaultBackupSettings({ backup, v
       ) : !backupListError ? (
         backupListLoading
           ? <p role="status" className="health-subtitle">Loading backups…</p>
-          : <p className="health-subtitle">No backups yet. Use &quot;Back up now&quot; to create one.</p>
+          : <p className="health-subtitle">No backups yet.</p>
       ) : null}
     </div>
   )

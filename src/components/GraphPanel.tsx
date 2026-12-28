@@ -538,7 +538,7 @@ export const GraphPanel = memo(function GraphPanel({
       <div className="graph-note-search" role="search">
         <label>
           {t('graph.findNotes')}
-          <input type="search" value={graphSearch} onChange={event => setGraphSearch(event.target.value)} placeholder={t('graph.findNotes')} />
+          <input type="search" value={graphSearch} onChange={event => setGraphSearch(event.target.value)} />
         </label>
         {useCanvas && focusPath ? (
           <button type="button" className="toolbar-button graph-focus-toggle"

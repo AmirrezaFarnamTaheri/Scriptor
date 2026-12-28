@@ -9,6 +9,7 @@ interface RenameNoteDialogProps {
   currentPath: string
   preview: RenameNoteDryRunOutput | null
   isApplying: boolean
+  onInvalidate: () => void
   onClose: () => void
   onPreview: (toPath: string, updateLinks: boolean) => void
   onApply: (toPath: string, updateLinks: boolean) => void
@@ -18,6 +19,7 @@ export function RenameNoteDialog({
   currentPath,
   preview,
   isApplying,
+  onInvalidate,
   onClose,
   onPreview,
   onApply,
@@ -32,7 +34,7 @@ export function RenameNoteDialog({
   const defaultStem = currentPath.replace(/\.md$/i, '').split('/').pop() ?? 'note'
 
   const buildTargetPath = (nextName: string) => {
-    const filename = nextName.endsWith('.md') ? nextName : `${nextName}.md`
+    const filename = /\.md$/i.test(nextName) ? nextName : `${nextName}.md`
     return `${folderPrefix}${filename}`
   }
 
@@ -44,6 +46,7 @@ export function RenameNoteDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Rename note"
+        onChange={onInvalidate}
         onClick={(event) => event.stopPropagation()}
         onSubmit={(event) => {
           event.preventDefault()
@@ -68,11 +71,11 @@ export function RenameNoteDialog({
 
         <label>
           <span>New filename</span>
-          <input name="name" defaultValue={defaultStem} required />
+          <input name="name" defaultValue={defaultStem} required disabled={isApplying} />
         </label>
 
         <label className="checkbox-row">
-          <input name="updateLinks" type="checkbox" defaultChecked />
+          <input name="updateLinks" type="checkbox" defaultChecked disabled={isApplying} />
           <span>Update wikilinks across the vault</span>
         </label>
 
@@ -80,6 +83,7 @@ export function RenameNoteDialog({
           <button
             type="button"
             className="toolbar-button"
+            disabled={isApplying}
             onClick={(event) => {
               const form = (event.currentTarget.closest('form') as HTMLFormElement | null)
               if (!form) return

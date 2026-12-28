@@ -78,7 +78,7 @@ export function CaptureReviewerPanel({vaultOpen,vaultId,onClose,onSaved,embedded
       <button type="submit" disabled={!native||busy||!url.trim()}>Extract preview</button>
     </form>
     {!native?<p>Open a desktop vault to extract and save articles.</p>:null}
-    {!(error && status.startsWith('Extraction failed')) && <p role="status">{status}</p>}
+    {!(error && status.startsWith('Extraction failed')) && <p dir="auto" role="status">{status}</p>}
     {error && status.startsWith('Extraction failed') ? <section className="capture-extraction-alert" role="alert">
       <strong>Extraction failed — nothing was saved</strong>
       <p>{error}</p>
@@ -87,20 +87,21 @@ export function CaptureReviewerPanel({vaultOpen,vaultId,onClose,onSaved,embedded
     </section> : error ? <p role="alert">{error}</p> : null}
     {savedCapture?.vaultId===vaultId ? <section aria-label="Research workflow next steps">
       <h3>Continue your research draft</h3>
-      <p>Saved capture: <code>{savedCapture.path}</code>. Source ID: <code>{savedCapture.sourceId}</code>. Next: check the citation key in your bibliography, then cite it in your draft.</p>
+      <p>Check the citation key in your bibliography before citing this article.</p>
+      <details><summary>Capture details</summary><code dir="auto">{savedCapture.path}</code> · Source ID <code dir="ltr">{savedCapture.sourceId}</code></details>
     </section> : null}
     {source?<>
       <p>Source: <a href={source} target="_blank" rel="noreferrer">{source}</a></p>
       <div className="capture-reviewer-metadata">
-        <label>Title<input value={title} disabled={busy} onChange={event=>setTitle(event.target.value)}/></label>
-        <label>Author<input value={author} disabled={busy} onChange={event=>setAuthor(event.target.value)}/></label>
+        <label>Title<input dir="auto" value={title} disabled={busy} onChange={event=>setTitle(event.target.value)}/></label>
+        <label>Author<input dir="auto" value={author} disabled={busy} onChange={event=>setAuthor(event.target.value)}/></label>
         <label>Publication date<input type="date" value={published} disabled={busy} onChange={event=>setPublished(event.target.value)}/></label>
-        <label>Tags, separated by commas<input value={tags} disabled={busy} onChange={event=>setTags(event.target.value)}/></label>
+        <label>Tags, separated by commas<input dir="auto" value={tags} disabled={busy} onChange={event=>setTags(event.target.value)}/></label>
         <label>Vault directory<input dir="ltr" value={directory} disabled={busy} onChange={event=>setDirectory(event.target.value)}/></label>
       </div>
       <div className="capture-reviewer-split">
-        <label>Reviewed Markdown<textarea ref={editor} value={markdown} disabled={busy} onChange={event=>setMarkdown(event.target.value)}/></label>
-        <section aria-label="Capture text preview"><h3>Text preview</h3><pre>{markdown}</pre></section>
+        <label>Reviewed Markdown<textarea dir="auto" ref={editor} value={markdown} disabled={busy} onChange={event=>setMarkdown(event.target.value)}/></label>
+        <section aria-label="Capture text preview"><h3>Text preview</h3><pre dir="auto">{markdown}</pre></section>
       </div>
       <button type="button" disabled={busy} onClick={highlight}>Highlight selected text</button>
       <button type="button" disabled={busy||!title.trim()||!markdown.trim()} onClick={()=>void save()}>Save reviewed capture as a new note</button>
@@ -110,7 +111,7 @@ export function CaptureReviewerPanel({vaultOpen,vaultId,onClose,onSaved,embedded
       setStatus('Ignoring the pending result. Controls unlock when the operation finishes. A submitted save may still finish; check the vault before retrying.')
     }}>Stop waiting</button>:null}
   </>
-  const sourcePreview=source?<section aria-label="Original source snapshot"><h3>Original page text</h3><p>This preview shows the article text without images, forms, scripts, or navigation.</p>{snapshotError?<p role="alert">{snapshotError}</p>:sourceSnapshot?<iframe title="Original source snapshot" sandbox="" referrerPolicy="no-referrer" srcDoc={sourceSnapshot}/>:null}</section>:null
+  const sourcePreview=source?<section aria-label="Original source snapshot"><h3>Original page text</h3><p dir="auto">Article text only.</p>{snapshotError?<p role="alert">{snapshotError}</p>:sourceSnapshot?<iframe title="Original source snapshot" sandbox="" referrerPolicy="no-referrer" srcDoc={sourceSnapshot}/>:null}</section>:null
   if(inline)return <section className="capture-reviewer" aria-label="Capture reviewer" data-help-topic="capture">{body}{sourcePreview}</section>
   return <div className="modal-backdrop"><div ref={dialog} className="modal-card capture-reviewer" role="dialog" aria-modal="true" aria-label="Capture reviewer" data-help-topic="capture">{body}{sourcePreview}</div></div>
 }

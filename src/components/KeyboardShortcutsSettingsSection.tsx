@@ -11,6 +11,7 @@ interface DraftShortcut {
 
 export const KeyboardShortcutsSettingsSection = memo(function KeyboardShortcutsSettingsSection() {
   const shortcuts = useKeyboardShortcuts()
+  const [editing, setEditing] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [drafts, setDrafts] = useState<Record<string, DraftShortcut>>({})
 
@@ -45,7 +46,7 @@ export const KeyboardShortcutsSettingsSection = memo(function KeyboardShortcutsS
     const normalized = formatShortcut(raw) ?? raw
     const conflict = COMMAND_SHORTCUT_REGISTRY.find((entry) => {
       if (entry.id === commandId) return false
-      const other = effectiveValue(entry.id, entry.defaultShortcut).trim()
+      const other = shortcuts.getShortcut(entry.id, entry.defaultShortcut)?.trim() ?? ''
       return other.length > 0 && (formatShortcut(other) ?? other) === normalized
     })
     if (conflict) {
@@ -72,7 +73,7 @@ export const KeyboardShortcutsSettingsSection = memo(function KeyboardShortcutsS
         <div>
           <h3 id="keyboard-shortcuts-heading">Keyboard shortcuts</h3>
           <p className="health-subtitle">
-            Customize command shortcuts. Leave a field empty to disable that shortcut; reset restores the built-in value.
+            Select a key to edit it. Clear it to disable the shortcut.
           </p>
         </div>
         {hasAnyOverride ? (
@@ -109,8 +110,15 @@ export const KeyboardShortcutsSettingsSection = memo(function KeyboardShortcutsS
                 <strong title={`Command ID: ${entry.id}`}>{entry.label}</strong>
               </div>
               <div role="cell">
+                {editing !== entry.id ? (
+                  <button type="button" className="toolbar-button" aria-label={`Edit shortcut for ${entry.label}`}
+                    onClick={() => setEditing(entry.id)}>
+                    {effectiveDisplay || 'Disabled'}
+                  </button>
+                ) : <>
                 <label className="sr-only" htmlFor={`shortcut-${entry.id}`}>Shortcut for {entry.label}</label>
                 <input
+                  ref={node => { if (node && node.dataset.initialized !== 'yes') { node.dataset.initialized = 'yes'; node.focus() } }}
                   id={`shortcut-${entry.id}`}
                   className={draft?.error ? 'shortcut-input invalid' : 'shortcut-input'}
                   value={value}
@@ -131,9 +139,10 @@ export const KeyboardShortcutsSettingsSection = memo(function KeyboardShortcutsS
                     save(entry.id, entry.defaultShortcut)
                   }}
                 />
+                </>}
                 {draft?.error ? (
                   <small id={`shortcut-error-${entry.id}`} className="settings-field-error" role="alert">{draft.error}</small>
-                ) : !value ? (
+                ) : editing !== entry.id ? null : !value ? (
                   <small className="shortcut-effective-label">Disabled</small>
                 ) : effectiveDisplay !== value ? (
                   // The input already shows the stored shortcut, and most defaults

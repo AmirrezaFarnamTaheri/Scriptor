@@ -105,7 +105,7 @@ function knowledgeRepairFixture() {
     {
       path: 'Research Plan.md',
       title: 'Research Plan',
-      inbound_links: 12,
+      inbound_links: 0,
       outbound_links: 4,
     },
     {
@@ -535,8 +535,9 @@ export function installE2eBridge(): void {
       case 'indexer_list_inbox':
         return activeNoteSummaries().filter((note) => !note.organized)
       case 'indexer_list_orphans':
+        return knowledgeRepairFixture().filter(note => note.inbound_links === 0)
       case 'indexer_list_dead_ends':
-        return knowledgeRepairFixture()
+        return knowledgeRepairFixture().filter(note => note.outbound_links === 0)
       case 'indexer_list_unresolved_targets':
       case 'indexer_list_recent_files':
       case 'indexer_execute_dql':
@@ -568,7 +569,9 @@ export function installE2eBridge(): void {
         return {
           is_repo: true,
           branch: 'main',
-          changed_files: hasConflicts
+          changed_files: sessionStorage.getItem('e2e:git-mixed')
+            ? ['.scriptor/index.lock', 'README.md', 'sample.tex', '.scriptor/history/note.md'].map(path => ({path, status:'M', conflict:false}))
+            : hasConflicts
             ? [
                 { path: 'Research Plan.md', status: 'M', conflict: false },
                 { path: 'Field Notes.md', status: 'U', conflict: true },

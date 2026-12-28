@@ -123,7 +123,7 @@ export function useWorkspaceAuxiliaryData({
     return () => {
       cancelled = true
     }
-  }, [activePath, vaultKey])
+  }, [activePath, vaultKey, rebuildRevision])
 
   useEffect(() => {
     if (!vaultKey || !conflictPath) return

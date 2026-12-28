@@ -136,7 +136,10 @@ export function useVaultWorkspace(options?: {
     runSearch,
     setVaultSearchQuery,
     clearSearch,
-  } = useSearchStore({ vaultId: vault?.id, onSearchComplete, onSearchTiming })
+  } = useSearchStore({
+    vaultId: vault?.id, onSearchComplete, onSearchTiming,
+    semanticEnabled: vaultConfig.semantic?.provider === 'ollama' || vaultConfig.semantic?.provider === 'openai',
+  })
 
   const noteCount = useMemo(() => entries.filter((entry) => entry.kind === 'note').length, [entries])
 
@@ -406,7 +409,11 @@ export function useVaultWorkspace(options?: {
     }
   }, [abortVaultReplacement, clearSearch, finishVaultReplacement, loadBacklinks, prepareForVaultReplacement, refreshGit, refreshVault, refreshVaultConfig, refreshVaultEntries, refreshVaultSnippets, runSearch, searchQuery, setBacklinks, setHealthDiagnostics])
 
-  const rename = useWorkspaceRename({ vaultId: vault?.id ?? null, activePath, setError, logActivity, refreshVault, openNote, loadGraph, flushAllPendingSaves: editor.flushAllPendingSaves, runNoteMutation: editor.runNoteMutation })
+  const rename = useWorkspaceRename({
+    vaultId: vault?.id ?? null, activePath, setError, logActivity, refreshVault, openNote, loadGraph,
+    flushAllPendingSaves: editor.flushAllPendingSaves, runNoteMutation: editor.runNoteMutation,
+    remapRenamedNote: editor.remapRenamedNote,
+  })
 
   useWorkspaceFilesystemSync({
     vault,

@@ -1,9 +1,11 @@
-import { memo, useEffect, useMemo, useState } from 'react'
-import { FileOutput, FolderOutput, Globe, History, Loader2 } from 'lucide-react'
+import { OutputHistory } from './OutputHistory'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { FileOutput, FolderOutput, Globe, Loader2 } from 'lucide-react'
 
 import type { ExportProfile } from '@scriptor/core/contracts/export'
 import type { DqlResultRow, CodeChunkRunResult } from '@scriptor/renderer'
 
+import { writeClipboardText } from '../lib/clipboardText'
 import { exportTextPack } from '../bridge/commands/export'
 import { ExportPreflightPreview } from './ExportPreflightPreview'
 import { OfflinePdfNotices } from './OfflinePdfNotices'
@@ -38,14 +40,6 @@ interface PublishCenterProps {
   onOpenPublishingStudio?: () => void
 }
 
-function formatStatus(entry: ExportJobRecord): string {
-  if (entry.status === 'running') return 'Running…'
-  if (entry.status === 'success') return 'Success'
-  if (entry.status === 'dry-run') return 'Dry run'
-  if (entry.status === 'cancelled') return 'Cancelled'
-  if (entry.status === 'error') return 'Failed'
-  return entry.status
-}
 
 /** Renders note export and LaTeX compilation; site publishing lives in the Publishing studio. */
 export const PublishCenter = memo(function PublishCenter({
@@ -64,6 +58,7 @@ export const PublishCenter = memo(function PublishCenter({
   onCancelExport,
   onOpenPublishingStudio,
 }: PublishCenterProps) {
+  const [copy, setCopy] = useState<{job:string; message:string}>()
   const [packing, setPacking] = useState(false)
   const [packMessage, setPackMessage] = useState('')
   const [packError, setPackError] = useState('')
@@ -80,6 +75,7 @@ export const PublishCenter = memo(function PublishCenter({
     } finally { setPacking(false) }
   }
   const latex = useLatexCompiler({ config: latexConfig ?? undefined })
+  const formatPicker = useRef<HTMLSelectElement>(null)
   const [selectedProfileId, setSelectedProfileId] = useState('pdf-offline')
   const selectedProfile = exportProfiles.find(profile => profile.id === selectedProfileId)
     ?? exportProfiles.find(profile => profile.id === 'pdf-offline')
@@ -139,13 +135,10 @@ export const PublishCenter = memo(function PublishCenter({
             <FileOutput size={16} aria-hidden="true" />
             Export this note
           </h3>
-          <p className="health-subtitle">
-            Choose a format. Save folders are configured per format; offline PDF needs no internet connection.
-          </p>
           <div className="publish-format-workflow">
             <label className="publish-format-picker">
               Export format
-              <select aria-label="Export format" value={selectedProfile?.id ?? ''}
+              <select aria-label="Export format" ref={formatPicker} value={selectedProfile?.id ?? ''}
                 disabled={!selectedProfile || isExporting}
                 onChange={event => setSelectedProfileId(event.target.value)}>
                 {orderedProfiles.map(profile => <option key={profile.id} value={profile.id}>
@@ -196,7 +189,7 @@ export const PublishCenter = memo(function PublishCenter({
           </div>
           <details>
             <summary>TextBundle with images</summary>
-            <p>Package the saved Markdown file and its local images. Save any pending edits first.</p>
+            <p>Includes saved Markdown and local images. Save edits first.</p>
             <button type="button" className="toolbar-button" disabled={!nativeReady || !activePath || !vaultId || packing || isExporting} onClick={() => void pack()}>
               {packing ? 'Preparing TextPack…' : 'Save TextPack…'}
             </button>
@@ -204,8 +197,8 @@ export const PublishCenter = memo(function PublishCenter({
             {packError && <p role="alert">{packError}</p>}
           </details>
           {exportProfiles.some(profile => profile.id === 'pdf-offline') ? <OfflinePdfNotices /> : null}
-          {offlineRunning ? <p role="status">Typesetting offline PDF. The compiler finishes its current document before controls unlock.</p> : null}
-          {translationRunning ? <p role="status">Translating PDF. The translation tool finishes its current document before controls unlock.</p> : null}
+          {offlineRunning ? <p role="status">Typesetting offline PDF…</p> : null}
+          {translationRunning ? <p role="status">Translating PDF…</p> : null}
         </section>
 
         <section className="publish-center-section" aria-labelledby="latex-compile-heading">
@@ -300,44 +293,37 @@ export const PublishCenter = memo(function PublishCenter({
               Publish a website
             </h3>
             <p className="health-subtitle">Turn notes marked for publishing into a site you can build and deploy.</p>
-            <button type="button" className="secondary-button" disabled={!nativeReady} onClick={onOpenPublishingStudio}>
+            <button type="button" className="toolbar-button" disabled={!nativeReady} onClick={onOpenPublishingStudio}>
               Open Publishing studio
             </button>
-          </section>
-        ) : null}
-
-        {exportHistory.length > 0 ? (
-          <section className="publish-center-section publish-center-history">
-            <h3>
-              <History size={16} aria-hidden="true" />
-              Recent file exports
-            </h3>
-            <ul className="publish-history-list">
-              {exportHistory.map((entry) => (
-                <li key={entry.id}>
-                  <div>
-                    <strong>{entry.profile_label}</strong>
-                    <small>{entry.note_path}</small>
-                  </div>
-                  <span className={`publish-status publish-status-${entry.status}`}>{formatStatus(entry)}</span>
-                  {entry.result?.artifact_path ? (
-                    <code className="publish-artifact">{entry.result.artifact_path}</code>
-                  ) : entry.error ? (
-                    <small className="publish-error">{entry.error}</small>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
           </section>
         ) : null}
 
         {exportResult && !exportResult.dry_run ? (
           <section className="publish-center-section">
             <h3>Latest file export</h3>
-            <p className="health-subtitle">Exported file saved.</p>
+            <p className="health-subtitle" role="status">Exported file saved.</p>
             <code className="publish-artifact">{exportResult.artifact_path}</code>
+            <button type="button" className="toolbar-button" onClick={() => {
+              const job = exportResult.job_id
+              void writeClipboardText(exportResult.artifact_path).then(
+                () => setCopy({ job, message: 'File path copied.' }),
+                () => setCopy({ job, message: 'Select the path above to copy it manually.' }),
+              )
+            }}>Copy file path</button>
+            {copy?.job === exportResult.job_id && <p role="status">{copy.message}</p>}
           </section>
         ) : null}
+
+        {vaultId && <OutputHistory vaultId={vaultId} exports={exportHistory} reviewFormat={job => {
+          if (isExporting || job.note_path !== activePath) return
+          const profile = exportProfiles.find(item => item.id === job.profile_id)
+          if (!profile) return
+          return () => {
+            setSelectedProfileId(profile.id)
+            formatPicker.current?.focus()
+          }
+        }} />}
       </div>
     </UnifiedPanelShell>
   )

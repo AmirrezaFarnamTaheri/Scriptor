@@ -4,9 +4,10 @@ import { hasUnresolvedSharedConflict, hasPossibleMergeMarkers, mergeSharedRevisi
 import { SyncMonitor } from './SyncMonitor'
 import { DocsContribution } from './DocsContribution'
 import { UnifiedPanelShell } from './chrome/UnifiedPanelShell'
-import { collaborationReadDocs, collaborationCreateDocs, collaborationGenerateRevisionId } from '../bridge/commands/collaboration'
+import { collaborationReadDocs, collaborationGenerateRevisionId } from '../bridge/commands/collaboration'
+import { DocsExport } from './DocsExport'
 import type { CollaborationTransport } from '../bridge/commands/collaboration'
-import { translateGoogleDoc, docsPlainTextExport } from '../lib/collaborationDocs'
+import { baselineWarnings, translateGoogleDoc } from '../lib/collaborationDocs'
 import { useCollaborationPolling } from '../hooks/useCollaborationPolling'
 import { collaborationCreateFolder, collaborationGetAccount, collaborationListDocs, collaborationListFolders } from '../bridge/commands/collaboration'
 import { acceptGoogleResourcePage, appendGoogleResources, GOOGLE_COLLABORATION_COPY, googleCollaborationMappingKey, parseGoogleCollaborationSetup, type GoogleResource } from '../lib/googleCollaborationSetup'
@@ -365,8 +366,8 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
       <details className="collaboration-guidance">
         <summary>How sharing works and where data is stored</summary>
         <p>{t('collaborationUi.drivePermission')}</p>
-        <p>The last shared ancestor and this note’s peer identity are cached on this device, scoped to the confirmed Google account, vault and Drive folder. This cache includes note text; it is separate from your Markdown files and credentials.</p>
-        <p>Revisions preserve local, base and remote text so overlapping changes can be resolved before applying them.</p>
+        <p>This device caches shared note text and peer identity per account, vault and Drive folder, separate from files and credentials.</p>
+        <p>Compare local and shared edits against the last shared version.</p>
       </details>
       <label>{t('collaborationUi.format')}<select aria-label={t('collaborationUi.format')} value={transport} disabled={busy || polling.starting} onChange={event => { polling.stop(); autoInbox.current.reset(); setHistoryGap(false); setFailedRevision(null); setTransport(event.target.value as CollaborationTransport); setRows([]); setPageToken(undefined); setPreview(null) }}><option value="drive_json">{t('collaborationUi.driveFiles')}</option><option value="google_docs">{t('collaborationUi.legacyDocs')}</option></select></label>
       {!hasPackagedGoogleOAuthClient() && import.meta.env.DEV && <details className="google-developer-setup">
@@ -447,6 +448,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
       {rows.length >= 1000 && pageToken && <p>Listing reached 1,000 revisions. Use a smaller shared folder.</p>}
       <section className="collaboration-auto-checks" aria-label={t('collaborationUi.autoTitle')}>
         <h3>{t('collaborationUi.autoTitle')}</h3>
+        {account && folderId && path && <p className="collaboration-transfer"><bdi>{path}</bdi> {autoEnabled ? '↔' : '·'} <bdi>{folderId}</bdi> · {autoEnabled ? 'Automatic exchange' : 'Manual review'}</p>}
         <p>{copy.autoSyncHelp}</p>
         <label><input type="checkbox" checked={autoEnabled} disabled={!autoKey} onChange={event => {
           if (!autoKey) return
@@ -482,7 +484,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
         <p>{t(preview.conflict || hasPossibleMergeMarkers(preview.markdown) ? 'collaborationUi.conflict' : 'collaborationUi.ready')}</p>
         {hasPossibleMergeMarkers(preview.markdown) && <div className="collaboration-conflict-warning" role="alert">
           <strong>Unresolved revision markers need review</strong>
-          <p>Resolve all Local, Shared base and Shared revision sections before saving. Your vault note stays unchanged until you confirm the reviewed merge.</p>
+          <p>Resolve every conflict. Confirm the merge to update your note.</p>
         </div>}
         <details className="collaboration-guidance"><summary>{t('collaborationUi.versionDetails')}</summary>
           <p>{t('collaborationUi.versionShared', { date: preview.record.created_at })} · <bdi>{preview.record.peer_id}</bdi></p>
@@ -512,7 +514,7 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
       </>}
       <details><summary>{t('collaborationUi.docsTitle')}</summary>
         {folderId && <CollaborationResources kind="docs" resources={documents} selectedId={docsId} busy={busy || !!docsPreview || !vaultId} canAccess={Boolean(account)} hasMore={Boolean(documentPage)} onSelect={id => { setDocsId(id); setDocsPreview(null); setDocsConsent(false) }} onBrowse={next => void run(current => browseResources(current, 'docs', next))} />}
-        <p>Select a document to import its text or add a paragraph. You can also export the saved note as a new plain-text copy. Formatting, comments and suggestions stay in Docs.</p>
+        <p>Only plain text transfers. Formatting, comments and suggestions stay in Docs.</p>
         <label>Google document ID<input value={docsId} disabled={busy || !!docsPreview} onChange={event => { setDocsId(event.target.value.trim()); setDocsPreview(null); setDocsConsent(false) }} autoComplete="off" /></label>
         {account && vaultId && folderId && docsId && <DocsContribution
           key={JSON.stringify([account, vaultId, folderId, docsId])} vaultId={vaultId} folderId={folderId}
@@ -527,28 +529,37 @@ export default function CollaborationPanel({ claim, path, vaultId, googleConfig,
           const merged = mergeSharedRevision('', local.markdown, translated.markdown)
           setDocsConsent(false); setDocsPreview({ ...translated, markdown: merged.markdown, hash: local.metadata.content_hash, lineChanges: alignReviewedSource(local.markdown, translated.markdown).summary })
         })}>{t('collaborationUi.docsPreview')}</button>
-        {docsPreview && <><h3><bdi>{docsPreview.title}</bdi></h3><p className="collaboration-import-summary" role="note">Google Docs text comparison: {docsPreview.lineChanges.added} added, {docsPreview.lineChanges.removed} removed, {docsPreview.lineChanges.changed} changed. This compares text only; formatting and comments do not transfer.</p><ul>{docsPreview.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+        {docsPreview && <>
+          <h3><bdi>{docsPreview.title}</bdi></h3>
+          <p className="collaboration-import-summary" role="note">Google Docs text comparison: {docsPreview.lineChanges.added} added, {docsPreview.lineChanges.removed} removed, {docsPreview.lineChanges.changed} changed.</p>
+          <details>
+            <summary>Text only · formatting and comments excluded</summary>
+            <ul>{baselineWarnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+          </details>
+          {docsPreview.warnings.filter(warning => !baselineWarnings.includes(warning)).map(warning => (
+            <p key={warning}>{warning}</p>
+          ))}
           {hasPossibleMergeMarkers(docsPreview.markdown) && <div className="collaboration-conflict-warning" role="alert">
             <strong>Possible unresolved merge markers</strong>
-            <p>This text still contains conflict separators. Compare local, shared-base and remote sections, remove the markers, and review the resolved text before saving.</p>
+            <p>Compare the versions, then remove the markers before saving.</p>
           </div>}
           <label>{t('collaborationUi.docsReview')}<textarea rows={12} value={docsPreview.markdown} disabled={busy} onChange={event => { setDocsConsent(false); setDocsPreview({ ...docsPreview, markdown: event.target.value }) }} /></label>
           <button type="button" disabled={busy} onClick={() => { setDocsPreview(null); setDocsConsent(false); setError('') }}>Discard import preview</button>
         </>}
-        <label><input type="checkbox" checked={docsConsent} disabled={busy} onChange={event => setDocsConsent(event.target.checked)} />{t('collaborationUi.docsConsent')}</label>
+        {docsPreview && <label><input type="checkbox" checked={docsConsent} disabled={busy} onChange={event => setDocsConsent(event.target.checked)} />{t('collaborationUi.docsConsent')}</label>}
         {docsPreview && <button disabled={busy || !docsConsent || !path || !vaultId || hasUnresolvedSharedConflict(docsPreview.markdown) || hasPossibleMergeMarkers(docsPreview.markdown)} onClick={() => void run(async current => {
           const applied = await runSourceNoteMutation(path!, () => vaultSaveNote(path!, docsPreview.markdown, docsPreview.hash, false, vaultId!).then(() => undefined))
           if (!applied) throw new Error('Save the editor draft and preview this translation again.')
           if (current === epoch.current) { setMessage('Reviewed Google Docs translation saved.'); setDocsPreview(null); setDocsConsent(false); await onApplied() }
         })}>{t('collaborationUi.docsSave')}</button>}
-        <button disabled={busy || !docsConsent || !folderId || !path || !vaultId || !account} onClick={() => void run(async current => {
-          if (current !== epoch.current) return
-          const local = await vaultReadNote(path!, vaultId)
-          if (local.metadata.vault_id !== vaultId) throw new Error('Vault changed; reopen collaboration.')
-          if (current !== epoch.current) return
-          const result = await collaborationCreateDocs(vaultId!, folderId, `${path} — text copy`, docsPlainTextExport(local.markdown))
-          if (current === epoch.current) { setDocsConsent(false); setMessage(`Created new Google document “${result.name}”. Existing documents and local note were unchanged.`) }
-        })}>{t('collaborationUi.docsCreate')}</button>
+        {!docsPreview && !preview && account && vaultId && path && folderId && (
+          <DocsExport
+            key={JSON.stringify([account, vaultId, path, folderId, transport, docsId])}
+            account={account} vaultId={vaultId} path={path} folderId={folderId}
+            busy={busy} run={run} current={generation => generation === epoch.current}
+            onCreated={name => setMessage(`Created new Google document “${name}”. Existing documents and local note were unchanged.`)}
+          />
+        )}
       </details>
       </details>
       {busy && !signingIn && <p role="status">Working…</p>}

@@ -167,7 +167,7 @@ test('lost Gmail send receipt retains draft and holds later sends until Sent is 
   await form(h.render(), 'gmail-manager-compose').props.onSubmit(event)
   let tree = h.render()
   assert.equal(submissions, 1)
-  assert.equal(h.localStorage.getItem('scriptor:gmail-send-review-required:v1'), '1')
+  assert.equal(h.localStorage.getItem('scriptor:gmail-send-review-required:v2:a@example.invalid'), '1')
   assert.equal(submit(tree).props.disabled, true)
   assert.equal(nodes(tree, node => node.type === 'textarea')[0].props.value, 'Potentially sent')
   assert.equal(nodes(tree, node => node.props?.role === 'alert').length, 1)
@@ -176,7 +176,7 @@ test('lost Gmail send receipt retains draft and holds later sends until Sent is 
 
   button(h.render(), 'integrations.gmail.reviewConfirmed').props.onClick()
   tree = h.render()
-  assert.equal(h.localStorage.getItem('scriptor:gmail-send-review-required:v1'), null)
+  assert.equal(h.localStorage.getItem('scriptor:gmail-send-review-required:v2:a@example.invalid'), null)
   assert.equal(nodes(tree, node => node.type === 'textarea')[0].props.value, '')
   assert.equal(submit(tree).props.disabled, true, 'the old draft must not be resent in one click')
 })
@@ -197,4 +197,22 @@ test('locale changes during Gmail importing retain current ownership and release
   imported.resolve(); await settle()
   assert.equal(button(h.render(), 'integrations.gmail.import').props.disabled, false)
   assert.equal(nodes(h.render(), node => node.props?.role === 'status').length, 1)
+})
+
+test('Gmail review holds follow the sending account and honor legacy holds', async () => {
+  for (const [key, held] of [
+    ['scriptor:gmail-send-review-required:v2:a@example.invalid', true],
+    ['scriptor:gmail-send-review-required:v2:b@example.invalid', false],
+    ['scriptor:gmail-send-review-required:v1', true],
+  ]) {
+    const h = harness()
+    h.localStorage.setItem(key, '1')
+    h.render(); await settle()
+    h.render().props.onTabChange('compose')
+    const fields = nodes(h.render(), node => node.type === 'input' || node.type === 'textarea')
+    for (const [index, value] of ['person@example.invalid', 'Subject', 'Body'].entries()) fields[index].props.onChange({ target: { value } })
+    assert.equal(submit(h.render()).props.disabled, held, key)
+    if (held) button(h.render(), 'integrations.gmail.reviewConfirmed').props.onClick()
+    assert.equal(h.localStorage.getItem(key), held ? null : '1')
+  }
 })

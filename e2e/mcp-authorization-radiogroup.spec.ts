@@ -172,3 +172,18 @@ test('MCP refuses invalid input before dispatch and provides a vault-scoped clie
   expect(settings.env.SCRIPTOR_VAULT).toBeTruthy()
   expect(settings.env.SCRIPTOR_MCP_MODE).toBe('read-only')
 })
+
+test('recipe descriptions are optional without hiding access or running a tool', async ({ page }) => {
+  const panel = await openMcp(page)
+  const toggle = panel.getByRole('checkbox', { name: 'Show recipe descriptions' })
+  const recipe = panel.locator('.mcp-recipe-card').first()
+  await expect(recipe).toBeVisible()
+  await expect(toggle).not.toBeChecked()
+  await expect(recipe.locator('span')).toHaveCount(0)
+  await expect(recipe).toHaveAccessibleDescription(/.+/)
+  await toggle.check()
+  await expect(recipe.locator('span')).toBeVisible()
+  await expect(panel.getByRole('radio', { name: /^Read only/ })).toHaveAttribute('aria-checked', 'true')
+  await toggle.uncheck()
+  await expect(recipe.locator('span')).toHaveCount(0)
+})

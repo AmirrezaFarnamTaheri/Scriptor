@@ -58,7 +58,11 @@ export function createResearchHarness() {
       }
       case 'zotero_import_preview':return reply({items:body.start===100?[{key:'PAGE2',title:'Second-page paper',creators:[],itemType:'book',date:'2025'}]:[{key:'ZOTERO1',title:'A previewed research paper',abstractNote:'An abstract worth reviewing.',creators:[{firstName:'Jane',lastName:'Smith'}],date:'2026',itemType:'journalArticle',DOI:'10.1/example'}],nextStart:body.start===100?null:100})
       case 'reference_usage_preview':return reply({rows:[{key:'smith2024',path:paths[0],line:8,valid:true},{key:'missing2026',path:paths[1],line:7,valid:false}],truncated:false})
-      case 'indexer_list_bibliography':return reply([{key:'smith2024',title:'Research Methods',author:'Smith, Jane',year:'2024',source_path:'references.bib',entry_type:'article',abstract_text:'Methods for careful research.',doi:'10.1/methods'}])
+      case 'indexer_list_bibliography':
+        if (sessionStorage.getItem('e2e:many-references')) return reply(Array.from({ length: 12 }, (_, i) => ({
+          key: 'paper' + i, title: 'Paper ' + i, author: 'Smith', year: '2024', source_path: 'source' + i + '.bib', entry_type: 'article',
+        })))
+        return reply([{key:'smith2024',title:'Research Methods',author:'Smith, Jane',year:'2024',source_path:'references.bib',entry_type:'article',abstract_text:'Methods for careful research.',doi:'10.1/methods'}])
       default:return {handled:false}
     }
   }

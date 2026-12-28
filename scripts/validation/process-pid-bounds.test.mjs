@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const processSource = fs.readFileSync(path.join(root, 'crates/system-bridge/src/process.rs'), 'utf8')
+const processSource = fs.readFileSync(path.join(root, 'crates/system-bridge/src/process.rs'), 'utf8').replaceAll('\r\n', '\n')
 
 test('MAT-021: Unix process liveness rejects out-of-range u32 before casting to signed POSIX pid', () => {
   const func = processSource.match(/pub fn process_alive\(pid: u32\) -> bool \{([\s\S]*?)\n\}\n\n#\[derive/)

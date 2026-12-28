@@ -39,6 +39,12 @@ test('first-open invitations are limited to the deliberate complex-surface allow
   }
 })
 
+test('a complete question retrieves its own answer without incidental substring matches', () => {
+  const question = 'Does a layout preset change my note?'
+  assert.deepEqual(searchAnswers(question).map(hit => hit.question), [question])
+  assert.deepEqual(searchGuides(question).map(guide => guide.id), ['layout-presets'])
+})
+
 test('help search covers questions and workflows without network or vault access', () => {
   assert.equal(searchGuides('customize toolbar')[0]?.id, 'toolbar-customize')
   assert.ok(searchGuides('keychain').some((guide) => guide.id === 'google'))

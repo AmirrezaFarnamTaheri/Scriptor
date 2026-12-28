@@ -1,6 +1,34 @@
 import { expect, test } from '@playwright/test'
 import { launchApp, openCommandPalette, runCommand, waitForWorkspace } from './helpers'
 
+test('closing a panel retires its invitation without marking the guide as dismissed', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('scriptor:onboarding-complete', 'true')
+    localStorage.removeItem('scriptor:help-guides:v1')
+  })
+  await launchApp(page, { showFirstOpenHelp: true })
+  const invitation = page.getByRole('region', { name: 'Knowledge graph navigation' })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await openCommandPalette(page)
+    await runCommand(page, 'Open graph')
+    await expect(invitation).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.graph-header')).toHaveCount(0)
+    await expect(invitation).toHaveCount(0, { timeout: 3000 })
+  }
+})
+
+test('palette has one Help destination and finds Tasks by calendar or scheduling terms', async ({ page }) => {
+  await launchApp(page)
+  await openCommandPalette(page)
+  const list = page.locator('#command-palette-list')
+  await expect.soft(list.getByRole('option').filter({ hasText: /help & guides/i })).toHaveCount(1, { timeout: 2500 })
+  for (const word of ['calendar', 'schedule', 'time block']) {
+    await page.locator('[aria-controls="command-palette-list"]').fill(word)
+    await expect.soft(list.getByRole('option').filter({ hasText: 'Open tasks panel' })).toHaveCount(1, { timeout: 2500 })
+  }
+})
+
 for (const width of [1024, 1440]) {
   test(`Help stays centralized and product chrome stays clean at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })

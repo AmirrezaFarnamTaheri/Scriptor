@@ -136,26 +136,13 @@ export const AdvancedSettingsSection = memo(function AdvancedSettingsSection({
               {t('advancedSettings.backgroundHelp')}
             </p>
             {headlessEngine ? (
-              <>
-                <p className={daemonVersion ? 'settings-status ok' : 'settings-status warn'} role="status">
-                  {daemonVersion
-                    ? t('advancedSettings.backgroundConnected', { version: daemonVersion })
-                    : daemonError
-                      ? t('advancedSettings.backgroundOffline', { error: daemonError })
-                      : t('advancedSettings.backgroundUnknown')}
-                </p>
-                <div className="settings-actions">
-                  <button type="button" className="toolbar-button" onClick={onRefreshDaemon}>{t('advancedSettings.refreshStatus')}</button>
-                  <button type="button" className="toolbar-button" onClick={onStartDaemon}>{t('advancedSettings.startEngine')}</button>
-                </div>
-                <DaemonOpsPanel
-                  activePath={activePath}
-                  daemonVersion={daemonVersion}
-                  daemonError={daemonError}
-                  onRefresh={onRefreshDaemon}
-                  onStart={onStartDaemon}
-                />
-              </>
+              <DaemonOpsPanel
+                activePath={activePath}
+                daemonVersion={daemonVersion}
+                daemonError={daemonError}
+                onRefresh={onRefreshDaemon}
+                onStart={onStartDaemon}
+              />
             ) : null}
           </>
         ) : null}

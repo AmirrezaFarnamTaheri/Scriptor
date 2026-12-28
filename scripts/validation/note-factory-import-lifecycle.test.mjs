@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
+import * as inbox from '../../src/lib/knowledge/inbox.ts'
 
 const source = ts.transpileModule(readFileSync(new URL('../../src/hooks/useWorkspaceNoteFactory.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -148,6 +149,7 @@ test('a stale organize request neither indexes another vault nor rewrites its no
   vm.runInNewContext(source, {
     module, exports: module.exports,
     require: id => id === 'react' ? { useCallback: fn => fn }
+      : id.endsWith('/knowledge/inbox') ? inbox
       : id.includes('/bridge/') ? {
         vaultFrontmatterSet: async (...args) => {
           calls.push(['write', ...args])

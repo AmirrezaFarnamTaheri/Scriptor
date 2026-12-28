@@ -5,6 +5,13 @@ use crate::error::VaultError;
 use crate::link_rewrite::{join_frontmatter, split_frontmatter};
 use crate::{RelativeVaultPath, VaultRoot, read_note, save_note};
 
+/// Source files and bibliography entries can be indexed without being YAML notes.
+pub fn is_markdown_note_path(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+}
+
 pub fn is_frontmatter_delimiter(line: &str) -> bool {
     line.strip_prefix('\u{feff}')
         .unwrap_or(line)
@@ -33,6 +40,11 @@ pub fn write_frontmatter_field(
     value: &str,
     expected_content_hash: Option<&str>,
 ) -> Result<FrontmatterFieldOutput, VaultError> {
+    if !is_markdown_note_path(path.as_str()) {
+        return Err(VaultError::InvalidConfig {
+            message: "Properties require a Markdown note".into(),
+        });
+    }
     let document = read_note(vault_id, root, path)?;
     let markdown = set_frontmatter_field(&document.markdown, field, value)?;
     save_note(
@@ -177,6 +189,33 @@ pub(crate) fn parse_field(frontmatter: &str, field: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn property_writes_leave_non_note_sources_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = crate::open_vault(dir.path()).unwrap();
+        for name in [
+            "refs.bib",
+            "refs.BIB",
+            "main.tex",
+            "chapter.md.bak",
+            "source",
+        ] {
+            let path = RelativeVaultPath::parse(name).unwrap();
+            let file = dir.path().join(name);
+            std::fs::write(&file, "original source").unwrap();
+            let result = write_frontmatter_field(
+                &session.descriptor.id,
+                &session.root,
+                &path,
+                "status",
+                "done",
+                None,
+            );
+            assert!(result.is_err(), "{name}");
+            assert_eq!(std::fs::read_to_string(file).unwrap(), "original source");
+        }
+    }
 
     #[test]
     fn edits_preserve_bom_delimiters_and_body() {

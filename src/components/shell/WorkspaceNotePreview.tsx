@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MarkdownPreview } from '@scriptor/renderer'
 import { vaultReadNote } from '../../bridge/commands/vault'
 import { useI18n } from '../../lib/i18n'
@@ -15,11 +15,24 @@ interface PreviewSnapshot {
  * while its replacement read is in flight. Key the loaded snapshot to the
  * requested identity rather than resetting state after the first paint.
  */
-export function WorkspaceNotePreview({ path, vaultId, onOpen, liveMarkdown }: { path: string; vaultId: string; onOpen: () => void; liveMarkdown?: string }) {
+export function WorkspaceNotePreview({ path, vaultId, onOpen, liveMarkdown, onPinnedDraft }: { onPinnedDraft?: (element: HTMLElement | null) => void; path: string; vaultId: string; onOpen: () => void; liveMarkdown?: string }) {
   const { locale } = useI18n()
   const copy = workspaceCopy(locale)
   const identity = JSON.stringify([vaultId, path])
   const isLive = liveMarkdown !== undefined
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const element = panel.current
+    if (!isLive || !onPinnedDraft || !element) return
+    const observer = new ResizeObserver(([entry]) => {
+      onPinnedDraft(entry.contentRect.width && entry.contentRect.height ? element : null)
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+      onPinnedDraft(null)
+    }
+  }, [isLive, onPinnedDraft])
   const [snapshot, setSnapshot] = useState<PreviewSnapshot>({
     identity,
     markdown: null,
@@ -48,8 +61,8 @@ export function WorkspaceNotePreview({ path, vaultId, onOpen, liveMarkdown }: { 
     ? { identity, markdown: liveMarkdown, failed: false }
     : snapshot.identity === identity ? snapshot : null
   return (
-    <section aria-label={`${copy.preview}: ${path}`} className="workspace-note-preview">
-      <header><h2>{path}</h2><button type="button" onClick={onOpen}>{copy.edit}</button></header>
+    <section ref={panel} tabIndex={-1} aria-label={`${copy.preview}: ${path}`} className="workspace-note-preview">
+      <header><h2><bdi>{path}</bdi> <small>{isLive ? { en: 'Draft', de: 'Entwurf', fa: 'پیش‌نویس' }[locale] : { en: 'Saved copy', de: 'Gespeichert', fa: 'نسخهٔ ذخیره‌شده' }[locale]}</small></h2><button type="button" onClick={onOpen}>{copy.edit}</button></header>
       {active?.failed
         ? <p role="alert">{copy.failed}</p>
         : active?.markdown == null

@@ -22,7 +22,7 @@ function restore(vaultId: string | null, storage: Options['storage'], available:
 export function useWorkspaceLeaves({vaultId, available, approve, onCommitted, restoreReady = true, storage = browserStorage()}: Options) {
   const initial = () => ({vaultId, state: restoreReady ? restore(vaultId, storage, available) : emptyWorkspaceLayout(), hydrated: restoreReady})
   const [snapshot, setSnapshot] = useState(initial)
-  const [feedback, setFeedback] = useState<{vaultId: string | null; status: WorkspaceLeafStatus; reason?: WorkspaceLeafReason}>({vaultId, status:'idle'})
+  const [feedback, setFeedback] = useState<{vaultId: string | null; status: WorkspaceLeafStatus; reason?: WorkspaceLeafReason; refusedSelection?: string}>({vaultId, status:'idle'})
   // A vault ID precedes its scan. Restoring while entries are empty prunes saved
   // note leaves from the in-memory layout and never tries again after indexing.
   if (snapshot.vaultId !== vaultId || (restoreReady && !snapshot.hydrated)) setSnapshot(initial())
@@ -37,8 +37,11 @@ export function useWorkspaceLeaves({vaultId, available, approve, onCommitted, re
   const transition = useCallback((action: WorkspaceLeafTransition['action'], reduce: (previous: WorkspaceLayout) => WorkspaceLayout, targetId?: string): Promise<boolean> => {
     const requestedVault = owner.current.vaultId
     const requestedGeneration = generation.current
+    let selection: string | undefined
     const report = (status: WorkspaceLeafStatus, reason?: WorkspaceLeafReason) => {
-      if (owner.current.vaultId === requestedVault && generation.current === requestedGeneration) setFeedback({vaultId:requestedVault,status,reason})
+      if (owner.current.vaultId === requestedVault && generation.current === requestedGeneration) {
+        setFeedback({ vaultId: requestedVault, status, reason, refusedSelection: status === 'refused' ? selection : undefined })
+      }
     }
     report('pending')
     const operation = async () => {
@@ -48,6 +51,7 @@ export function useWorkspaceLeaves({vaultId, available, approve, onCommitted, re
       report('pending')
       const previous = owning.state
       const reduced = reduce(previous)
+      if (action === 'select' && reduced !== previous) selection = reduced.activeId ?? undefined
       const request = prepareWorkspaceLeafTransition(action,previous,reduced,callbacks.current.available,targetId)
       const next = request.next
       const refusal = workspaceLeafTransitionRefusal(request,reduced)
@@ -70,6 +74,7 @@ export function useWorkspaceLeaves({vaultId, available, approve, onCommitted, re
     return result
   }, [])
   return {
+    refusedSelection: feedback.vaultId === vaultId ? feedback.refusedSelection : undefined,
     state, status: feedback.vaultId === vaultId ? feedback.status : 'idle' as WorkspaceLeafStatus, reason: feedback.vaultId === vaultId ? feedback.reason : undefined, activeLeaf: getWorkspaceActiveLeaf(state), leafForGroup: (group: WorkspaceLeafGroup) => getWorkspaceActiveLeaf(state, group),
     open: (reference: WorkspaceLeafReference, group: WorkspaceLeafGroup = 'primary') => transition('open', previous => openWorkspaceLeaf(previous, reference, group)),
     select: (id: string) => transition('select', previous => selectWorkspaceLeaf(previous, id)),

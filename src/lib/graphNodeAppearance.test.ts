@@ -28,7 +28,7 @@ test('full-vault view restores equal visibility for unrelated nodes', () => {
 
 test('120-node overview uses smaller distinct discs and reciprocal arrows on phones', () => {
   const compact = graphCanvasDensityMetrics(120, 366, false)
-  assert.ok(compact.radiusScale < 0.6)
+  assert.ok(compact.radiusScale <= 0.4 && compact.hitRadius >= 12)
   assert.ok(compact.hitRadius < 20)
   assert.ok(compact.edgeOffsetScale < 1)
   assert.ok(compact.arrowScale < 1)

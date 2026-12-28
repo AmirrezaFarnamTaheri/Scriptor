@@ -60,7 +60,7 @@ function sourceEntry(source: RecoverySource, vaultId: string, evidence: ScopedEv
   }
   return {
     source, status: evidence.count > 0 ? 'available' : 'empty', count: evidence.count,
-    route: null, readOnly: true, explanation: `${evidence.count} items reported by the current-vault source.`,
+    route: null, readOnly: true, explanation: source === 'external-conflicts' ? 'Only the selected note was checked.' : '',
   }
 }
 export function buildRecoveryInventory(input: RecoveryInventoryInput): readonly RecoveryEntry[] {

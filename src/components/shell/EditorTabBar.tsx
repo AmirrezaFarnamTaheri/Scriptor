@@ -1,4 +1,4 @@
-import { memo, useContext, useId } from 'react'
+import { memo, useContext, useId, useLayoutEffect, useRef } from 'react'
 import { RotateCcw, FileText, Pin, X } from 'lucide-react'
 
 import { useI18n } from '../../lib/i18n'
@@ -37,6 +37,26 @@ export const EditorTabBar = memo(function EditorTabBar({
   const { t } = useI18n()
   const tabListId = useId()
   const workspaceHeaderActions = useContext(WorkspaceHeaderActionsContext)
+  const stripRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const strip = stripRef.current
+    const selected = strip?.querySelector<HTMLElement>('.tab-item.active')
+    if (!strip || !selected) return
+    const reveal = () => {
+      const bounds = strip.getBoundingClientRect()
+      const target = selected.offsetWidth <= strip.clientWidth ? selected : selected.querySelector('.tab-title')
+      if (!target || !bounds.width) return
+      const rect = target.getBoundingClientRect()
+      if (rect.left < bounds.left) strip.scrollLeft += rect.left - bounds.left
+      else if (rect.right > bounds.right) strip.scrollLeft += rect.right - bounds.right
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(strip)
+    observer.observe(selected)
+    return () => observer.disconnect()
+  }, [activePath, openTabs, canReopenClosedTab])
 
   return (
     <div
@@ -45,7 +65,7 @@ export const EditorTabBar = memo(function EditorTabBar({
       role="group"
       aria-label={t('editor.tabBar.editorTabs')}
     >
-      <div className="tabs-note-scroll">
+      <div ref={stripRef} className="tabs-note-scroll">
       {openTabs.length > 0 ? (
         <span
           className="tab-list-semantic"

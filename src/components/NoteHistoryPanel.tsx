@@ -247,11 +247,8 @@ export const NoteHistoryPanel = memo(function NoteHistoryPanel({ path, vaultId=n
         setUncertainRestore({ path, vaultId })
         setConfirmRestore(false)
         setCurrentState(null)
-        setCurrentError({
-          path, vaultId,
-          message: 'Restore result unconfirmed. Reopen the originating vault and read the note again before retrying.',
-        })
-        setStatus('Restore outcome unconfirmed. The native write may have committed. Reopen the vault and review current content before retrying.')
+        setCurrentError(null)
+        setStatus('')
       } else {
         setStatus(error instanceof Error ? error.message : 'Restore was not submitted')
       }
@@ -289,7 +286,7 @@ export const NoteHistoryPanel = memo(function NoteHistoryPanel({ path, vaultId=n
             </label>
             <p>Saved versions by day (UTC), through {activity.at(-1)?.date}. An empty day doesn't mean the note wasn't edited.</p>
             <div className="revision-heatmap-scroll"><div className="revision-heatmap-labeled"><ol className="revision-heatmap-weekdays" aria-hidden="true"><li>Mon</li><li>Tue</li><li>Wed</li><li>Thu</li><li>Fri</li><li>Sat</li><li>Sun</li></ol><ul className="revision-heatmap" aria-label="Saved revisions per UTC day">{activity.map((day) => <li key={day.date} data-level={day.count === 0 ? 'none' : day.count >= 5 ? 'high' : 'low'} title={`${day.date}: ${day.count} retained saves`}><span className="sr-only">{day.date}: {day.count} retained saves</span></li>)}</ul></div></div>
-            <p className="revision-heatmap-legend">Each column is a week, Monday–Sunday. Darker squares mean more saved versions.</p>
+            <p className="revision-heatmap-legend">Darker squares mean more saved versions.</p>
           </section>
           <ul className="note-history-timeline" aria-label="Saved revisions">
             {revisions.map((revision) => (
@@ -412,13 +409,13 @@ export const NoteHistoryPanel = memo(function NoteHistoryPanel({ path, vaultId=n
               <section aria-labelledby="note-history-current-heading">
                 <h3 id="note-history-current-heading">Current note</h3>
                 <pre className="note-history-markdown note-history-current-markdown">
-                  {currentReady ? currentMarkdown : 'Loading current note…'}
+                  {currentReady ? currentMarkdown : restoreUnconfirmed || currentErrorMessage ? 'Preview unavailable' : 'Loading current note…'}
                 </pre>
               </section>
               <section aria-labelledby="note-history-revision-heading">
                 <h3 id="note-history-revision-heading">Selected revision</h3>
                 <pre className="note-history-markdown note-history-revision-markdown">
-                  {previewReady ? preview : selectedId ? 'Loading revision…' : 'Select a revision to preview.'}
+                  {previewReady ? preview : previewErrorMessage ? 'Preview unavailable' : selectedId ? 'Loading revision…' : 'Select a revision to preview.'}
                 </pre>
               </section>
             </div>
@@ -436,7 +433,7 @@ export const NoteHistoryPanel = memo(function NoteHistoryPanel({ path, vaultId=n
       )}
       {restoreUnconfirmed ? (
         <p className="settings-status warn" role="alert">
-          The previous native history restore result is unconfirmed. Reopen this vault and review the current note before any further restore attempt.
+          Restore outcome unconfirmed. The note may have changed. Reopen this vault and check the note before retrying.
         </p>
       ) : null}
       {status ? <p className="health-subtitle" role="status">{status}</p> : null}

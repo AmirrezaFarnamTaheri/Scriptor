@@ -18,6 +18,10 @@ function summary(partial: Partial<NoteIndexSummary> & Pick<NoteIndexSummary, 'pa
 }
 
 test('isInboxEntry excludes organized, archived, and type definitions', () => {
+  for (const path of ['references.BIB', 'main.tex', 'note.md.bak', 'book.epub']) {
+    assert.equal(isInboxEntry(summary({ path, title: 'Source' })), false)
+  }
+  assert.equal(isInboxEntry(summary({ path: 'Notes/Title.MD', title: 'Note' })), true)
   assert.equal(isInboxEntry(summary({ path: 'a.md', title: 'A', organized: true })), false)
   assert.equal(isInboxEntry(summary({ path: 'a.md', title: 'A', archived: true })), false)
   assert.equal(isInboxEntry(summary({ path: 'type/Note.md', title: 'Note', note_type: 'Type' })), false)

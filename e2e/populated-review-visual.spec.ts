@@ -40,6 +40,11 @@ async function auditPopulated(page: Page, panel: Locator, testInfo: TestInfo, na
   const measurements: unknown[] = []
   for (const direction of ['ltr', 'rtl']) {
     await page.locator('html').evaluate((element, value) => element.setAttribute('dir', value), direction)
+    if (name === 'publishing') {
+      await expect.soft(panel.locator('.publish-diff-notice-clean span')).toHaveCSS('direction', 'ltr', { timeout: 1000 })
+      await expect.soft(panel.getByText(/of .* indexed notes/)).toHaveCSS('direction', 'ltr', { timeout: 1000 })
+      await expect.soft(panel.locator('.unified-panel-header')).toHaveCSS('position', 'absolute', { timeout: 1000 })
+    }
     for (const width of [1440, 375, 320]) {
       await page.setViewportSize({ width, height: 900 })
       await scrollPanel(panel, false)
@@ -97,6 +102,7 @@ for (const theme of ['light', 'dark']) {
     await panel.getByLabel('Project name', { exact: true }).fill('reviewed-research-project')
     await panel.getByLabel('Custom domain', { exact: true }).fill('research.example.org')
     await expect(panel.getByRole('button', { name: 'Deploy reviewed build', exact: true })).toBeDisabled()
+    await expect(panel.getByText(/^Rendering preview/)).toHaveCount(0)
     await auditPopulated(page, panel, testInfo, 'publishing', theme)
     for (const label of ['Local site folder', 'Account ID', 'Project name', 'Custom domain']) {
       expect.soft(await panel.getByLabel(label, { exact: true }).evaluate(element => getComputedStyle(element).direction), `${label} direction`).toBe('ltr')

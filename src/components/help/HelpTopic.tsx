@@ -43,11 +43,14 @@ export function HelpTopic({ guide, locale, view, labels, store, onView, onGuide,
         <button type="button" className="toolbar-button" aria-pressed={view === 'questions'} onClick={() => onView('questions')}>{labels.questions}</button>
         <button type="button" className="toolbar-button" aria-pressed={view === 'tour'} onClick={start}>{progress.step > 0 && !progress.completed ? labels.resume : labels.start}</button>
       </div>
-      <dl className="help-preflight">
-        <dt>{labels.entry}</dt><dd lang={locale} dir={direction}>{guide.entry}</dd>
-        <dt>{labels.prerequisite}</dt><dd lang={locale} dir={direction}>{guide.prerequisite}</dd>
-        <dt>{labels.safety}</dt><dd lang={locale} dir={direction}>{guide.safety}</dd>
-      </dl>
+      <details className="help-setup">
+        <summary>{labels.prerequisite}</summary>
+        <dl className="help-preflight">
+          <dt>{labels.entry}</dt><dd lang={locale} dir={direction}>{guide.entry}</dd>
+          <dt>{labels.prerequisite}</dt><dd lang={locale} dir={direction}>{guide.prerequisite}</dd>
+        </dl>
+      </details>
+      <p className="help-note"><strong>{labels.safety}</strong> <span lang={locale} dir={direction}>{guide.safety}</span></p>
       {view === 'tour' ? (
         <section className="help-tour" aria-label={labels.tour}>
           <p className="help-step-count" role="status">{labels.step} {stepIndex + 1} {labels.of} {guide.steps.length}</p>
@@ -68,7 +71,10 @@ export function HelpTopic({ guide, locale, view, labels, store, onView, onGuide,
       ) : null}
       {view === 'guide' ? (
         <ol className="help-guide-steps" lang={locale} dir={direction}>
-          {guide.steps.map(([title, instruction]) => <li key={title}><h3>{title}</h3><p>{instruction}</p></li>)}
+          {guide.steps.map(([title, instruction], index) => <li key={title}>
+            {index === 0 || guide.steps.length <= 3 ? <><h3>{title}</h3><p>{instruction}</p></> :
+              <details><summary>{title}</summary><p>{instruction}</p></details>}
+          </li>)}
         </ol>
       ) : null}
       {view !== 'tour' ? (

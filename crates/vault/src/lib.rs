@@ -59,6 +59,7 @@ pub use delete::{DeleteNoteOutput, delete_note, delete_note_guarded};
 pub use diagnostics::{redact_json_value, redact_sensitive_text};
 pub use error::VaultError;
 
+pub use frontmatter_ops::is_markdown_note_path;
 pub use frontmatter_ops::{
     FrontmatterFieldOutput, delete_frontmatter_field, get_frontmatter_field, set_frontmatter_field,
     write_frontmatter_field,

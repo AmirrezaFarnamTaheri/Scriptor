@@ -27,6 +27,10 @@ in your system browser and asks you to choose your Google account and approve
 its requested permissions. **You do not need to create an OAuth client ID,
 paste a password into Scriptor, or configure Google Cloud yourself.**
 
+Return to Scriptor after the browser receives the sign-in response. Check the
+account shown in Integrations. The browser cannot confirm that Scriptor has
+finished exchanging credentials.
+
 Scriptor installs and runs without a publisher Google Desktop OAuth client ID;
 its local writing and organization features remain available. **Google account
 connection is unavailable in unconfigured release builds.** To enable one-click
@@ -65,6 +69,13 @@ content review. Editing the proposal clears approval. Choose **Discard import
 preview** to select another document. Importing text keeps the Drive revision
 history separate. Export creates a new document and leaves the original intact. Media files are not replicated with these Markdown records.
 
+To export, choose **Preview saved note for Google Docs**. Check the account,
+folder and text. The preview includes saved Markdown and front matter. Save
+any edits you want to include before opening it. Confirm the loss of rich
+content, then choose **Create a new Google Doc with plain text**. Import
+approval applies only to the incoming text. If the saved copy changes,
+review it again before sending.
+
 For transport formats, conflict handling and polling limits, see the
 [collaboration contract](../validation/COLLABORATION_COMPLETION.md).
 
@@ -81,13 +92,30 @@ find a resource. Refresh the connection after changing its permissions.
 The Tasks workspace shows local tasks and the weekly planner. Local time blocks
 remain usable offline. Google Tasks due dates do not represent a scheduled time;
 timed blocks use Calendar events. Select a vault task, set its start and end,
-and save the local block. An existing timed event can be mapped explicitly.
+and save the local block. Select a day in the agenda or open **Timeline** to
+see the hours. Selecting another task loads its own saved block.
 
-Use **Review bidirectional sync** to compare loaded provider data with local
+Choose an existing timed event to link it. Choosing **New event on sync**
+and saving removes the previous local link. The original Google event stays
+in the calendar. **Refresh Google** reads the selected calendar and task list.
+If more than twelve tasks are loaded, expand the list to see the rest.
+
+If you enabled **Review & push vault tasks**, that action covers the whole
+indexed vault, including tasks hidden by local filters. It can mark a previously
+linked Google task complete when its local counterpart is missing. Check the
+batch before approving it.
+
+Use **Review changes before syncing** to compare loaded provider data with local
 tasks and mapped blocks. Choose a direction for each change. Provider writes
 require permission, and conflicting revisions require a fresh review. A
 read-only calendar can be inspected and imported, but event pushes are disabled.
 Review covers the loaded window and explicit mappings, not every Google event.
+
+Compare task status and due date on both sides. When Google creates an open
+task from a completed local item, refresh and review the completion change
+separately. If a previously matched task is absent, check the selected account
+and list and refresh. Planner blocks a second create while it has a record of
+the earlier match.
 
 ## Work with Gmail
 
@@ -100,6 +128,8 @@ escaped so email content is not interpreted as active Markdown or HTML. Import
 does not overwrite an existing destination. Archive, trash and send are
 separate reviewed provider actions. Compose sends plain text; a rejected
 permission request or failed send retains the draft for correction or retry.
+Reopen Compose in the same window, vault and sending account to resume it.
+Discard clears the text. Closing the window loses the in-memory draft.
 
 ## Disconnect and recover
 
@@ -126,3 +156,12 @@ behavior without accessing Google accounts. Live OAuth, shared-drive access and
 packaged desktop behavior need separate provider and device verification. See
 the [capability ledger](../CAPABILITY-MATURITY.md) for support status and the
 [verification record](../VERIFICATION.md) for evidence.
+
+## If a response is interrupted
+
+Before creating tasks, Scriptor checks the Google list again. If it changed,
+refresh and review the new list. Avoid pushing from two devices at once.
+
+After a Google Tasks push returns an incomplete result, refresh Google and compare the list before trying again. A missing receipt can mean a change already went through.
+
+Gmail shows the sending account above the compose fields. If delivery is uncertain, check Sent in that account. Copy any text you still need before confirming the review, which clears the compose fields. The app keeps a local hold keyed by sender address. An older hold without an account still requires review. The hold does not store a copy of the message.

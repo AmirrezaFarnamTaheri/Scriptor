@@ -370,7 +370,7 @@ export const surfaceGuides: readonly HelpGuide[] = [
     safety: 'Switching panes changes what is visible, not the note, vault, or capability state. Mode-specific buttons still open their normal reviewed workflows.',
     source: 'src/components/shell/MobileWorkspaceNav.tsx', roots: ['.mobile-workspace-chrome'],
     steps: [
-      ['Choose the active pane', 'Vault shows files, Write shows the editor, Lens shows inspector context, and Command opens the command palette without forcing all desktop columns on screen.'],
+      ['Choose the active pane', 'Vault lists your files. Write opens the editor. Choose More → Inspector for note details or Command to find an action.'],
       ['Use the mode action', 'Knowledge, Publish, Review, and Automation can expose one contextual launch action above the navigation. It opens the same owning feature used on desktop.'],
       ['Return to writing quickly', 'Select Write after navigation or inspection when you want the editor to reclaim the available viewport.'],
       ['Treat hidden panes as present state', 'Moving between panes does not imply a feature closed, a note saved, or an operation finished. Check the owning status before assuming work is complete.'],

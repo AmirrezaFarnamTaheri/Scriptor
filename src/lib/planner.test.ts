@@ -18,6 +18,16 @@ test('time grid places overlapping blocks in separate lanes and clips cross-midn
   assert.notEqual(result.find(row=>row.id==='a')?.lane,result.find(row=>row.id==='b')?.lane)
   assert.equal(result.find(row=>row.id==='a')?.top,9/24*100)
   assert.equal(result.find(row=>row.id==='c')?.top,0)
+  assert.equal(result.find(row=>row.id==='c')?.lanes,1)
+})
+test('short adjacent timeline blocks reserve distinct clickable space without narrowing the rest of the day', () => {
+  const slots = layoutPlannerDay([
+    { id: 'a', start: '2026-10-01T09:00:00', end: '2026-10-01T09:15:00' },
+    { id: 'b', start: '2026-10-01T09:15:00', end: '2026-10-01T09:30:00' },
+    { id: 'c', start: '2026-10-01T13:00:00', end: '2026-10-01T14:00:00' },
+  ], '2026-10-01')
+  assert.notEqual(slots[0].lane, slots[1].lane)
+  assert.equal(slots[2].lanes, 1)
 })
 test('week starts Monday across year boundaries', () => {
   assert.deepEqual(weekDays('2027-01-01'), ['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'])
@@ -29,4 +39,11 @@ test('remote task rewrite preserves unrelated metadata and fails on a stale sour
   assert.equal(next, '# Plan\r\n- [x] Revised #work \u23F3 2026-09-30 \u{1F4C5} 2026-10-03\r\n')
   assert.throws(() => rewritePlannerTask(source.replace('Draft','Changed'), task, {title:'Revised',done:true,due:null}), /changed/)
   assert.throws(() => rewritePlannerTask(source.replace('\u{1F4C5} 2026-10-01','\u{1F4C5} 2026-10-02'), task, {title:'Revised',done:true,due:null}), /changed/)
+})
+test('a date change preserves nonbinary Markdown checkbox states', () => {
+  for (const [marker, status] of [['/', 'in-progress'], ['>', 'forwarded'], ['-', 'cancelled'], ['X', 'done']]) {
+    const updated = rewritePlannerTask(`- [${marker}] Ship\r\n`, { line: 0, title: 'Ship', status, dueAt: null },
+      { title: 'Ship', due: '2027-01-03', done: status === 'done' || status === 'cancelled' })
+    assert.equal(updated, `- [${marker}] Ship \u{1F4C5} 2027-01-03\r\n`)
+  }
 })

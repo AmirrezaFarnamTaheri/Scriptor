@@ -4,6 +4,7 @@ import {
   isValidElement,
   memo,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -176,8 +177,21 @@ function CustomizableToolbarImpl({ children, extras = [] }: CustomizableToolbarP
 
   const ordered = mergePreferences(preferences)
   const draftOrdered = mergePreferences(draftPreferences ?? preferences)
-  const pinnedTools = ordered.filter((tool) => tool.pinned)
-  const menuTools = ordered.filter((tool) => submenu
+  const [compact, setCompact] = useState(false)
+  useLayoutEffect(() => {
+    const toolbar = triggerRef.current?.closest('.editor-toolbar-wrapper')
+    if (!toolbar) return
+    const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 490))
+    observer.observe(toolbar)
+    return () => observer.disconnect()
+  }, [])
+  // Keep the saved pin order intact when the editor narrows. Tools owns
+  // formatting commands that would otherwise scroll behind the overflow control.
+  const visibleTools = compact ? ordered.map(tool =>
+    DEFAULT_PINNED_IDS.has(tool.id) ? { ...tool, pinned: false } : tool
+  ) : ordered
+  const pinnedTools = visibleTools.filter((tool) => tool.pinned)
+  const menuTools = visibleTools.filter((tool) => submenu
     ? !tool.pinned && tool.id.startsWith(`extra:${submenu}:`)
     : !tool.pinned && !tool.id.startsWith('extra:'))
 

@@ -11,6 +11,14 @@ const testEnv = { ...process.env }
 delete testEnv.NODE_TEST_CONTEXT
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8')
 
+test('the Google callback leaves connection confirmation to the app after token exchange', () => {
+  const source = read('apps/desktop/src-tauri/src/commands/google_calendar.rs')
+  const page = source.split('let body = if state_ok && has_code && !has_oauth_error {')[1]?.split('} else {')[0]
+  assert.ok(page)
+  assert.doesNotMatch(page, /now connected|successfully connected/i)
+  assert.match(page, /return to Scriptor to check/i)
+})
+
 test('ipc exports use one canonical path and contain every TS type', () => {
   const rust = read('crates/ipc/src/lib.rs')
   const generated = read('packages/core/src/contracts/ipc-generated.ts')

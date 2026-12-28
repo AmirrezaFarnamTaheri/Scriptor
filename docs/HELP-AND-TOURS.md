@@ -25,7 +25,7 @@ Show this control closes Help and reveals/focuses only an already-present target
 
 The Help dialog owns its accessible title, close control, tab sequence and topmost Escape registration while retaining the underlying feature. Dismissal returns focus to the invoker when it still exists. The overview target scope includes the whole workspace even though its single visible entry lives in the top bar.
 
-The controls support the application's English, German, and Persian locales. The authored detailed corpus is currently English and is explicitly marked `lang=en`, `dir=ltr`; a localized notice explains that fallback instead of representing untranslated prose as localized. Translation expansion must keep stable guide ids and content parity.
+Help searches the bundled English, German or Persian guide collection for the selected locale. An exact question narrows results to the guides that answer it. **Open guide** switches to the guide view. An empty result clears the previous topic. Localized guides share stable IDs.
 
 ## Persistence and validation
 

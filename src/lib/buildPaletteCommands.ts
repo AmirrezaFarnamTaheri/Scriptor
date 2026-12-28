@@ -25,13 +25,7 @@ export interface PaletteCommandContext {
     reopenClosedTab?: () => void
     closedTabCount?: number
   }
-  ai: {
-    enabled: boolean
-    proposeDraftFromPrompt: (prompt: string, currentMarkdown: string) => Promise<string>
-  }
-  mcp: {
-    proposeDraftForActiveNote: (proposedMarkdown: string, summary: string) => Promise<unknown>
-  }
+  generateAiDraft?: () => void
   splitPreview: boolean
   setStatusDockTab: (tab: StatusDockTab) => void
   setGraphOpen: (open: boolean) => void
@@ -57,13 +51,6 @@ export interface PaletteCommandContext {
   setTemplatePickerOpen?: (open: boolean) => void
   setObsidianImportOpen?: (open: boolean) => void
   insertSnippet?: (text: string) => void
-  promptText?: (request: {
-    title: string
-    label: string
-    defaultValue: string
-    submitLabel?: string
-    helpTopic?: string
-  }) => Promise<string | null>
   pluginCommands?: Array<{ pluginId: string; command: import('@scriptor/core/contracts/plugin').PluginCommandContribution }>
   runPluginCommand?: (entry: { pluginId: string; command: import('@scriptor/core/contracts/plugin').PluginCommandContribution }) => void | Promise<void>
   canExecutePluginCommand?: (pluginId: string, permission: import('@scriptor/core/contracts/plugin').PluginCommandContribution['permission']) => boolean
@@ -92,8 +79,7 @@ export interface PaletteCommandContext {
 export function buildPaletteCommands(context: PaletteCommandContext): PaletteCommand[] {
   const {
     workspace,
-    ai,
-    mcp,
+    generateAiDraft,
     splitPreview,
     setStatusDockTab,
     setGraphOpen,
@@ -119,7 +105,6 @@ export function buildPaletteCommands(context: PaletteCommandContext): PaletteCom
     setTemplatePickerOpen,
     setObsidianImportOpen,
     insertSnippet,
-    promptText,
     pluginCommands = [],
     runPluginCommand,
     canExecutePluginCommand,
@@ -229,7 +214,7 @@ export function buildPaletteCommands(context: PaletteCommandContext): PaletteCom
       ? [{
           id: 'open-tasks',
           label: 'Open tasks panel',
-          keywords: ['todo', 'checkboxes', 'agenda'],
+          keywords: ['todo', 'checkboxes', 'agenda', 'calendar', 'schedule', 'time block', 'planner', 'google tasks', 'sync', 'kalender', 'تقویم'],
           run: () => setTasksOpen(true),
         } satisfies AppCommandDefinition]
       : []),
@@ -243,7 +228,7 @@ export function buildPaletteCommands(context: PaletteCommandContext): PaletteCom
       : []),
     { id: 'open-git', label: 'Open Git panel', run: () => setGitPanelOpen(true) },
     { id: 'open-health', label: 'Open vault health', run: () => setHealthDashboardOpen(true) },
-    { id: 'open-mcp', label: 'Open MCP panel', run: () => setMcpPanelOpen(true) },
+    { id: 'open-mcp', label: 'Open MCP panel', keywords: ['automation', 'tool permissions', 'agent access', 'drafts', 'audit'], run: () => setMcpPanelOpen(true) },
     { id: 'open-settings', label: 'Open settings', run: () => setSettingsOpen(true) },
     { id: 'open-help', label: 'Open Help & guides', shortcut: 'F1', keywords: ['guide', 'tour', 'questions', 'faq', 'help'], run: () => requestHelp('help') },
     ...(setPluginManagerOpen
@@ -287,7 +272,7 @@ export function buildPaletteCommands(context: PaletteCommandContext): PaletteCom
       ? [{ id: 'open-support', label: 'Support Scriptor', keywords: ['donate', 'github', 'star'], run: () => setSupportOpen(true) } satisfies AppCommandDefinition]
       : []),
     ...(setPortalOpen
-      ? [{ id: 'open-portal', label: 'Open portal clipboard', run: () => setPortalOpen(true) } satisfies AppCommandDefinition]
+      ? [{ id: 'open-portal', label: 'Open portal clipboard', keywords: ['saved clips', 'snippets', 'links', 'templates'], run: () => setPortalOpen(true) } satisfies AppCommandDefinition]
       : []),
     ...(setQuickCaptureOpen
       ? [{
@@ -514,26 +499,8 @@ export function buildPaletteCommands(context: PaletteCommandContext): PaletteCom
     })
   }
 
-  if (ai.enabled && workspace.activePath && promptText) {
-    commands.push({
-      id: 'ai-draft-note',
-      label: 'AI draft active note',
-      run: () => {
-        void promptText({
-          title: 'Assistant draft',
-          label: 'Describe the edit you want the assistant to draft',
-          defaultValue: '',
-          submitLabel: 'Draft',
-          helpTopic: 'ai',
-        }).then((prompt) => {
-          if (!prompt) return
-          void ai.proposeDraftFromPrompt(prompt, workspace.draftMarkdown).then((proposed) => {
-            void mcp.proposeDraftForActiveNote(proposed, `AI draft: ${prompt}`)
-            setMcpPanelOpen(true)
-          })
-        })
-      },
-    })
+  if (generateAiDraft && workspace.activePath) {
+    commands.push({ id: 'ai-draft-note', label: 'AI draft active note', run: generateAiDraft })
   }
 
   return commands

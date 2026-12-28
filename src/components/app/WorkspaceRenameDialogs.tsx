@@ -136,6 +136,7 @@ export const WorkspaceRenameDialogs = memo(function WorkspaceRenameDialogs({
         <RenameNoteDialog
           currentPath={notePath ?? workspace.activePath ?? ''}
           preview={workspace.renamePreview}
+          onInvalidate={workspace.clearRenamePreview}
           isApplying={workspace.isRenaming}
           onClose={() => {
             setNoteOpen(false)

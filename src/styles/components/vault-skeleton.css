@@ -49,3 +49,32 @@
     transform: translateX(100%);
   }
 }
+
+.vault-opening {
+  display:grid;
+  place-items:center;
+  height:100dvh;
+  background:var(--bg-elevated);
+}
+.vault-opening > .vault-panel {
+  display:grid;
+  gap:6px;
+  inline-size:min(15rem, 80vw);
+  block-size:auto;
+  padding:0;
+  background:transparent;
+  border:none;
+  text-align:center;
+}
+.vault-opening .vault-skeleton-folder { display:none; }
+.vault-opening .vault-tree-skeleton .vault-skeleton-row {
+  min-height:0;
+  height:5px;
+  margin:8px 0;
+  border-radius:4px;
+}
+.vault-opening .vault-tree-skeleton .vault-skeleton-row:last-child { width:72%; margin-inline:auto; }
+@media (prefers-reduced-motion: reduce) {
+  .vault-tree-skeleton .vault-skeleton-row::after,
+  .vault-tree-skeleton .vault-skeleton-folder::after { animation:none; }
+}

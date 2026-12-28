@@ -8,7 +8,7 @@ const source = ts.transpileModule(readFileSync(new URL('../../src/hooks/useSearc
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 
-function harness() {
+function harness(semanticEnabled = true) {
   const slots = []
   let cursor = 0
   let timer
@@ -33,7 +33,7 @@ function harness() {
         : { fuseKeywordAndSemantic: (hits) => hits },
   })
   return {
-    render: () => { cursor = 0; return module.exports.useSearchStore({ vaultId: "vault-A" }) },
+    render: () => { cursor = 0; return module.exports.useSearchStore({ vaultId: "vault-A", semanticEnabled }) },
     owners, pending,
     rejectSearch: (error) => pendingRejects.shift()?.(error),
     fireTimer: () => timer?.(),
@@ -48,6 +48,15 @@ test('editing a query invalidates the previous request before debounce fires', a
   h.pending.shift()([{ path: 'old.md' }])
   await old
   assert.equal(h.render().searchResults.length, 0)
+})
+
+test('ordinary keyword search never invokes an unconfigured embedding provider', async () => {
+  const h = harness(false)
+  const search = h.render().runSearch('example')
+  h.pending.shift()([{ path: 'example.md' }])
+  await search
+  assert.equal(h.semanticCalls(), 0)
+  assert.equal(h.render().searchResults[0].path, 'example.md')
 })
 
 test('clearing search rearms the semantic capability for the next vault query', async () => {

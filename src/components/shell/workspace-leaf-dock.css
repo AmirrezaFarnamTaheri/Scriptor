@@ -19,6 +19,7 @@
 .workspace-embedded-panel .unified-panel-body { flex:1; min-height:0; overflow:auto; }
 .workspace-restore-prompt,.workspace-note-preview { padding:12px; }
 .workspace-restore-prompt button,.workspace-note-preview button { min-height:44px; }
+.workspace-restore-prompt button { display:block; max-width:100%; white-space:normal; overflow-wrap:anywhere; text-align:start; }
 .workspace-note-preview header { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .workspace-note-preview h2 { overflow-wrap:anywhere; min-width:0; font-size:16px; }
 /* Use the standard Markdown typographic contract without nesting another inset. */
@@ -42,3 +43,7 @@
 .workspace-leaf-dock.is-focused-workspace .workspace-writing-leaf,
 .workspace-leaf-dock.is-focused-workspace .workspace-leaf-content.primary { display: none; }
 .workspace-leaf-dock.is-focused-workspace .workspace-leaf-content.secondary { grid-column: 1; grid-row: 2; border-inline-start: 0; }
+.workspace-leaf-dock.has-side.is-constrained-tool.focus-primary .workspace-leaf-grid { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); }
+.workspace-leaf-dock.is-constrained-tool.focus-primary .workspace-group-heading.secondary { grid-column:1; grid-row:2; }
+.workspace-leaf-dock.is-constrained-tool.focus-primary :is(.workspace-writing-leaf,.workspace-leaf-content.primary) { grid-row:3; }
+.workspace-leaf-dock.is-constrained-tool.focus-primary .workspace-leaf-content.secondary { display:none; }

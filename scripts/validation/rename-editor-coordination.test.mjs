@@ -10,21 +10,27 @@ const source = ts.transpileModule(readFileSync(new URL('../../src/hooks/useWorks
 
 function harness({ saves = true, guarded = true, activePath = 'Linked.md' } = {}) {
   const events = []
+  const remaps = []
   const commands = Object.fromEntries(['vaultRenameApply', 'vaultRenameTagApply', 'vaultRenameSectionApply', 'vaultRenameBlockApply', 'indexerRebuild'].map(name => [name, async () => { events.push(name); return { edits: 1 } }]))
   for (const kind of ['Tag', 'Section', 'Block']) commands[`vaultRename${kind}DryRun`] = async () => ({ edits: 1 })
   const module = { exports: {} }
   vm.runInNewContext(source, {
     module, exports: module.exports,
-    require: id => id === 'react' ? { useRef: current => ({ current }), useState: value => [value, () => {}], useCallback: fn => fn } : commands,
+    require: id => id === 'react' ? { useMemo: fn => fn(), useRef: current => ({ current }), useState: value => [value, () => {}], useCallback: fn => fn } : commands,
   })
+  commands.vaultRenameApply = async (from_path, to_path) => {
+    events.push('vaultRenameApply')
+    return { from_path, to_path }
+  }
   const hook = module.exports.useWorkspaceRename({
+    remapRenamedNote: (...args) => remaps.push(args),
     vaultId: 'v', activePath, setError: message => { if (message) events.push('error') }, logActivity() {},
     flushAllPendingSaves: async () => { events.push('flush'); return saves },
     runNoteMutation: async (path, mutation) => { events.push(`guard:${path}`); if (!guarded) return false; await mutation(); events.push('refresh-active'); return true },
     refreshVault: async () => { events.push('refresh-vault') },
     openNote: async path => { events.push(`open:${path}`) }, loadGraph: async () => {},
   })
-  return { hook, events }
+  return { hook, events, remaps }
 }
 
 const operations = [
@@ -55,8 +61,9 @@ test('a busy editor prevents a link rewrite and propagates failure', async () =>
 })
 
 test('moving the active note opens its destination after persistence and mutation', async () => {
-  const { hook, events } = harness({ activePath: 'Other.md' })
+  const { hook, events, remaps } = harness({ activePath: 'Other.md' })
   await hook.applyRename('Renamed.md', true)
+  assert.deepEqual(remaps, [['v', 'Other.md', 'Renamed.md']])
   assert.deepEqual(events, ['flush', 'vaultRenameApply', 'indexerRebuild', 'refresh-vault', 'open:Renamed.md'])
 })
 
@@ -64,16 +71,17 @@ test('a completed note rename survives a failed index refresh', async () => {
   const events = []
   const errors = []
   const commands = {
-    vaultRenameApply: async () => { events.push('rename') },
+    vaultRenameApply: async (from_path, to_path) => { events.push('rename'); return { from_path, to_path } },
     indexerRebuild: async () => { events.push('index'); throw new Error('index offline') },
   }
   const module = { exports: {} }
   vm.runInNewContext(source, {
     module, exports: module.exports,
-    require: id => id === 'react' ? { useRef: current => ({ current }), useState: value => [value, () => {}], useCallback: fn => fn } : commands,
+    require: id => id === 'react' ? { useMemo: fn => fn(), useRef: current => ({ current }), useState: value => [value, () => {}], useCallback: fn => fn } : commands,
   })
   const hook = module.exports.useWorkspaceRename({
     vaultId: 'v', activePath: 'Other.md',
+    remapRenamedNote: (owner, from, to) => events.push(`remap:${owner}:${from}:${to}`),
     setError: message => { if (message) errors.push(message) }, logActivity() {},
     flushAllPendingSaves: async () => true, runNoteMutation: async () => true,
     refreshVault: async () => { events.push('refresh') },
@@ -81,7 +89,7 @@ test('a completed note rename survives a failed index refresh', async () => {
     loadGraph: async () => { events.push('graph') },
   })
   await hook.applyRename('Renamed.md', true)
-  assert.deepEqual(events, ['rename', 'index', 'refresh', 'open:Renamed.md', 'graph'])
+  assert.deepEqual(events, ['rename', 'remap:v:Other.md:Renamed.md', 'index', 'refresh', 'open:Renamed.md', 'graph'])
   assert.match(errors[0], /renamed.*index offline/i)
 })
 
@@ -99,6 +107,7 @@ for (const [name, apply, command] of operations.slice(1)) {
     vm.runInNewContext(source, {
       module, exports: module.exports,
       require: id => id === 'react' ? {
+        useMemo: fn => fn(),
         useRef: current => ({ current }),
         useState: value => [value, () => {}],
         useCallback: fn => fn,

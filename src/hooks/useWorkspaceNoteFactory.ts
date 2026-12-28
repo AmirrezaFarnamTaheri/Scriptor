@@ -12,7 +12,7 @@ import {
 } from '../bridge/commands'
 import type { NoteIndexSummary, VaultConfig, VaultDescriptor } from '../types/vault'
 import type { ActivityEntry } from './useActivityLog'
-import { nextInboxEntryAfter } from '../lib/knowledge/inbox'
+import { isMarkdownNotePath, nextInboxEntryAfter } from '../lib/knowledge/inbox'
 import { offsetIsoDate } from '../lib/knowledge/dailyNote'
 import { defaultNotePath } from './vault/helpers'
 
@@ -90,6 +90,10 @@ export function useWorkspaceNoteFactory({
   const organizeNote = useCallback(
     async (path: string) => {
       if (!vault) return
+      if (!isMarkdownNotePath(path)) {
+        setError('Only Markdown notes can be marked organized.')
+        return
+      }
       const isCurrent = operationOwner()
       const next =
         vaultConfig.workflow?.auto_advance_inbox_after_organize && sidebarView === 'inbox' && activePath === path

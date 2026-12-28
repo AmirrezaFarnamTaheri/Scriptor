@@ -345,6 +345,13 @@
   }
 }
 
+.command-label-short { display: none; }
+@media (min-width: 821px) and (max-width: 1100px) {
+  .topbar .command-search { flex: 1 1 118px; min-width: 110px; padding-inline: 8px; gap: 5px; }
+  .topbar .command-label-short { display: inline; }
+  .topbar .command-label-full { display: none; }
+}
+
 @media (max-width: 640px) {
   .topbar {
     display: grid;
@@ -509,6 +516,9 @@ html[data-ui-reflow='mobile'] .topbar-inspector-toggle {
 
 /* Keep the essential 44px controls on-screen; Support remains available
    through the command palette on the narrow mobile toolbar. */
+@media (max-width: 1150px) {
+  .top-actions .support-heart-action { display: none; }
+}
 html[data-ui-reflow='mobile'] .support-heart-action {
   display: none;
 }

@@ -119,6 +119,7 @@ pub fn recover_pending_rename_transactions(
         RenamePhase::FileMoveDone => {
             let reindex_paths = build_reindex_paths(&txn);
             cleanup_transaction(root, &txn)?;
+            crate::recent::remap_recent_note(root, &txn.from_path, &txn.to_path);
             RenameRecoveryOutcome { reindex_paths }
         }
         RenamePhase::LinkWritesDone | RenamePhase::Staged => {
@@ -402,7 +403,13 @@ impl StagedRenameTransaction {
     }
 
     pub fn commit(self) -> Result<(), VaultError> {
-        cleanup_transaction(&self.root, &self.manifest)
+        cleanup_transaction(&self.root, &self.manifest)?;
+        crate::recent::remap_recent_note(
+            &self.root,
+            &self.manifest.from_path,
+            &self.manifest.to_path,
+        );
+        Ok(())
     }
 
     pub fn abort(self) -> Result<(), VaultError> {

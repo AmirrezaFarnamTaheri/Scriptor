@@ -20,12 +20,14 @@ function run({ event = 'workflow_run', validated = HEAD, tagCommit = '', http = 
     writeFileSync(join(bin, 'git'), '#!/bin/sh\nif [ -n "$MOCK_TAG_COMMIT" ]; then printf "%s\\trefs/tags/v1.3.3\\n" "$MOCK_TAG_COMMIT"; fi\n')
     writeFileSync(join(bin, 'curl'), '#!/bin/sh\nprintf "%s" "$MOCK_HTTP"\nexit "$MOCK_CURL_EXIT"\n')
     for (const name of ['git', 'curl']) chmodSync(join(bin, name), 0o755)
-    const r = spawnSync('bash', [guard], {
+    // Feed the checked-out script to Bash with POSIX line endings on every host.
+    const r = spawnSync('bash', ['-s'], {
+      input: 'export PATH="$PWD/bin:$PATH"\n' + readFileSync(guard, 'utf8').replaceAll('\r\n', '\n'),
       cwd: root, encoding: 'utf8',
       env: {
-        ...process.env, PATH: [bin, process.env.PATH].join(':'),
+        ...process.env,
         GITHUB_EVENT_NAME: event, GITHUB_SHA: HEAD, SOURCE_SHA: validated,
-        GITHUB_OUTPUT: output, GITHUB_REPOSITORY: 'owner/repository',
+        GITHUB_OUTPUT: 'output', GITHUB_REPOSITORY: 'owner/repository',
         GITHUB_API_URL: 'https://api.github.invalid', GH_TOKEN: token,
         MOCK_TAG_COMMIT: tagCommit, MOCK_HTTP: http, MOCK_CURL_EXIT: curlExit,
       },

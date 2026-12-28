@@ -11,5 +11,5 @@ import type { ExportProfile } from '@scriptor/core/contracts/export'
  */
 export function formatBadgeFor(profile: ExportProfile): string | null {
   const format = profile.format.toUpperCase()
-  return profile.label.toUpperCase() === format ? null : format
+  return profile.label.toUpperCase().split('·').some(part => part.trim() === format) ? null : format
 }

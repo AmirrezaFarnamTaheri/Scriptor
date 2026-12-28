@@ -162,19 +162,20 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
   const lineEnding = document?.content.includes('\r\n') ? '\r\n' : '\n'
   const lastJob = compiler.jobs[0]
   return <section className="source-file-editor" aria-label="Source file editor" data-help-topic="editor">
-    <header data-workspace-header-only={workspaceEmbedded ? 'true' : undefined}><div><h2>Source files</h2><p>Edit LaTeX, code, and text files in your vault.</p></div>{!workspaceEmbedded && <button type="button" disabled={Boolean(pending) || overleafOpen} onClick={requestClose}>Close editor</button>}</header>
+    <header data-workspace-header-only={workspaceEmbedded ? 'true' : undefined}><div><h2>Source files</h2></div>{!workspaceEmbedded && <button type="button" disabled={Boolean(pending) || overleafOpen} onClick={requestClose}>Close editor</button>}</header>
     <div className="source-file-toolbar" inert={Boolean(pending) || overleafOpen}>
       <label>File path<input value={filePath} disabled={Boolean(document) || busy || compiling} onChange={event => { setFilePath(event.target.value); setCompileConfirmed(false) }} placeholder="research/main.tex" /></label>
       <div className="source-file-toolbar-actions">
       <button type="button" disabled={busy || compiling || !sourceLanguage(filePath)} onClick={() => { if (dirty) replacePending({ path: filePath }); else void load(filePath) }}>Open file</button>
-      <button type="button" disabled={busy || compiling} onClick={() => { if (dirty) replacePending({ path: null }); else void load(null) }}>New file</button>
+      {(document || dirty) && <button type="button" disabled={busy || compiling} onClick={() => { if (dirty) replacePending({ path: null }); else void load(null) }}>{document ? 'New file' : 'Clear draft'}</button>}
       <button type="button" disabled={busy || compiling || !sourceLanguage(filePath) || Boolean(document && !dirty)} onClick={() => { void save() }}>{busy ? 'Working…' : document ? 'Save file' : 'Create file'}</button>
+      {document && /\.(tex|ltx|bib)$/i.test(document.path) && <button type="button" disabled={dirty || busy || compiling || Boolean(pending) || overleafOpen} title={dirty ? 'Save changes before syncing' : undefined} onClick={() => setOverleafOpen(true)}>Open Overleaf sync</button>}
       </div>
     </div>
     <p className="source-file-status" role="status">
-      <bdi dir="ltr">{document?.path ?? 'New file'}</bdi>
+      <bdi dir="ltr">{document?.path ?? filePath}</bdi>
       <span className="source-file-status-detail"> · <bdi dir="auto">{sourceLanguage(filePath) ?? 'Choose a supported file extension'}</bdi></span>
-      <span> · {dirty ? 'Unsaved changes' : document ? 'Saved' : 'Not created'}</span>
+      <span> · {dirty ? 'Unsaved changes' : document ? 'Saved' : 'New file'}</span>
       <span className="source-file-status-detail"> · <bdi dir="ltr">{new TextEncoder().encode(draft).length.toLocaleString()} / {SOURCE_FILE_LIMIT.toLocaleString()}</bdi> bytes</span>
     </p>
     {error && <div className={`source-file-alert${/source changed on disk/i.test(error) ? ' source-file-alert--conflict' : ''}`} role="alert">
@@ -212,7 +213,6 @@ export function SourceFileEditor({ expectedVaultId, path, onClose, onSaved, late
     {document?.language === 'latex' && <fieldset disabled={busy || compiling || dirty || Boolean(pending) || overleafOpen}><legend>Compile saved LaTeX</legend><p>Tectonic runs on the saved file. It may download missing TeX packages.</p><label><input type="checkbox" checked={compileConfirmed} onChange={event => setCompileConfirmed(event.target.checked)} /><span>I reviewed the saved source and want to compile it.</span></label><button type="button" disabled={!compileConfirmed} onClick={() => { void compile() }}>Compile PDF</button></fieldset>}
     {compiling && <button type="button" onClick={compiler.cancelJob}>Cancel compilation</button>}
     {lastJob && <div aria-live="polite"><p>Compilation: {lastJob.status}{lastJob.outputPath ? ` · ${lastJob.outputPath}` : ''}</p>{lastJob.stderr && <pre>{lastJob.stderr}</pre>}</div>}
-    {document && /\.(tex|ltx|bib)$/i.test(document.path) && <button type="button" disabled={dirty || busy || compiling || Boolean(pending) || overleafOpen} onClick={() => setOverleafOpen(true)}>Open Overleaf sync</button>}
     {document && !overleafOpen && linkedOverleaf && <label className="source-file-auto-sync"><input type="checkbox"
       aria-label="Auto-sync linked Overleaf file" checked={linkedOverleaf.enabled} onChange={event => {
         try {

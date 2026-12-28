@@ -34,6 +34,7 @@ import { UnifiedPanelShell, type PanelTab } from './chrome/UnifiedPanelShell.tsx
 import type { PanelPresentation } from '../hooks/usePanelPresentation.ts'
 
 export interface GmailManagerPanelProps {
+  vaultId?: string
   onClose: () => void
   onImportNote?: (subject: string, markdown: string, messageId: string, isCurrent?: () => boolean) => Promise<void>
   presentation?: PanelPresentation
@@ -42,9 +43,13 @@ export interface GmailManagerPanelProps {
 
 type GmailTab = 'messages' | 'compose' | 'account'
 
-const GMAIL_SEND_REVIEW_KEY = 'scriptor:gmail-send-review-required:v1'
-function hasUnreviewedGmailSend(): boolean {
-  try { return window.localStorage.getItem(GMAIL_SEND_REVIEW_KEY) !== null }
+const LEGACY_SEND_REVIEW_KEY = 'scriptor:gmail-send-review-required:v1'
+function sendReviewKey(email: string): string {
+  return 'scriptor:gmail-send-review-required:v2:' + email.trim().toLowerCase()
+}
+
+function hasUnreviewedGmailSend(email: string): boolean {
+  try { return window.localStorage.getItem(LEGACY_SEND_REVIEW_KEY) !== null || window.localStorage.getItem(sendReviewKey(email)) !== null }
   catch { return true } // Storage unavailable: fail closed.
 }
 
@@ -57,7 +62,11 @@ function formatGmailDate(raw: string): string {
   return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleString()
 }
 
+// Session memory only. Closing the window drops draft text.
+const composeDrafts = new Map<string, { to: string; subject: string; body: string }>()
+
 export function GmailManagerPanel({
+  vaultId,
   onClose,
   onImportNote,
   presentation = 'modal',
@@ -96,15 +105,31 @@ export function GmailManagerPanel({
   const [composeTo, setComposeTo] = useState('')
   const [composeSubject, setComposeSubject] = useState('')
   const [composeBody, setComposeBody] = useState('')
+  const draftKey = useCallback((email: string) => JSON.stringify([vaultId, email.trim().toLowerCase()]), [vaultId])
+  const restoreCompose = useCallback((email: string) => {
+    const draft = vaultId ? composeDrafts.get(draftKey(email)) : undefined
+    setComposeTo(draft?.to ?? '')
+    setComposeSubject(draft?.subject ?? '')
+    setComposeBody(draft?.body ?? '')
+  }, [draftKey, vaultId])
+  useEffect(() => {
+    if (!vaultId || !accountEmail) return
+    const key = JSON.stringify([vaultId, accountEmail.trim().toLowerCase()])
+    if (composeTo || composeSubject || composeBody) {
+      composeDrafts.set(key, { to: composeTo, subject: composeSubject, body: composeBody })
+    } else composeDrafts.delete(key)
+  }, [vaultId, accountEmail, composeTo, composeSubject, composeBody])
   const [sending, setSending] = useState(false)
-  const [sendReviewRequired, setSendReviewRequired] = useState(hasUnreviewedGmailSend)
+  const [sendReviewRequired, setSendReviewRequired] = useState(false)
   useEffect(() => {
     const syncReviewHold = (event: StorageEvent) => {
-      if (event.key === GMAIL_SEND_REVIEW_KEY) setSendReviewRequired(hasUnreviewedGmailSend())
+      if (accountEmail && (event.key === null || event.key === LEGACY_SEND_REVIEW_KEY || event.key === sendReviewKey(accountEmail))) {
+        setSendReviewRequired(hasUnreviewedGmailSend(accountEmail))
+      }
     }
     window.addEventListener('storage', syncReviewHold)
     return () => window.removeEventListener('storage', syncReviewHold)
-  }, [])
+  }, [accountEmail])
 
   const clearMessages = useCallback(() => {
     refreshSequence.current += 1
@@ -125,6 +150,7 @@ export function GmailManagerPanel({
     clearMessages()
     setIsAuthed(false)
     setAccountEmail(null)
+    setSendReviewRequired(false)
   }, [clearMessages])
 
   const tabs = useMemo<PanelTab[]>(() => [
@@ -202,7 +228,9 @@ export function GmailManagerPanel({
       try {
         const email = await googleGmailGetAuthedEmail()
         if (!mounted.current || sequence !== accountSequence.current) return
+        restoreCompose(email)
         setAccountEmail(email)
+        setSendReviewRequired(hasUnreviewedGmailSend(email))
         setIsAuthed(true)
         await loadMessagesRef.current(queryRef.current)
       } catch (err) {
@@ -241,7 +269,7 @@ export function GmailManagerPanel({
       selectionSequence.current += 1
       window.removeEventListener('scriptor:google-account-changed', accountChanged)
     }
-  }, [nativeReady, clearAccount])
+  }, [nativeReady, clearAccount, restoreCompose])
 
   const handleStartAuth = async (event?: React.FormEvent) => {
     event?.preventDefault()
@@ -262,7 +290,9 @@ export function GmailManagerPanel({
       window.dispatchEvent(new CustomEvent('scriptor:google-account-changed', { detail: { service: 'gmail', origin: 'gmail-panel' } }))
       if (!current()) return
       setIsAuthed(true)
+      restoreCompose(email)
       setAccountEmail(email)
+      setSendReviewRequired(hasUnreviewedGmailSend(email))
       setStatusText(t('integrations.gmail.status.connectedAs', { email }))
       setActiveTab('messages')
       await handleRefreshMessages()
@@ -288,6 +318,7 @@ export function GmailManagerPanel({
       await googleGmailDisconnect()
       window.dispatchEvent(new CustomEvent('scriptor:google-account-changed', { detail: { service: 'gmail', origin: 'gmail-panel' } }))
       if (!current()) return
+      if (accountEmail) composeDrafts.delete(draftKey(accountEmail))
       clearAccount()
       setComposeTo('')
       setComposeSubject('')
@@ -397,7 +428,7 @@ export function GmailManagerPanel({
 
   const handleSend = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (sendReviewRequired || !composeTo.trim() || !composeSubject.trim() || !composeBody.trim() || !nativeReady || !isAuthed || loading || sending) return
+    if (!accountEmail?.trim() || sendReviewRequired || !composeTo.trim() || !composeSubject.trim() || !composeBody.trim() || !nativeReady || !isAuthed || loading || sending) return
     const operation = ++operationSequence.current
     const account = accountSequence.current
     const current = () => mounted.current && operation === operationSequence.current && account === accountSequence.current
@@ -407,17 +438,17 @@ export function GmailManagerPanel({
     try {
       const raw = buildRfc5322Message(composeTo.trim(), composeSubject.trim(), composeBody)
       await googleGmailSendMessage(raw, () => {
-        if (hasUnreviewedGmailSend()) {
-          setSendReviewRequired(true)
+        if (!current() || hasUnreviewedGmailSend(accountEmail)) {
+          if (current()) setSendReviewRequired(true)
           throw new Error(t('integrations.gmail.reviewRequired'))
         }
-        try { window.localStorage.setItem(GMAIL_SEND_REVIEW_KEY, '1') }
+        try { window.localStorage.setItem(sendReviewKey(accountEmail), '1') }
         catch { throw new Error(t('integrations.gmail.reviewStorageUnavailable')) }
         if (current()) setSendReviewRequired(true)
       })
       if (!current()) return
       // Clear only after validating the provider-confirmed message identity.
-      window.localStorage.removeItem(GMAIL_SEND_REVIEW_KEY)
+      window.localStorage.removeItem(sendReviewKey(accountEmail))
       setSendReviewRequired(false)
       setComposeTo('')
       setComposeSubject('')
@@ -433,7 +464,11 @@ export function GmailManagerPanel({
   }
 
   const handleReviewedSend = () => {
-    try { window.localStorage.removeItem(GMAIL_SEND_REVIEW_KEY) }
+    if (!accountEmail || sending) return
+    try {
+      window.localStorage.removeItem(sendReviewKey(accountEmail))
+      window.localStorage.removeItem(LEGACY_SEND_REVIEW_KEY)
+    }
     catch { setError(t('integrations.gmail.reviewStorageUnavailable')); return }
     setSendReviewRequired(false)
     setError(null)
@@ -447,7 +482,6 @@ export function GmailManagerPanel({
   return (
     <UnifiedPanelShell
       title={t('integrations.gmail.title')}
-      subtitle={t('integrations.gmail.subtitle')}
       icon={<Mail size={18} />}
       ariaLabel={t('integrations.gmail.ariaLabel')}
       helpTopic="gmail"
@@ -490,7 +524,7 @@ export function GmailManagerPanel({
 
         {activeTab === 'messages' ? (
           <div className="gmail-manager-tab gmail-manager-tab--messages">
-            <div>
+            {isAuthed && !checkingAuth ? <div>
               <label htmlFor="gmail-search-input" className="gmail-manager-search-label">
                 {t('integrations.gmail.searchLabel')}
               </label>
@@ -528,7 +562,7 @@ export function GmailManagerPanel({
                   <RefreshCw size={14} className={refreshing ? 'spinning' : ''} />
                 </button>
               </div>
-            </div>
+            </div> : null}
 
             {checkingAuth ? (
               <div className="gmail-manager-empty">
@@ -542,10 +576,6 @@ export function GmailManagerPanel({
                 <Key size={32} aria-hidden="true" />
                 <h3>{t('integrations.gmail.notConnected')}</h3>
                 <p>{t('integrations.gmail.connectPrompt')}</p>
-                <p className="gmail-manager-setup-hint">{t('integrations.gmail.setupGuidance')}</p>
-                <button type="button" className="toolbar-button gmail-manager-account-help" onClick={() => setActiveTab('account')}>
-                  {t('integrations.gmail.reviewAccountSetup')}
-                </button>
                 <button type="button" className="action-button"
                   disabled={loading || sending || checkingAuth || !nativeReady}
                   onClick={() => void handleStartAuth()}>
@@ -658,6 +688,11 @@ export function GmailManagerPanel({
 
         {activeTab === 'compose' ? (
           <form onSubmit={handleSend} className="gmail-manager-compose">
+            {accountEmail && <small><bdi>{accountEmail}</bdi></small>}
+            {vaultId && !sending && !sendReviewRequired && (composeTo || composeSubject || composeBody) &&
+              <button type="button" className="toolbar-button" onClick={() => {
+                setComposeTo(''); setComposeSubject(''); setComposeBody('')
+              }}>Discard draft</button>}
             <label className="settings-field">
               {t('integrations.gmail.recipient')}
               <input
@@ -698,14 +733,14 @@ export function GmailManagerPanel({
             </label>
             <div className="gmail-manager-compose-actions">
               {sendReviewRequired ? (
-                <button type="button" className="action-button" onClick={handleReviewedSend}>
+                <button type="button" className="action-button" disabled={sending} onClick={handleReviewedSend}>
                   {t('integrations.gmail.reviewConfirmed')}
                 </button>
               ) : null}
               <button
                 type="submit"
                 className="action-button gmail-manager-inline-action"
-                disabled={sendReviewRequired || sending || loading || !composeTo.trim() || !composeSubject.trim() || !composeBody.trim() || !isAuthed}
+                disabled={!accountEmail?.trim() || sendReviewRequired || sending || loading || !composeTo.trim() || !composeSubject.trim() || !composeBody.trim() || !isAuthed}
               >
                 <Send size={14} />
                 <span>{sending ? t('integrations.gmail.sending') : t('integrations.gmail.send')}</span>
@@ -735,6 +770,7 @@ export function GmailManagerPanel({
                 </button>
               ) : (
                 <form onSubmit={handleStartAuth} className="gmail-manager-account-form">
+                  <p className="gmail-manager-setup-hint">{t('integrations.gmail.setupGuidance')}</p>
                   {!hasPackagedGoogleOAuthClient() && import.meta.env.DEV ? (
                     <>
                       {!clientId && <p className="publish-error" role="alert">{t('integrations.google.notConfigured')}</p>}

@@ -4,7 +4,7 @@ import test from 'node:test'
 
 // A temporary crates.io HTTP/2 framing failure must not block the pinned
 // cargo-deny install when Cargo's supported HTTP/1.1 fallback is available.
-const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
+const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 
 test('supply-chain cargo-deny uses HTTP/1.1 and bounded Cargo network retries', () => {
   const start = workflow.indexOf('      - name: Install pinned cargo-deny 0.20.2\n')

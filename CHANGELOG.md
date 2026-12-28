@@ -2,6 +2,58 @@
 
 ## Unreleased
 
+## 1.5.0 — 2026-12-29
+
+- Discover now opens the note graph without repeating neighboring tabs. Compact toolbars leave Support in the command palette. Gmail hides search until sign-in, and Help keeps setup details expandable.
+- Dense phone graphs emphasize the selected connections. Persian agendas separate weekday labels and dates.
+
+- Narrow vault navigation keeps note and inbox labels readable. Recovery Center groups each source with its status and count.
+
+- MCP recipes show action names and access requirements first. Turn on descriptions for more detail. Opening a vault, checking links and managing plugins now require less reading.
+
+- Sync comparisons describe changes without suggesting a blocked write. Publishing preserves English status punctuation in right-to-left windows.
+
+- Note history aligns saves with the correct weekday. The Markdown cheatsheet preserves line breaks and shows usable math examples.
+
+- Expired Google accounts show one Reconnect action. The export picker avoids repeating the format. Zotero, Gmail and deployment controls wrap with space between actions.
+
+- Sharing and sync now requires a fresh preview after every submission. An uncertain restore shows one recovery alert. Backup dates and actions have their own rows. An empty search no longer prompts you to create your first note.
+
+- Workspace tabs replace duplicate headings. Long calendar reviews keep tasks in reach on desktop. Board search wraps on narrow screens. Theme categories, task navigation and Google account controls use shorter localized labels.
+
+- The desktop graph leaves room for Close beside the depth slider. Advanced settings show one localized background engine status and one set of controls. Web capture uses the direction of the captured text in the Markdown editor and preview.
+
+- Google Docs import keeps document-specific warnings visible and groups standard text conversion limits. Git conflict previews follow the text direction of the file. Graph search and database coverage use less space on phones. Source actions wrap in narrow panes.
+
+- Narrow editors move formatting into Tools. The inspector reuses a visible pinned draft. Source editing separates opening a file from creating one. Plugin counts follow search, and export history can restore a format for review.
+
+- Tasks and Board share search. A fresh Google list check precedes creates. Shared sign-in displays the current connections and destinations. Gmail restores unsent text in the same window for the same vault and sender.
+- General settings support search. Shortcuts edit one command at a time. Portal opens on saved items. Database results come before view settings, and diagrams retain their last valid preview.
+- Publishing and exports share recent outputs. The asset cleanup review protects research sources. Live writing can copy room details without the participant identity.
+
+- Gmail shows the sender while composing. Unconfirmed delivery blocks another send from that account until review. Legacy holds still require review.
+
+- Git selects only an eligible active note by default and suggests messages for the selected files. Internal files appear last. Google Tasks requires a fresh list after an uncertain push. First-open Help checks the active dialog after mounting.
+
+- The AI access summary follows the active MCP permission for this vault and device. An incomplete resource inventory offers a rescan and leaves other MCP tabs available. Settings now explains when preferences save once.
+
+- Initial vault loading shows one status. Bibliography review puts duplicate keys first, task reviews group identical actions, and AI access uses a compact summary. Removed repeated guidance from panel headers and shortened transfer and recovery instructions.
+
+- Workspace modes change layout without launching tools. Narrow panes give the selected tool room and keep a route back to writing. Vault loading and finished scans have distinct status messages.
+- Review Google Tasks batches before approval, inspect AI access in Integrations, and page through all bibliography collisions and Obsidian errors. Overleaf is available beside the source file. Escape in a live room uses the save-and-leave flow. Completed file exports offer a copyable destination.
+
+- Tasks opens on a weekly agenda with an optional timeline. Selecting a task restores its own schedule and event. Refreshing Google, saving locally and reviewing a transfer are separate actions. Longer Google task lists can expand.
+- Narrow panels keep scheduling fields, Portal drafts, Graph and Canvas controls, Git actions, plugin tabs and navigation usable. Help follows its panel. Saved tabs name the file or tool to reopen.
+- Inbox, Database Studio and front matter edits exclude non-Markdown files. Rename clears stale previews and updates tab and recent-file references.
+- Settings keeps spaces while typing. Keyword search skips semantic requests without a configured provider. Publishing Studio refreshes its inventory with each plan and reports index failures.
+- Overleaf asks before discarding review edits. Live writing releases the note after a failed room start. Browser sign-in waits for the app to confirm the Google connection.
+
+- Weekly Planner shows task status on both sides of a review. After a successful create, it records the status Google returned and blocks another create if the linked task is missing.
+- Editor actions run once in the active editor. Changing views or notes no longer repeats a citation, transformation or typography command.
+- The active document tab stays in view. Escape closes the focused dock or menu. Inspector presets put their main tools first and keep export formats collapsed.
+- Help narrows exact questions to relevant guides and clears stale results. Assistant drafting checks proposal access and identifies the note, destination and model before sending.
+- Google Docs export previews the saved text, requires its own confirmation and checks the saved revision again before creating a document.
+
 ## 1.4.0 — 2026-12-14
 
 - Publishing Studio clears stale plans after a failed refresh or folder change and brings results into view beside the review controls.

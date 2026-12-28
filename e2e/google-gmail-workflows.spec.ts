@@ -150,8 +150,9 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('disconnected Gmail explains setup while retaining one-click authorization', async ({ page }) => {
   const panel = await openGmail(page, false)
+  await expect(panel.locator('#gmail-search-input, .gmail-manager-setup-hint')).toHaveCount(0)
+  await panel.getByRole('tab', { name: 'Account', exact: true }).click()
   await expect(panel.locator('.gmail-manager-setup-hint')).toContainText('Settings')
-  await panel.getByRole('button', { name: 'Review account setup', exact: true }).click()
   await expect(panel.getByRole('tab', { name: 'Account', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByRole('button', { name: 'Connect with Google', exact: true })).toBeVisible()
   await expect(panel.getByLabel('Google OAuth client ID')).toHaveCount(0)
@@ -335,4 +336,19 @@ test('Gmail ambiguous response loss keeps draft and blocks blind duplicate sendi
   await reopened.getByLabel('Subject', { exact: true }).fill('New reviewed message')
   await reopened.getByLabel('Message body (plain text)').fill('Fresh send after reviewing Sent.')
   await expect(reopened.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled()
+})
+
+test('Gmail keeps an unsent draft when reopening the panel in the same vault', async ({ page }) => {
+  const panel = await openGmail(page)
+  await panel.getByRole('tab', { name: 'Compose' }).click()
+  const body = panel.getByLabel('Message body (plain text)')
+  await body.fill('Retain until I discard this')
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await openCommandPalette(page)
+  await runCommand(page, 'Open Gmail Manager')
+  await panel.getByRole('tab', { name: 'Compose' }).click()
+  await expect(body).toHaveValue('Retain until I discard this')
+  await panel.getByRole('button', { name: 'Discard draft' }).click()
+  await expect(body).toHaveValue('')
 })

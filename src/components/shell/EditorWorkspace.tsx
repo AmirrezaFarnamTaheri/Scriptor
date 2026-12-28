@@ -2,7 +2,7 @@ import {
   lazy,
   memo,
   Suspense,
-  useCallback,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   type CSSProperties,
@@ -59,6 +59,7 @@ interface EditorWorkspaceProps {
   onOpenVault: () => void
   onFindNote: () => void
   hasOpenVault: boolean
+  openingVault?: boolean
   onCreateNote: () => void
   openTabs: OpenTab[]
   isNoteDirty?: boolean
@@ -129,9 +130,7 @@ interface EditorWorkspaceProps {
   snippetCatalog: SnippetCatalogEntry[]
   editorAutocompleteContext: EditorAutocompleteContext
   monacoCompletionContext: MonacoCompletionContext
-  editorInsertRequest: MarkdownEditorProps['insertRequest']
-  editorTransformRequest: MarkdownEditorProps['transformRequest']
-  editorTypographyRequest: MarkdownEditorProps['typographyRequest']
+  editorTargetRef: RefObject<(() => MarkdownEditorHandle | null) | null>
   visualBlockRenderer?: MarkdownEditorProps['visualBlockRenderer']
   scrollToEditorLine: number | null
   saveImageFromClipboard?: (file: File) => Promise<string | null>
@@ -165,6 +164,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
     onOpenVault,
     onFindNote,
     hasOpenVault,
+    openingVault,
     onCreateNote,
     openTabs,
     layoutLocked = false,
@@ -232,9 +232,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
     snippetCatalog,
     editorAutocompleteContext,
     monacoCompletionContext,
-    editorInsertRequest,
-    editorTransformRequest,
-    editorTypographyRequest,
+    editorTargetRef,
     visualBlockRenderer,
     scrollToEditorLine,
     saveImageFromClipboard,
@@ -270,47 +268,18 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
     lastActiveSplitSurfaceRef.current = 'source'
   }, [activePath, showSplitPreview])
 
-  const activeEditorHandle = useCallback(() => {
+  useImperativeHandle(editorTargetRef, () => () => {
+    if (sourceReadOnly || !activePath) return null
     if (showSplitPreview && lastActiveSplitSurfaceRef.current === 'preview') {
-      return previewEditorRef.current ?? editorRef.current
+      return previewEditorRef.current
     }
     return editorRef.current
-  }, [editorRef, previewEditorRef, showSplitPreview])
+  }, [activePath, editorRef, previewEditorRef, showSplitPreview, sourceReadOnly])
 
-  const handleApplyEditorTransform = useCallback(
-    (action: EditorTransformAction) => {
-      const target = activeEditorHandle()
-      if (target && 'applyTransform' in target) {
-        target.applyTransform(action)
-        return
-      }
-      applyEditorTransform(action)
-    },
-    [activeEditorHandle, applyEditorTransform],
-  )
-
-  const handleApplyEditorTypography = useCallback(
-    (action: TypographyAction) => {
-      const target = activeEditorHandle()
-      if (target && 'applyTypography' in target) {
-        target.applyTypography(action)
-        return
-      }
-      applyEditorTypography(action)
-    },
-    [activeEditorHandle, applyEditorTypography],
-  )
-
-  const handleInsertSnippet = useCallback(
-    (content: string) => {
-      const target = activeEditorHandle()
-      if (target && 'insertSnippet' in target) {
-        target.insertSnippet(content)
-        return
-      }
-      insertSnippet(content)
-    },
-    [activeEditorHandle, insertSnippet],
+  if (openingVault && !activePath) return (
+    <section className="editor-panel" aria-label={t('editor.ariaLabel')}>
+      <div className="editor-empty" role="status">{t('statusDock.openingVault')}</div>
+    </section>
   )
 
   return (
@@ -331,11 +300,11 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
           activePath={activePath}
           editorSurfaceMode={editorSurfaceMode}
           onEditorSurfaceModeChange={onEditorSurfaceModeChange}
-          handleApplyEditorTransform={handleApplyEditorTransform}
+          handleApplyEditorTransform={applyEditorTransform}
           onToggleToc={onToggleToc}
           onOpenFrontmatter={onOpenFrontmatter}
-          handleApplyEditorTypography={handleApplyEditorTypography}
-          handleInsertSnippet={handleInsertSnippet}
+          handleApplyEditorTypography={applyEditorTypography}
+          handleInsertSnippet={insertSnippet}
           onOrganizeActive={onOrganizeActive}
           onOpenWritingTargets={onOpenWritingTargets}
           onOpenCheatsheet={onOpenCheatsheet}
@@ -359,7 +328,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
           languageTool={languageTool}
           setLanguageTool={setLanguageTool}
           renameActiveNote={renameActiveNote}
-          insertSnippet={handleInsertSnippet}
+          insertSnippet={insertSnippet}
           splitPreview={splitPreview}
           showSplitPreview={showSplitPreview}
           setSplitPreview={setSplitPreview}
@@ -432,9 +401,6 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
                       scrollToLine={scrollToEditorLine}
                       scrollSyncEnabled={scrollSyncEnabled}
                       onVisibleLineChange={scrollSyncEnabled ? handleEditorLine : undefined}
-                      insertRequest={editorInsertRequest}
-                      transformRequest={editorTransformRequest}
-                      typographyRequest={editorTypographyRequest}
                       visualBlockRenderer={visualBlockRenderer}
                       snippetContext={snippetContext}
                       snippetCatalog={snippetCatalog}
@@ -485,9 +451,6 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
                   collaboration={collaboration}
                   readOnly={sourceReadOnly}
                   onChange={updateDraft}
-                  insertRequest={editorInsertRequest}
-                  transformRequest={editorTransformRequest}
-                  typographyRequest={editorTypographyRequest}
                   scrollToLine={scrollToEditorLine}
                   editorTheme={editorTheme}
                   typewriter={typewriter}
@@ -506,9 +469,6 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
                 readOnly={sourceReadOnly}
                 onChange={updateDraft}
                 scrollToLine={scrollToEditorLine}
-                insertRequest={editorInsertRequest}
-                transformRequest={editorTransformRequest}
-                typographyRequest={editorTypographyRequest}
                 scrollSyncEnabled={scrollSyncEnabled}
                 onVisibleLineChange={handleEditorLine}
                 snippetContext={snippetContext}
@@ -560,7 +520,6 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
                     {hasOpenVault ? t('editor.empty.findNote') : t('editor.empty.openVault')}
                   </button>
                 </div>
-                <small>{t('editor.empty.tagline')}</small>
               </div>
             </div>
           )}

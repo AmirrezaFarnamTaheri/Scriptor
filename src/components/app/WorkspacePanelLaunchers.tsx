@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useEffect, useRef } from 'react'
+import { memo, Suspense, useState, useCallback, useEffect, useRef } from 'react'
 import { ErrorBoundary } from '../ErrorBoundary'
 import { PanelErrorFallback } from '../PanelErrorFallback'
 import type { ReaderPanelProps } from '../reader/ReaderPanel'
@@ -17,8 +17,6 @@ import {
 import type { usePluginRegistry } from '../../hooks/usePluginRegistry'
 import type { useVaultWorkspace } from '../../hooks/useVaultWorkspace'
 import type { useMcpRuntime } from '../../hooks/useMcpRuntime'
-import type { useAiProvider } from '../../hooks/useAiProvider'
-import type { TextPromptRequest } from '../../hooks/useTextPrompt'
 import type { BibliographyEntry } from '../../types/vault'
 import type { GitPullStrategy } from '../../bridge/commands/git'
 import {
@@ -44,6 +42,8 @@ export type WorkspacePanelLaunchersProps = {
   readerPresentation: ReaderPanelProps['presentation']
   onCloseCanvas: () => void
   onCloseReader: () => void
+  onOpenTasks: () => void
+  onOpenBoard: () => void
   onCloseTasks: () => void
   onCloseKanban: () => void
   onCreateKanbanBoard?: () => void
@@ -80,10 +80,9 @@ export type WorkspacePanelLaunchersProps = {
   // MCP
   mcpPanelOpen?: boolean
   mcp?: ReturnType<typeof useMcpRuntime>
-  ai?: ReturnType<typeof useAiProvider>
+  generateAiDraft?: () => void
   editorTheme?: 'light' | 'dark'
   onCloseMcp?: () => void
-  promptText?: (request: TextPromptRequest) => Promise<string | null>
 }
 
 /** Composes launchable workspace panels and their close handlers. */
@@ -100,6 +99,8 @@ function WorkspacePanelLaunchersImpl({
   readerPresentation,
   onCloseCanvas,
   onCloseReader,
+  onOpenTasks,
+  onOpenBoard,
   onCloseTasks,
   onCloseKanban,
   onCreateKanbanBoard,
@@ -130,10 +131,9 @@ function WorkspacePanelLaunchersImpl({
   onOpenNoteFromGit,
   mcpPanelOpen,
   mcp,
-  ai,
+  generateAiDraft,
   editorTheme = 'dark',
   onCloseMcp,
-  promptText,
 }: WorkspacePanelLaunchersProps) {
   const currentVaultId = useRef(workspace.vault?.id)
   useEffect(() => { currentVaultId.current = workspace.vault?.id }, [workspace.vault?.id])
@@ -150,6 +150,11 @@ function WorkspacePanelLaunchersImpl({
     }
   }, [workspace.vault?.id])
 
+  const [taskSearch, setTaskSearch] = useState({ vault: '', query: '' })
+  const taskFilter = {
+    query: taskSearch.vault === workspace.vault?.id ? taskSearch.query : '',
+    change: (query: string) => setTaskSearch({ vault: workspace.vault?.id ?? '', query }),
+  }
   const gitVaultId = workspace.vault?.id
   const gitActivePath = workspace.activePath
   const gitDraftMarkdown = workspace.draftMarkdown
@@ -230,6 +235,8 @@ function WorkspacePanelLaunchersImpl({
               key={workspace.vault.id}
               vaultId={workspace.vault.id}
               vaultOpen={Boolean(workspace.vault)}
+              taskFilter={taskFilter}
+              onOpenBoard={workspace.activePath ? onOpenBoard : undefined}
               onClose={onCloseTasks}
               onOpenNote={(path) => void onOpenNote(path)}
               runSourceNoteMutation={workspace.runNoteMutation}
@@ -250,6 +257,8 @@ function WorkspacePanelLaunchersImpl({
               key={workspace.vault.id}
               vaultId={workspace.vault.id}
               notePath={workspace.activePath}
+              taskFilter={taskFilter}
+              onOpenTasks={onOpenTasks}
               onClose={onCloseKanban}
               onCreateBoard={onCreateKanbanBoard}
               runSourceNoteMutation={workspace.runNoteMutation}
@@ -303,6 +312,7 @@ function WorkspacePanelLaunchersImpl({
         >
           <Suspense fallback={<PanelFallback />}>
             <GmailManagerPanel
+              vaultId={workspace.vault.id}
               key={workspace.vault.id}
               defaultClientId={workspace.vaultConfig.calendar_sync?.google_client_id ?? ''}
               onClose={() => setGmailManagerOpen(false)}
@@ -416,26 +426,8 @@ function WorkspacePanelLaunchersImpl({
                 })
               }}
               onRejectDraft={mcp.rejectDraft}
-              aiEnabled={ai?.enabled ?? false}
-              onGenerateDraft={() => {
-                if (!promptText || !ai) return
-                void (async () => {
-                  try {
-                    const prompt = await promptText({
-                      title: 'Assistant draft',
-                      label: 'Describe the edit you want the assistant to draft',
-                      defaultValue: '',
-                      submitLabel: 'Draft',
-                      helpTopic: 'ai',
-                    })
-                    if (!prompt || !workspace.activePath) return
-                    const proposed = await ai.proposeDraftFromPrompt(prompt, workspace.draftMarkdown)
-                    await mcp.proposeDraftForActiveNote(proposed, `AI draft: ${prompt}`)
-                  } catch (error) {
-                    showToast?.(`Assistant draft failed: ${error instanceof Error ? error.message : String(error)}`)
-                  }
-                })()
-              }}
+              aiEnabled={Boolean(generateAiDraft)}
+              onGenerateDraft={generateAiDraft}
             />
           </Suspense>
         </ErrorBoundary>

@@ -7,6 +7,8 @@ import { UnifiedPanelShell } from './chrome/UnifiedPanelShell'
 import { EmbeddedPanelShell } from './chrome/EmbeddedPanelShell'
 import '../styles/components/research-studio.css'
 
+import { isResearchSource } from '../lib/researchSource'
+
 export interface ResearchAsset { path: string; name?: string; bytes?: number; usedBy: string[] }
 export interface AssetDeckPanelProps {
   embedded?: boolean
@@ -25,7 +27,7 @@ export function AssetDeckPanel({ assets, onClose, onOpenAsset, onOpenNote, onCre
   const [onlyUnused, setOnlyUnused] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [status, setStatus] = useState('')
-  const filtered = useMemo(() => assets.filter((asset) => (!onlyUnused || asset.usedBy.length === 0) && asset.path.toLowerCase().includes(query.trim().toLowerCase())), [assets, onlyUnused, query])
+  const filtered = useMemo(() => assets.filter((asset) => (!onlyUnused || !usageComplete || (asset.usedBy.length === 0 && !isResearchSource(asset.path))) && asset.path.toLowerCase().includes(query.trim().toLowerCase())), [assets, onlyUnused, query, usageComplete])
   const capture = async (asset: ResearchAsset, annotation?: ReaderAnnotation) => {
     const id = annotation?.id ?? asset.path
     setBusyId(id)
@@ -43,14 +45,14 @@ export function AssetDeckPanel({ assets, onClose, onOpenAsset, onOpenNote, onCre
     <div className="research-controls"><label>Find a file<input type="search" value={query} placeholder="File name or folder" onChange={(event) => setQuery(event.target.value)} /></label><label className="research-toggle"><input type="checkbox" checked={onlyUnused} disabled={!usageComplete} onChange={(event) => setOnlyUnused(event.target.checked)} /><span>Unused assets only</span></label></div>
     <details className="asset-usage-help">
       <summary>How file usage is counted</summary>
-      <p>Usage is based on links found in your notes. If files changed outside Scriptor, rebuild the note index to refresh these counts.</p>
+      <p>Only indexed note links are counted. TeX and bibliography dependencies are outside this scan.</p>
     </details>
     <ul className="research-asset-list">
       {filtered.length === 0 && <li>{assets.length === 0
         ? 'No files found. Add a PDF, image, ebook, or audio file to the vault to get started.'
         : 'No files match. Try another name or turn off the unused-only filter.'}</li>}
       {filtered.slice(0, 500).map((asset) => <li key={asset.path}>
-        <strong><bdi dir="auto">{asset.name ?? asset.path.split('/').at(-1)}</bdi></strong><p><bdi dir="ltr">{asset.path}</bdi>{asset.bytes !== undefined ? <> · <bdi dir="ltr">{asset.bytes.toLocaleString()}</bdi> bytes</> : null} · Used in <bdi dir="ltr">{asset.usedBy.length}</bdi> notes</p>
+        <strong><bdi dir="auto">{asset.name ?? asset.path.split('/').at(-1)}</bdi></strong><p><bdi dir="ltr">{asset.path}</bdi>{asset.bytes !== undefined ? <> · <bdi dir="ltr">{asset.bytes.toLocaleString()}</bdi> bytes</> : null} · {isResearchSource(asset.path) ? "Research source · usage unknown" : <>{asset.usedBy.length} indexed note links</>}</p>
         <div className="research-controls"><button type="button" className="toolbar-button" disabled={mediaKind(asset.path) === null} title={mediaKind(asset.path) ? 'Open vault source preview' : 'Preview supports PDF, EPUB, raster images, MP3, WAV, Ogg and FLAC'} onClick={() => onOpenAsset(asset.path)}><BookOpen size={14} />Open source</button><button type="button" className="toolbar-button" disabled={busyId !== null} onClick={() => void capture(asset)}><FilePlus size={14} />Create linked note</button></div>
         {asset.usedBy.length > 0 && <details><summary>Used in {asset.usedBy.length} notes</summary><ul>{asset.usedBy.map((path) => <li key={path}><button type="button" className="toolbar-button" onClick={() => onOpenNote(path)}>{path}</button></li>)}</ul></details>}
         {activeAssetPath === asset.path && annotations.length > 0 && <details open><summary>Saved annotations</summary><ul>{annotations.map((annotation) => <li key={annotation.id}><blockquote>{annotation.quote}</blockquote>{annotation.body && <p>{annotation.body}</p>}<button type="button" className="toolbar-button" disabled={busyId !== null} onClick={() => void capture(asset, annotation)}>{busyId === annotation.id ? 'Creating…' : 'Create note from annotation'}</button></li>)}</ul></details>}
@@ -61,5 +63,5 @@ export function AssetDeckPanel({ assets, onClose, onOpenAsset, onOpenNote, onCre
   </>
   return embedded
     ? <EmbeddedPanelShell title="Vault assets" ariaLabel="Vault assets" helpTopic="reader" onClose={onClose} className="research-studio" hideHeader>{body}</EmbeddedPanelShell>
-    : <UnifiedPanelShell title="Asset deck" subtitle={`${assets.length} vault assets · source files stay in the vault`} icon={<Files size={18} />} ariaLabel="Asset deck" helpTopic="reader" onClose={onClose} wide className="research-studio">{body}</UnifiedPanelShell>
+    : <UnifiedPanelShell title="Asset deck" subtitle={`${assets.length} vault assets`} icon={<Files size={18} />} ariaLabel="Asset deck" helpTopic="reader" onClose={onClose} wide className="research-studio">{body}</UnifiedPanelShell>
 }

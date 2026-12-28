@@ -32,7 +32,7 @@ export function ReviewFeatureWorkspaces({ active, workspace, onClose, onOpenAsse
       {active === 'collaboration' && <CollaborationPanel claim={workspace.claimLiveNoteSaveOwnership} key={`${vaultId}:${workspace.activePath}`} path={workspace.activePath} vaultId={vaultId} googleConfig={workspace.vaultConfig.calendar_sync} onClose={onClose} onApplied={() => Promise.all([workspace.refreshVault(), workspace.refreshVaultConfig()]).then(() => undefined)} runSourceNoteMutation={workspace.runNoteMutation} />}
       {active === 'diagram' && <DiagramStudioPanel onClose={onClose} onSave={createNote} renderPlantUmlLocal={async source => (await plantumlRender(source)).svg} onOpenNote={path => void workspace.openNote(path)} />}
       {active === 'runtime' && <RuntimeConsolePanel vaultId={vaultId} onClose={onClose} />}
-      {active === 'publishing' && <PublishingStudioPanel vaultId={vaultId} onClose={onClose} onOpenNote={path => void workspace.openNote(path)} runSourceNoteMutation={workspace.runNoteMutation} />}
+      {active === 'publishing' && <PublishingStudioPanel exportHistory={workspace.exportHistory} vaultId={vaultId} onClose={onClose} onOpenNote={path => void workspace.openNote(path)} runSourceNoteMutation={workspace.runNoteMutation} />}
       {active === 'database' && <DatabaseStudioPanel vaultOpen vaultId={vaultId} onClose={onClose} onOpenNote={path => void workspace.openNote(path)} runSourceNoteMutation={workspace.runNoteMutation} />}
       {active === 'capture' && <CaptureReviewerPanel vaultOpen vaultId={vaultId} onClose={onClose} onSaved={() => void workspace.refreshVault()} />}
       {active === 'semantic' && <SemanticInspectorPanel vaultId={vaultId} onClose={onClose} onOpenNote={path => void workspace.openNote(path)} />}

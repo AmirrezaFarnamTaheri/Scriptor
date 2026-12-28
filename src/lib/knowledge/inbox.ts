@@ -4,7 +4,13 @@ export type InboxPeriod = 'week' | 'month' | 'quarter' | 'all'
 
 export type { NoteIndexSummary }
 
+/** Property writers operate on Markdown notes only. Source files can still be searched. */
+export function isMarkdownNotePath(path: string): boolean {
+  return /[^/\\]\.md$/i.test(path)
+}
+
 export function isInboxEntry(note: NoteIndexSummary): boolean {
+  if (!isMarkdownNotePath(note.path)) return false
   if (note.archived) return false
   if (note.note_type === 'Type') return false
   return !note.organized

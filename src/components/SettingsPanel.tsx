@@ -62,6 +62,8 @@ interface SettingsPanelProps {
   systemInfo: SystemInfoSnapshot | null
   diagnosticsOptIn: boolean
   onDiagnosticsOptInChange: (enabled: boolean) => void
+  grammarEnabled?: boolean
+  agentAccess: string
   aiProvider: AiProviderId
   aiEndpoint: string
   aiModel: string
@@ -143,6 +145,8 @@ function SettingsPanelImpl({
   systemInfo,
   diagnosticsOptIn,
   onDiagnosticsOptInChange,
+  grammarEnabled,
+  agentAccess,
   aiProvider,
   aiEndpoint,
   aiModel,
@@ -201,6 +205,8 @@ function SettingsPanelImpl({
   const settingsTabs = useMemo(() => SETTINGS_TABS.map((entry) => ({ id: entry.id, label: t(entry.labelKey), helpTopic: entry.helpTopic })), [t])
   const [activeTab, setActiveTab] = useState<SettingsTab>('general')
   const [config, setConfig] = useState<VaultConfig>(DEFAULT_VAULT_CONFIG)
+  const [graphDraft, setGraphDraft] = useState<string | null>(null)
+  const graphText = (config.graph_groups ?? []).map(group => `${group.tag_prefix},${group.color}`).join('\n')
   const [configBaseline, setConfigBaseline] = useState<VaultConfig>(DEFAULT_VAULT_CONFIG)
   const [configLoadedForVaultId, setConfigLoadedForVaultId] = useState<string | null>(null)
   const [configLoadError, setConfigLoadError] = useState<{ vaultId: string; message: string } | null>(null)
@@ -208,7 +214,7 @@ function SettingsPanelImpl({
   const [status, setStatus] = useState('')
   const [pendingCloseVaultId, setPendingCloseVaultId] = useState<string | null>(null)
   const configReady = Boolean(vaultOpen && vaultId && configLoadedForVaultId === vaultId)
-  const configDirty = configReady && !valuesEqual(config, configBaseline)
+  const configDirty = configReady && (graphDraft !== null || !valuesEqual(config, configBaseline))
   const discardPromptOpen = Boolean(configDirty && vaultId && pendingCloseVaultId === vaultId)
   const visibleConfigLoadError = configLoadError?.vaultId === vaultId ? configLoadError.message : null
 
@@ -227,6 +233,7 @@ function SettingsPanelImpl({
         const nextConfig = { ...DEFAULT_VAULT_CONFIG, ...mergeLoadedVaultConfig(loaded) }
         setConfigBaseline(nextConfig)
         setConfig(nextConfig)
+        setGraphDraft(null)
         setConfigLoadedForVaultId(vaultId)
         setConfigLoadError(null)
         setStatus(t('settingsPanel.configLoaded'))
@@ -259,9 +266,31 @@ function SettingsPanelImpl({
     setStatus(t('settingsPanel.saving'))
     try {
       const baseline = configBaseline
-      const saved = await mutateVaultConfig((current) => mergeEditedVaultConfig(current, baseline, config), vaultId)
+      const edited = structuredClone(config)
+      if (graphDraft !== null) {
+        edited.graph_groups = graphDraft.split('\n').filter(line => line.trim()).map(line => {
+          const separator = line.indexOf(',')
+          const tag_prefix = line.slice(0, separator).trim()
+          const color = line.slice(separator + 1).trim()
+          if (separator < 1 || !tag_prefix || !color || !CSS.supports('color', color)) {
+            throw new Error(t('settings.graphGroupsDescription'))
+          }
+          return { tag_prefix, color }
+        })
+      }
+      if (!valuesEqual(edited.extra_roots, baseline.extra_roots)) {
+        edited.extra_roots = edited.extra_roots?.map(root => root.trim()).filter(Boolean)
+      }
+      const optionalPath = (value: string | null | undefined, previous: string | null | undefined) =>
+        value === previous ? value ?? null : value?.trim() || null
+      edited.daily_note.template_path = optionalPath(edited.daily_note.template_path, baseline.daily_note.template_path)
+      if (edited.inbox) edited.inbox.new_note_directory = optionalPath(edited.inbox.new_note_directory, baseline.inbox?.new_note_directory)
+      if (edited.export.export_on_save) edited.export.export_on_save.profile_id = optionalPath(edited.export.export_on_save.profile_id, baseline.export.export_on_save?.profile_id)
+      if (edited.writing_targets) edited.writing_targets.history_path = optionalPath(edited.writing_targets.history_path, baseline.writing_targets?.history_path)
+      const saved = await mutateVaultConfig((current) => mergeEditedVaultConfig(current, baseline, edited), vaultId)
       setConfigBaseline(saved)
-      setConfig(saved)
+      setConfig(current => current === config ? saved : current)
+      setGraphDraft(current => current === graphDraft ? null : current)
       setPendingCloseVaultId(null)
       setStatus(t('settingsPanel.configSaved'))
       onConfigSaved?.()
@@ -282,7 +311,6 @@ function SettingsPanelImpl({
   return (
     <UnifiedPanelShell
       title={t('settings.title')}
-      subtitle={t('settingsPanel.subtitle')}
       icon={<Settings size={18} />}
       ariaLabel={t('settings.title')}
       helpTopic="settings"
@@ -332,7 +360,6 @@ function SettingsPanelImpl({
         style={activeTab !== 'general' ? { display: 'none' } : undefined}
       >
         <p className="settings-persistence-note" role="note">
-          <strong>{t('settingsPanel.autoSavePreferences')}</strong>{' '}
           {t('settingsPanel.persistence')}
         </p>
 
@@ -349,6 +376,8 @@ function SettingsPanelImpl({
               </section>
             ) : configReady ? (
               <VaultConfigSettingsSection
+                graphText={graphDraft ?? graphText}
+                onGraphText={raw => setGraphDraft(raw === graphText ? null : raw)}
                 config={config}
                 setConfig={setConfig}
                 dailyNotePreview={dailyNotePreview}
@@ -401,7 +430,6 @@ function SettingsPanelImpl({
                 ))}
               </select>
             </label>
-            <p className="health-subtitle">{t('settingsSection.additionalLocales')}</p>
           </div>
 
           {onReplayOnboarding ? (
@@ -455,6 +483,9 @@ function SettingsPanelImpl({
           <p className="empty-state">{t('settingsPanel.integrationsNeedVault')}</p>
         )}
         <AiProviderSettings
+          grammarEndpoint={grammarEnabled ? languageToolEndpoint : undefined}
+          agentAccess={agentAccess}
+          vaultConfig={configReady ? configBaseline : undefined}
           provider={aiProvider}
           endpoint={aiEndpoint}
           model={aiModel}

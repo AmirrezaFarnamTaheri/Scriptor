@@ -27,6 +27,26 @@ test.describe('Git panel', () => {
     await expect(panel.locator('.git-file-path')).toHaveText('Research Plan.md')
   })
 
+  test('internal files stay unchecked and the suggested message follows only the selection', async ({page}) => {
+    await page.addInitScript(() => sessionStorage.setItem('e2e:git-mixed', '1'))
+    const panel = await openGitPanel(page)
+    const files = panel.getByRole('checkbox')
+    const message = panel.locator('.git-commit-form').getByRole('textbox')
+    await expect(files).toHaveCount(4)
+    await expect(panel.locator('input[type=checkbox]:checked')).toHaveCount(0)
+    await expect(files.last()).toHaveAccessibleName(/Internal/)
+    await expect(message).toHaveValue('')
+    await files.first().check()
+    await expect(message).toHaveValue(/^Update README.md /)
+    await files.nth(1).check()
+    await expect(message).toHaveValue(/^Update README.md, sample.tex /)
+    await message.fill('Manual summary')
+    await files.nth(1).uncheck()
+    await expect(message).toHaveValue('Manual summary')
+    await message.fill('  ')
+    await expect(panel.getByRole('button',{ name: 'Commit selected' })).toBeDisabled()
+  })
+
   test('commit flow stages and commits changes', async ({ page }) => {
     const panel = await openGitPanel(page)
 

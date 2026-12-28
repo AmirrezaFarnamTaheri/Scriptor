@@ -96,11 +96,15 @@ export function assertNoAmbiguousTaskRebindings(
         else staleOwned = true
       }
     }
-    if (staleOwned) staleOwnedTitles.add(normalize(remote.title))
+    // A provider edit can erase the source marker. A title alone neither
+    // establishes ownership nor proves a second create is safe.
+    if (staleOwned || !markerLines(remote.notes).some(line => line.startsWith(legacyPrefix))) {
+      staleOwnedTitles.add(normalize(remote.title))
+    }
   }
   for (const task of localTasks) {
     if (!matchedIds.has(task.id) && staleOwnedTitles.has(normalize(task.text))) {
-      throw new Error('Ambiguous moved or renamed task ownership. Review the original Google Task before creating or completing its source identity.')
+      throw new Error('Ambiguous moved or renamed task ownership. Review the matching Google Task or give the local task a distinct title.')
     }
   }
 }

@@ -177,6 +177,7 @@ test('Expired Google authorization has separate actionable Drive and Calendar re
   await expect(calendar.getByRole('alert')).toContainText('Google authorization expired')
   const driveReconnect = drive.getByRole('button', { name: 'Reconnect · Google Drive & Docs', exact: true })
   const calendarReconnect = calendar.getByRole('button', { name: 'Reconnect · Google Calendar & Tasks', exact: true })
+  for (const service of [drive, calendar]) await expect(service.locator('.google-account-state')).toHaveText('Needs attention')
   await expect(driveReconnect).toBeEnabled()
   await expect(calendarReconnect).toBeEnabled()
   await captureProvider(page, 'visual-provider-google-drive-expired.png', driveReconnect)
@@ -553,6 +554,7 @@ test('Resource sync requires a reviewed plan and visibly reports partial complet
   await expect(failure).toContainText('0 steps confirmed · 1 failed')
   await expect(failure).toContainText('No destination was updated')
   await expect(failure.getByRole('button', { name: 'Review changed destinations' })).toBeEnabled()
+  await expect(recheckedApply).toHaveCount(0)
   await captureProvider(page, 'visual-provider-resource-sync-no-changes-applied.png', failure)
 
   await page.evaluate(() => sessionStorage.setItem('e2e:resource-apply-outcome', 'completed'))

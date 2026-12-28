@@ -22,7 +22,6 @@ export const FIRST_OPEN_GUIDE_IDS = new Set([
 export const HELP_GUIDES: readonly HelpGuide[] = [...writingGuides, ...knowledgeGuides, ...workflowGuides, ...settingsGuides, ...referenceGuides, ...surfaceGuides].map((guide) => {
   if (FIRST_OPEN_GUIDE_IDS.has(guide.id)) guide = { ...guide, policy: 'first-open' }
   if (guide.id === 'export-jobs') return { ...guide, source: 'src/components/StatusDockPanel.tsx' }
-  if (guide.id === 'settings') return { ...guide, steps: guide.steps.map((step, index) => index === 0 ? ['Choose a category', 'Use General, Appearance, Workspace, Integrations, Shortcuts, or Advanced according to the job rather than searching one long form.'] as const : step) }
   return guide
 })
 export const HELP_CATEGORIES = ['Workspace', 'Writing', 'Knowledge', 'Publishing', 'Integrations', 'Recovery'] as const
@@ -62,12 +61,18 @@ const indexes = Object.fromEntries(Object.entries(localizedGuides).map(([locale,
   guide,
   title: words(`${guide.id} ${guide.title}`).join(' '),
   text: words([guide.category, guide.entry, guide.prerequisite, guide.safety, ...guide.steps.flat(), ...guide.questions.flat()].join(' ')).join(' '),
-}))])) as Record<HelpLocale, { guide: HelpGuide; title: string; text: string }[]>
+  questions: guide.questions.map(([question]) => words(question).join(' ')),
+}))])) as Record<HelpLocale, { guide: HelpGuide; title: string; text: string; questions: string[] }[]>
 
 /** Searches only bundled guidance, never vault content or a remote provider. */
 export function searchGuides(query: string, category = '', locale = 'en'): HelpGuide[] {
-  const terms = words(query.slice(0, 256)).slice(0, 12)
-  return indexes[helpLocale(locale)].filter(({ guide }) => !category || guide.category === category)
+  const tokens = words(query.slice(0, 256))
+  const candidates = indexes[helpLocale(locale)].filter(({ guide }) => !category || guide.category === category)
+  const normalized = tokens.join(' ')
+  const exact = candidates.filter(item => item.questions.includes(normalized))
+  if (exact.length) return exact.map(item => item.guide)
+  const terms = tokens.slice(0, 12)
+  return candidates
     .map(({ guide, title, text }) => ({ guide, score: terms.reduce((score, term) => score + (title.includes(term) ? 8 : text.includes(term) ? 1 : 0), 0) }))
     .filter(({ score }) => terms.length === 0 || score > 0)
     .sort((a, b) => b.score - a.score).map(({ guide }) => guide)
@@ -98,18 +103,25 @@ export interface HelpAnswerHit {
 
 /** Return direct bundled answers for natural-language Help queries. */
 export function searchAnswers(query: string, category = '', locale = 'en'): HelpAnswerHit[] {
-  const terms = words(query.slice(0, 256)).slice(0, 12)
+  const tokens = words(query.slice(0, 256))
+  const normalized = tokens.join(' ')
+  const terms = tokens.slice(0, 12)
   if (terms.length === 0) return []
   const hits: HelpAnswerHit[] = []
+  const exact: HelpAnswerHit[] = []
   for (const guide of localizedGuides[helpLocale(locale)]) {
     if (category && guide.category !== category) continue
     for (const [question, answer] of guide.questions) {
       const q = words(question).join(' ')
+      if (q === normalized) {
+        exact.push({ guide, question, answer, score: 100 })
+        continue
+      }
       const a = words(answer).join(' ')
       const title = words(guide.title).join(' ')
       const score = terms.reduce((total, term) => total + (q.includes(term) ? 8 : title.includes(term) ? 4 : a.includes(term) ? 2 : 0), 0)
       if (score > 0) hits.push({ guide, question, answer, score })
     }
   }
-  return hits.sort((left, right) => right.score - left.score || left.question.localeCompare(right.question))
+  return exact.length ? exact : hits.sort((left, right) => right.score - left.score || left.question.localeCompare(right.question))
 }

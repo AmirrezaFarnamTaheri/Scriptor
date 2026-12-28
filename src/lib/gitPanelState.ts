@@ -28,3 +28,7 @@ export function deriveEffectiveGitSelection(
   const source = selected === null ? defaultSelection : selected
   return Array.from(source).filter((path) => availablePaths.has(path))
 }
+
+export function isInternalGitPath(path: string): boolean {
+  return /(?:^|[\\/])\.(?:scriptor|git)(?:[\\/]|$)/i.test(path)
+}

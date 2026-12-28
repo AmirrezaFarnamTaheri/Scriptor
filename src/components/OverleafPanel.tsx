@@ -1,5 +1,5 @@
 import { type OverleafBaseline } from '../lib/overleaf'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useSyncExternalStore, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { alignReviewedSource, sourceLineEndingStyle } from '../lib/reviewDiff'
 import { SyncMonitor } from './SyncMonitor'
@@ -24,6 +24,30 @@ export interface OverleafPanelProps {
   initialTarget?: { project: string; remotePath: string } | null
   onDraftTargetChange?: (project: string, remotePath: string) => void
 }
+// Keep only outcomes, never source text, credentials or pasted URLs.
+const recentWrites = new Map<string, { id: string; message: string }>()
+const writeListeners = new Set<() => void>()
+function observeWrites(listener: () => void) {
+  writeListeners.add(listener)
+  return () => { writeListeners.delete(listener) }
+}
+async function trackWrite<T>(scope: string, label: string, write: () => Promise<T>): Promise<T> {
+  const id = crypto.randomUUID()
+  const update = (message: string) => {
+    recentWrites.set(scope, { id, message })
+    writeListeners.forEach(listener => listener())
+  }
+  update(label + ' pending…')
+  try {
+    const result = await write()
+    if (recentWrites.get(scope)?.id === id) update(label + ' completed · ' + new Date().toLocaleString())
+    return result
+  } catch (error) {
+    if (recentWrites.get(scope)?.id === id) update(label + ' unconfirmed. Compare both copies before retrying.')
+    throw error
+  }
+}
+
 const previewPrompt = 'Fetch a remote preview to compare it with the saved local source.'
 
 export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied, initialTarget, onDraftTargetChange }: OverleafPanelProps) {
@@ -66,6 +90,8 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
       return { projectId, key: autoSyncPreferenceKey('overleaf', document.vault_id, projectId, remotePath, document.path) }
     } catch { return null }
   }, [project, remotePath, document.vault_id, document.path])
+  const writeScope = autoTarget?.key ?? JSON.stringify([document.vault_id, document.path])
+  const receipt = useSyncExternalStore(observeWrites, () => recentWrites.get(writeScope))
   const monitor = useSyncMonitor('Overleaf', autoTarget?.key ?? '')
   const { schedule: scheduleCheck, cancel: cancelCheck, record } = monitor
   const byline = useRef<HTMLInputElement>(null)
@@ -83,17 +109,32 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
   const [refreshGeneration, setRefreshGeneration] = useState(0)
   const autoEnabledRef = useRef(autoEnabled)
   useEffect(() => { autoEnabledRef.current = autoEnabled }, [autoEnabled])
-  useFocusTrap(dialog, { active: true }); useEscapeToClose(true, onClose)
+  type Target = { project: string; remotePath: string } | 'forget'
+  const [closeReason, setCloseReason] = useState<'draft' | 'pending' | { target: Target } | null>(null)
+  const targetChange = closeReason && typeof closeReason === 'object' ? closeReason : null
+  const confirmClose = closeReason !== null
+  const closePrompt = useRef<HTMLDivElement>(null)
+  const requestClose = () => {
+    if (confirmClose) setCloseReason(null)
+    else if (pasted || reviewEdited.current) setCloseReason('draft')
+    else if (busy) setCloseReason('pending')
+    else onClose()
+  }
+  useFocusTrap(dialog, { active: true })
+  useFocusTrap(closePrompt, { active: confirmClose })
+  useEscapeToClose(true, requestClose)
   // Updating the hash after an approved auto-import must not cancel this watch.
   // The same-file CAS still detects unexpected local changes on each transfer.
   useEffect(() => { const epoch = generation; epoch.current++; return () => { epoch.current++ } }, [document.vault_id, document.path])
   useEffect(() => {
     const preventPendingSwitch = (event: Event) => {
-      if (pending.current) (event as CustomEvent<VaultSwitchDetail>).detail?.waitUntil(Promise.resolve(false))
+      if (pending.current || reviewEdited.current || pasted) {
+        (event as CustomEvent<VaultSwitchDetail>).detail?.waitUntil(Promise.resolve(false))
+      }
     }
     window.addEventListener('scriptor:vault-change-starting', preventPendingSwitch)
     return () => window.removeEventListener('scriptor:vault-change-starting', preventPendingSwitch)
-  }, [])
+  }, [pasted])
   const run = async (action: () => Promise<void>, operation: 'preview' | 'local' | 'share' = 'preview') => {
     if (pending.current) return
     pending.current = true
@@ -119,7 +160,32 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
     }
   }
   const guard = () => readReviewedSource(currentDocument.current)
-  const changeTarget = () => {
+  const changeTarget = (target: Target, discard = false) => {
+    if (busy || pending.current) return
+    if (reviewEdited.current && !discard) {
+      setCloseReason({ target })
+      return
+    }
+    if (target === 'forget') {
+      if (!bindingKey) return
+      autoEnabledRef.current = false
+      setAutoChoice(autoTarget ? { key: autoTarget.key, enabled: false } : null)
+      try {
+        const saved = readOverleafBinding(localStorage, bindingKey)
+        if (saved) localStorage.removeItem(bylineKey(document.vault_id, saved.projectId))
+        if (saved) writeAutoSyncEnabled(localStorage, autoSyncPreferenceKey('overleaf', document.vault_id, saved.projectId, saved.remotePath, document.path), false)
+        if (autoTarget) localStorage.removeItem(bylineKey(document.vault_id, autoTarget.projectId))
+        if (autoTarget) writeAutoSyncEnabled(localStorage, autoTarget.key, false)
+        forgetOverleafBinding(localStorage, bindingKey)
+      } catch {
+        setError('Could not clear the saved link. Check local storage and try again.')
+        return
+      }
+    }
+    const next = target === 'forget' ? { project: '', remotePath: document.path } : target
+    setProject(next.project)
+    setRemotePath(next.remotePath)
+    onDraftTargetChange?.(next.project, next.remotePath)
     generation.current++
     baseline.clear()
     lastSeen.current = null
@@ -129,7 +195,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
     setReviewed('')
     setError(null)
     setPreviousShare(null)
-    setStatus(previewPrompt)
+    setStatus(target === 'forget' ? 'Saved Overleaf project link cleared. Select a project to connect again.' : previewPrompt)
   }
   const fetchRemote = () => void run(async () => {
     const current = generation.current
@@ -184,7 +250,8 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
           setStatus('Auto-sync active: the saved local and Overleaf copies match.')
         } else if (direction === 'pull' && remote.content !== null) {
           if (!current()) return
-          const updated = await sourceFileSave(local, remote.content)
+          const content = remote.content
+          const updated = await trackWrite(writeScope, 'Local save', () => sourceFileSave(local, content))
           if (!current()) return
           baseline.set(autoTarget.key, remote.content)
           setSnapshot(remote); setReviewed(remote.content); setAccepted(false); sawSame(remote, remote.content)
@@ -195,7 +262,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
           if (!current()) return
           await readReviewedSource(local)
           if (!current() || window.document.hidden || reviewEdited.current) return
-          const result = await overleafPush(document.vault_id, project, remotePath, local.content, remote, byline.current?.value)
+          const result = await trackWrite(writeScope, 'Overleaf share', () => overleafPush(document.vault_id, project, remotePath, local.content, remote, byline.current?.value))
           if (!current()) return
           baseline.set(autoTarget.key, local.content)
           setSnapshot(result); setReviewed(local.content); setAccepted(false); sawSame(result, local.content)
@@ -233,22 +300,33 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
       if (timer) clearTimeout(timer)
       window.document.removeEventListener('visibilitychange', resumed)
     }
-  }, [baseline, refreshGeneration, autoEnabled, autoTarget, bindingKey, document.vault_id, document.path, project, remotePath, record, scheduleCheck, cancelCheck])
+  }, [writeScope, baseline, refreshGeneration, autoEnabled, autoTarget, bindingKey, document.vault_id, document.path, project, remotePath, record, scheduleCheck, cancelCheck])
   const comparison = useMemo(() => snapshot ? alignReviewedSource(document.content, snapshot.content ?? '') : null, [document.content, snapshot])
   const localEndings = useMemo(() => sourceLineEndingStyle(document.content), [document.content])
   const remoteEndings = useMemo(() => snapshot?.content == null ? null : sourceLineEndingStyle(snapshot.content), [snapshot])
   return <div className="modal-backdrop"><section className="modal-card overleaf-panel" ref={dialog} role="dialog" aria-modal="true" aria-label="Overleaf source sync" data-help-topic="git">
-    <header><h2>Overleaf source sync</h2><button type="button" aria-label="Close Overleaf sync" title="Close" onClick={onClose}><X aria-hidden="true" size={18} /></button></header>
-    <div className="overleaf-panel-body" dir="auto">
+    <header><h2>Overleaf source sync</h2><button type="button" disabled={confirmClose} aria-label="Close Overleaf sync" title="Close" onClick={requestClose}><X aria-hidden="true" size={18} /></button></header>
+    {confirmClose && <div className="overleaf-close-prompt" ref={closePrompt} role="alertdialog" aria-modal="true" aria-label={targetChange ? 'Change Overleaf file' : 'Close Overleaf review'} aria-describedby="overleaf-close-reason">
+      <p id="overleaf-close-reason">{targetChange ? 'Changing the linked file discards your review edits.' : closeReason === 'draft' ? 'Closing discards unsaved text in this review.' : 'Close this review?'}
+        {busy && ' A submitted save or share can still finish after you close.'}</p>
+      <button type="button" onClick={() => setCloseReason(null)}>Keep editing</button>
+      {targetChange
+        ? <button type="button" onClick={() => { setCloseReason(null); changeTarget(targetChange.target, true) }}>
+          {targetChange.target === 'forget' ? 'Discard and forget link' : 'Discard and change file'}
+        </button>
+        : <button type="button" onClick={onClose}>{closeReason === 'draft' ? 'Discard and close' : 'Close anyway'}</button>}
+    </div>}
+    <div className="overleaf-panel-body" dir="auto" inert={confirmClose}>
     <h3 className="overleaf-step-heading">1. Choose the remote file</h3>
+    {receipt && <small aria-live="polite">{receipt.message}</small>}
     <p>Saved local source: <bdi>{document.path}</bdi></p>
-    <label>Overleaf project ID or official URL<input value={project} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setProject(event.target.value); onDraftTargetChange?.(event.target.value, remotePath) }}/></label>
+    <label>Overleaf project ID or official URL<input value={project} disabled={busy} autoComplete="off" onChange={event => changeTarget({ project: event.target.value, remotePath })}/></label>
     <details className="overleaf-free">
       <summary>Write together on Overleaf Free</summary>
-      <p>Open the project and use Share to invite one collaborator. Edit together in Overleaf. Your local file stays separate.</p>
+      <p>Invite one collaborator with Share. Edits stay in Overleaf.</p>
       {liveUrl ? <a href={liveUrl} target="_blank" rel="noopener noreferrer">{project.trim() ? 'Open live project' : 'Open Overleaf projects'}</a>
         : <p role="alert">Enter an official Overleaf project URL or project ID above.</p>}
-      <p>For a new project, paste the saved source into an empty file. Check existing work before replacing anything.</p>
+      <p>Paste into an empty file to preserve existing work.</p>
       <button type="button" disabled={busy} onClick={() => void writeClipboardText(document.content).then(
         () => setCopyNotice('Saved source copied.'), () => setCopyNotice('Copy failed. Check clipboard access.'),
       )}>Copy saved source</button>
@@ -270,13 +348,13 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
           onDraft(pasted)
         }}>Review in local editor</button>
     </details>
-    <p>To sync saved files with Git, preview changes first. Concurrent edits need your review.</p>
+    <p>Preview changes before syncing.</p>
     <details className="overleaf-requirements">
       <summary>Connection requirements and limits</summary>
       <p>Needs an Overleaf plan with Git access and a Git token saved in your system credential manager under the username “git”.</p>
-      <p>Only the selected UTF-8 .tex, .ltx or .bib file is exchanged. Figures, included files, and compiler settings remain in their projects. Existing remote edits are never force-pushed.</p>
+      <p>Sync covers one UTF-8 .tex, .ltx or .bib file. Figures, includes and settings stay separate. No force pushes.</p>
     </details>
-    <label>Remote project source path<input value={remotePath} disabled={busy} autoComplete="off" onChange={event => { changeTarget(); setRemotePath(event.target.value); onDraftTargetChange?.(project, event.target.value) }}/></label>
+    <label>Remote project source path<input value={remotePath} disabled={busy} autoComplete="off" onChange={event => changeTarget({ project, remotePath: event.target.value })}/></label>
     {autoTarget && <label>Public Git byline (optional)
       <input ref={byline} key={autoTarget.key} disabled={busy} placeholder="Scriptor" maxLength={100}
         defaultValue={readByline(document.vault_id, autoTarget.projectId)} onChange={event => {
@@ -286,23 +364,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
         }} />
       <small>Shown on future commits to this project. Leave blank to use Scriptor.</small>
     </label>}
-    {bindingKey && project && <button type="button" className="toolbar-button" disabled={busy} onClick={() => {
-      autoEnabledRef.current = false
-      setAutoChoice(autoTarget ? { key: autoTarget.key, enabled: false } : null)
-      try {
-        const saved = readOverleafBinding(localStorage, bindingKey)
-        if (saved) localStorage.removeItem(bylineKey(document.vault_id, saved.projectId))
-        if (saved) writeAutoSyncEnabled(localStorage, autoSyncPreferenceKey('overleaf', document.vault_id, saved.projectId, saved.remotePath, document.path), false)
-        if (autoTarget) localStorage.removeItem(bylineKey(document.vault_id, autoTarget.projectId))
-        if (autoTarget) writeAutoSyncEnabled(localStorage, autoTarget.key, false)
-        forgetOverleafBinding(localStorage, bindingKey)
-      } catch {
-        setError('Could not clear the saved link. Check local storage and try again.')
-        return
-      }
-      changeTarget(); setProject(''); setRemotePath(document.path); onDraftTargetChange?.('', document.path)
-      setStatus('Saved Overleaf project link cleared. Select a project to connect again.')
-    }}>Forget saved Overleaf link</button>}
+    {bindingKey && project && <button type="button" className="toolbar-button" disabled={busy} onClick={() => changeTarget('forget')}>Forget saved Overleaf link</button>}
     {autoTarget && <label className="overleaf-auto-sync-toggle"><input type="checkbox" checked={autoEnabled} onChange={event => {
       const enabled = event.target.checked
       if (!enabled) {
@@ -317,7 +379,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
       } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)) }
     }} />Auto-sync with Overleaf</label>}
     {(autoEnabled || monitor.events.length > 0) && <SyncMonitor monitor={monitor} />}
-    {autoTarget && <p className="health-subtitle">Checks saved changes while this file is open. Read access lasts up to 15 minutes. Sharing needs separate approval.</p>}
+    {autoTarget && <p className="health-subtitle">Checks this open file for up to 15 minutes. Sharing requires approval.</p>}
     {autoTarget && <p className="health-subtitle">Git pushes can move or remove comments and tracked changes. Use the Overleaf editor to preserve them.</p>}
     {error && <div className="overleaf-operation-error" role="alert">
       <strong dir="auto">{error}</strong>
@@ -347,7 +409,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
         const current = generation.current
         const local = await guard()
         if (current !== generation.current) return
-        const updated = await sourceFileSave(local, reviewed)
+        const updated = await trackWrite(writeScope, 'Local save', () => sourceFileSave(local, reviewed))
         if (current !== generation.current) return
         record('Applied reviewed changes locally')
         if (autoTarget && snapshot.content === reviewed) baseline.set(autoTarget.key, reviewed)
@@ -358,7 +420,7 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
         const current = generation.current
         await guard()
         if (current !== generation.current) return
-        const result = await overleafPush(document.vault_id, project, remotePath, reviewed, snapshot, byline.current?.value)
+        const result = await trackWrite(writeScope, 'Overleaf share', () => overleafPush(document.vault_id, project, remotePath, reviewed, snapshot, byline.current?.value))
         if (current !== generation.current) return
         if (autoTarget && result.content === document.content) baseline.set(autoTarget.key, document.content)
         else baseline.clear()
@@ -369,7 +431,6 @@ export function OverleafPanel({ baseline, document, onClose, onDraft, onApplied,
       </div>
       </div>
     </>}
-    {busy && <p>The submitted operation is pending. Closing discards its display result; an already submitted share or local save may still complete.</p>}
     </div>
   </section></div>
 }

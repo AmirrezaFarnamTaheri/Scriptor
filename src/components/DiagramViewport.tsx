@@ -23,7 +23,9 @@ export function DiagramViewport({ children }: { children: ReactNode }) {
       <button type="button" onClick={() => { setZoom(1); viewport.current?.scrollTo({ left: 0, top: 0 }) }}>{Math.round(zoom * 100)}% · Reset</button>
       <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom(value => diagramZoom(value, 0.25))}>+</button>
     </div>
-    <p>Drag to pan, use touch scrolling, or focus the diagram and use arrow keys. Shift moves farther.</p>
+    <details><summary>Pan and keyboard controls</summary>
+      <p>Drag, scroll or use the arrow keys inside the diagram. Hold Shift for larger steps.</p>
+    </details>
     <div ref={viewport} className={`research-preview-scroll diagram-viewport${dragging ? ' is-dragging' : ''}`} role="region" aria-label="Diagram viewport" tabIndex={0}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return

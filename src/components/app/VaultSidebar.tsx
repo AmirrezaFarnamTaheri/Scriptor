@@ -264,7 +264,7 @@ function VaultSidebarImpl({
         <button type="button" className="toolbar-button daily-note-button" onClick={onCreateDailyNote} title={dailyNoteLabel ? t('vaultSidebar.todayWithLabel', { label: dailyNoteLabel }) : t('vaultSidebar.today')}>
           <CalendarDays size={14} />
           <span className="daily-note-label-full">{dailyNoteLabel ? t('vaultSidebar.todayWithLabel', { label: dailyNoteLabel }) : t('vaultSidebar.today')}</span>
-          {dailyNoteLabel ? <span className="daily-note-label-compact" aria-hidden="true">{dailyNoteLabel}</span> : null}
+          <span className="daily-note-label-compact">{t('vaultSidebar.today')}</span>
         </button>
         <button type="button" className="toolbar-button" onClick={() => onCreateDailyNoteOffset(1)} title={t('vaultSidebar.nextDay')}>
           <ChevronRight size={14} />
@@ -292,7 +292,7 @@ function VaultSidebarImpl({
                 <p className="empty-state">{t('vaultSidebar.vaultLoadFailed')}</p>
                 <button type="button" className="primary-button" onClick={onChooseVault}>{t('vaultSidebar.openVaultFolder')}</button>
               </>
-            ) : (
+            ) : searchQuery.trim() ? null : (
               <>
                 <p className="empty-state">{t('vaultSidebar.emptyVault')}</p>
                 <button type="button" className="primary-button" onClick={onCreateNote}>{t('vaultSidebar.newNote')}</button>

@@ -183,7 +183,7 @@ export function PublishDiffView({
       {isClean ? (
         <div className="publish-diff-notice publish-diff-notice-clean" role="status">
           <CheckCircle2 size={14} aria-hidden="true" />
-          <span>Nothing to publish — site is already up to date.</span>
+          <span dir="auto">Nothing to publish — site is already up to date.</span>
         </div>
       ) : null}
 

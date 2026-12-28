@@ -68,7 +68,8 @@ export const CommandPalette = memo(function CommandPalette({ onClose, commands, 
   )
 
   const mergedCommands = useMemo(() => {
-    const scored = [...commands, helpCommand]
+    // The localized Help entry represents the registered F1 action here.
+    const scored = [...commands.filter(command => command.id !== 'open-help'), helpCommand]
       .map((cmd) => ({ cmd, score: scoreCommand(normalizedQuery, cmd) }))
       .filter(({ score }) => score > 0)
       .sort((a, b) => b.score - a.score)

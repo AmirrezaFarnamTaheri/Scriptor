@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import {
   indexerRebuild,
@@ -15,6 +15,7 @@ import type { LinkRewritePreview, RenameNoteDryRunOutput } from '../types/vault'
 import type { ActivityEntry } from './useActivityLog'
 
 interface UseWorkspaceRenameOptions {
+  remapRenamedNote: (owner: string, from: string, to: string) => void
   vaultId: string | null
   activePath: string | null
   setError: React.Dispatch<React.SetStateAction<string | null>>
@@ -27,6 +28,7 @@ interface UseWorkspaceRenameOptions {
 }
 
 export function useWorkspaceRename({
+  remapRenamedNote,
   vaultId,
   activePath,
   setError,
@@ -37,7 +39,13 @@ export function useWorkspaceRename({
   flushAllPendingSaves,
   runNoteMutation,
 }: UseWorkspaceRenameOptions) {
-  const [renamePreview, setRenamePreview] = useState<RenameNoteDryRunOutput | null>(null)
+  // A new scope also invalidates A → B → A navigation during a dry run.
+  const scope = useMemo(() => ({ vaultId, activePath }), [vaultId, activePath])
+  const [reviewedNote, setRenamePreview] = useState<{
+    scope: typeof scope
+    preview: RenameNoteDryRunOutput
+  } | null>(null)
+  const renamePreview = reviewedNote?.scope === scope ? reviewedNote.preview : null
   const [linkRewritePreview, setLinkRewritePreview] = useState<LinkRewritePreview | null>(null)
   const [isRenaming, setIsRenaming] = useState(false)
   const [isLinkRewriting, setIsLinkRewriting] = useState(false)
@@ -57,14 +65,26 @@ export function useWorkspaceRename({
     }
   }, [activePath, flushAllPendingSaves, runNoteMutation])
 
+  const previewGeneration = useRef(0)
+  const clearRenamePreview = useCallback(() => {
+    previewGeneration.current++
+    setRenamePreview(null)
+  }, [])
+
   const previewRename = useCallback(
     async (toPath: string, updateLinks: boolean, fromPath?: string) => {
       const source = fromPath ?? activePath
       if (!source) return
-      const preview = await vaultRenameDryRun(source, toPath, updateLinks)
-      setRenamePreview(preview)
+      clearRenamePreview()
+      const generation = previewGeneration.current
+      try {
+        const preview = await vaultRenameDryRun(source, toPath, updateLinks)
+        if (generation === previewGeneration.current) setRenamePreview({ scope, preview })
+      } catch (error) {
+        if (generation === previewGeneration.current) throw error
+      }
     },
-    [activePath],
+    [activePath, clearRenamePreview, scope],
   )
 
   const applyRename = useCallback(
@@ -72,9 +92,14 @@ export function useWorkspaceRename({
       const source = fromPath ?? activePath
       if (!source) return
       setIsRenaming(true)
+      clearRenamePreview()
       setError(null)
       try {
-        await runRenameMutation(async () => { await vaultRenameApply(source, toPath, updateLinks, undefined, vaultId) }, source === activePath)
+        if (!vaultId) throw new Error('Open the vault before renaming a note.')
+        await runRenameMutation(async () => {
+          const moved = await vaultRenameApply(source, toPath, updateLinks, undefined, vaultId)
+          remapRenamedNote(vaultId, moved.from_path, moved.to_path)
+        }, source === activePath)
         const refreshErrors: string[] = []
         const tryRefresh = async (label: string, refresh: () => Promise<unknown>) => {
           try {
@@ -107,7 +132,7 @@ export function useWorkspaceRename({
         setIsRenaming(false)
       }
     },
-    [activePath, loadGraph, logActivity, openNote, refreshVault, runRenameMutation, setError, vaultId],
+    [activePath, clearRenamePreview, loadGraph, logActivity, openNote, refreshVault, remapRenamedNote, runRenameMutation, setError, vaultId],
   )
 
   const refreshAfterRewrite = useCallback(async () => {
@@ -173,7 +198,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError, vaultId],
+    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError],
   )
 
   const previewSectionRename = useCallback(
@@ -207,7 +232,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError, vaultId],
+    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError],
   )
 
   const previewBlockRename = useCallback(
@@ -237,7 +262,7 @@ export function useWorkspaceRename({
         setIsLinkRewriting(false)
       }
     },
-    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError, vaultId],
+    [consumePreview, logActivity, refreshAfterRewrite, runRenameMutation, setError],
   )
 
   return {
@@ -253,7 +278,7 @@ export function useWorkspaceRename({
     applySectionRename,
     previewBlockRename,
     applyBlockRename,
-    clearRenamePreview: () => setRenamePreview(null),
+    clearRenamePreview,
     clearLinkRewritePreview,
   }
 }

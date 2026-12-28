@@ -42,7 +42,7 @@ export function DiagramStudioPanel({ onClose, onSave, initialSource = 'flowchart
     catch (error) { setStatus(error instanceof Error ? error.message : 'Could not save diagram') }
     finally { setBusy(false) }
   }
-  return <UnifiedPanelShell title="Diagram studio" subtitle="Render locally, inspect, then save the source as a portable note." icon={<Network size={18} />} ariaLabel="Diagram studio" helpTopic="preview" onClose={onClose} wide className="research-studio">
+  return <UnifiedPanelShell title="Diagram studio" icon={<Network size={18} />} ariaLabel="Diagram studio" helpTopic="preview" onClose={onClose} wide className="research-studio">
     <div className="research-controls">
       <label>Note title<input value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} disabled={busy} /></label>
       <div className="research-language"><label htmlFor={`${sourceId}-language`}>Language</label><select id={`${sourceId}-language`} value={language} onChange={(event) => setLanguage(event.target.value as DiagramLanguage)} disabled={busy}><option value="mermaid">Mermaid</option><option value="dot">Graphviz · DOT</option><option value="plantuml" disabled={!renderPlantUmlLocal}>PlantUML{!renderPlantUmlLocal ? ' · native renderer required' : ''}</option></select></div>
@@ -53,8 +53,8 @@ export function DiagramStudioPanel({ onClose, onSave, initialSource = 'flowchart
       <section className="research-render" aria-label="Live diagram preview">
         <button type="button" disabled={busy || !!document.error} onClick={() => setRendered({ language, source })}>Render diagram</button>
         <label className="research-toggle"><input type="checkbox" checked={livePreview} disabled={language === 'plantuml'} onChange={event => setLivePreview(event.target.checked)} /><span>Refresh local preview as I type</span></label>
-        {(rendered.language !== language || rendered.source !== source) && <p role="status">Source changed. Render to refresh the preview.</p>}
-        {document.error ? <p role="alert">{document.error}</p> : <DiagramViewport><MarkdownPreview markdown={preview} renderPlantUmlLocal={renderPlantUmlLocal} /></DiagramViewport>}
+        {!document.error && (!livePreview || language === 'plantuml') && (rendered.language !== language || rendered.source !== source) && <p role="status">Source changed. Render to refresh the preview.</p>}
+        {document.error && <p role="alert">{document.error} Showing the previous preview.</p>}<DiagramViewport><MarkdownPreview markdown={preview} renderPlantUmlLocal={renderPlantUmlLocal} /></DiagramViewport>
       </section>
     </div>
     <label>Related notes (one vault-relative .md path per line)<textarea dir="ltr" value={noteLinks} maxLength={8192} disabled={busy} onChange={event => setNoteLinks(event.target.value)} /></label>

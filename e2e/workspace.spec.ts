@@ -4,6 +4,8 @@ import {
   appendEditorLine,
   E2E_SEARCH_MARKER,
   launchApp,
+  openCommandPalette,
+  runCommand,
   settleLayout,
   waitForSavedMarker,
   waitForWorkspace,
@@ -246,6 +248,9 @@ test.describe('workspace flows', () => {
     await expect(page.getByRole('tab', { name: /Search results\s+1/i })).toBeVisible()
 
     await page.locator('.workspace-mode-strip').getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Export & publish' })).toHaveCount(0)
+    await openCommandPalette(page)
+    await runCommand(page, 'Open publish center')
     const publishDialog = page.getByRole('dialog', { name: 'Export & publish' })
     await expect(publishDialog).toBeVisible()
 

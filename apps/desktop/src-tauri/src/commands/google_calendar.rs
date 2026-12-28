@@ -660,7 +660,8 @@ fn capture_authorization_code(
         }
 
         let body = if state_ok && has_code && !has_oauth_error {
-            "<html><body style=\"font-family:sans-serif;padding:2rem\"><h2>Scriptor is now connected to Google.</h2><p>You can close this tab and return to the app.</p></body></html>"
+            // Token exchange and account storage still have to complete.
+            "<html lang=\"en\"><title>Google sign-in</title><body style=\"font-family:sans-serif;padding:2rem\"><h2>Sign-in response received.</h2><p>Return to Scriptor to check whether your account connected. You can close this tab.</p></body></html>"
         } else {
             "<html><body style=\"font-family:sans-serif;padding:2rem\"><h2>Authorization could not be completed.</h2><p>You can close this tab and return to Scriptor for details.</p></body></html>"
         };

@@ -3,6 +3,18 @@ import test from 'node:test'
 import { browseGuides, getGuide, helpCategory, HELP_GUIDES, searchAnswers, searchGuides } from './catalog.ts'
 import { GUIDE_TRANSLATIONS } from './translations.ts'
 
+test('mobile Help names the actual menu path to Inspector in each locale', () => {
+  for (const [locale, route] of [['en', 'More → Inspector'], ['de', 'Mehr → Inspektor'], ['fa', 'بیشتر ← بازرس']] as const) {
+    assert.ok(JSON.stringify(getGuide('mobile-navigation', locale).steps).includes(route))
+  }
+})
+
+test('AI guides disclose the whole draft including unsaved edits', () => {
+  assert.match(getGuide('ai', 'en').safety, /entire note.*unsaved/i)
+  assert.match(getGuide('ai', 'de').safety, /gesamte Notiz.*ungespeichert/i)
+  assert.match(getGuide('ai', 'fa').safety, /کل یادداشت.*ذخیره‌نشده/)
+})
+
 test('authored German and Persian guide bodies retain all fields and structural counts', () => {
   const source = new Map(HELP_GUIDES.map(g => [g.id,g]))
   for (const [id, translations] of Object.entries(GUIDE_TRANSLATIONS)) for (const locale of ['de','fa'] as const) {

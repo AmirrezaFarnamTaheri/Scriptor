@@ -93,6 +93,9 @@ export function ResourceSyncPanel() {
     setApplyResult(null)
     try {
       const next = await resourceInventory()
+      if (!next || !Array.isArray(next.targets) || !Array.isArray(next.resources) || !Array.isArray(next.duplicates)) {
+        throw new Error('Could not read the app inventory. Select Rescan to retry.')
+      }
       setInventory(next)
       setSelectedSourceId((current) => {
         if (next.resources.some((resource) => resource.id === current && resource.kind === 'skill' && resource.valid)) {
@@ -172,7 +175,9 @@ export function ResourceSyncPanel() {
   }
 
   const applyPlan = async () => {
-    if (!plan) return
+    if (!plan || applying) return
+    // A submitted plan cannot be replayed, even if the reply is lost.
+    setPlan(null)
     setApplying(true)
     setError(null)
     setApplyResult(null)
@@ -231,10 +236,9 @@ export function ResourceSyncPanel() {
     <section className="resource-sync-panel" data-help-topic="resource-sync" aria-label="Sharing and sync">
       <header className="resource-sync-heading">
         <div>
-          <p className="resource-sync-eyebrow">Installed tools and shared files</p>
           <h3>Sharing and sync</h3>
           <p>
-            See what's installed and where. Compare copies and review changes before syncing.
+            Compare installed copies before syncing.
           </p>
         </div>
         <button type="button" className="toolbar-button" onClick={() => void refresh()} disabled={loading || planning || applying}>
@@ -250,14 +254,14 @@ export function ResourceSyncPanel() {
         </div>
       ) : null}
 
-      <div className="resource-sync-stats" aria-label="Resource inventory summary">
-        <div><strong>{confirmedTargets}</strong><span>apps found</span></div>
-        <div><strong>{inventory?.resources.length ?? 0}</strong><span>items found</span></div>
+      {inventory && <><div className="resource-sync-stats" aria-label="Resource inventory summary">
+        <div><strong>{confirmedTargets}</strong><span>{confirmedTargets === 1 ? 'app found' : 'apps found'}</span></div>
+        <div><strong>{inventory?.resources.length ?? 0}</strong><span>{inventory?.resources.length === 1 ? 'item found' : 'items found'}</span></div>
       </div>
       <details className="resource-sync-inventory-details">
         <summary>More inventory details</summary>
         <p>{managedResources} managed items · {redundantDuplicates} extra copy groups</p>
-      </details>
+      </details></>}
 
       {loading && !inventory ? (
         <div className="resource-sync-loading" role="status">

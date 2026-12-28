@@ -7,6 +7,7 @@ test('search results visibly emphasize a literal match and preserve inert surrou
     const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>, options?: unknown): Promise<unknown> } }).__TAURI_INTERNALS__
     const original = internals.invoke.bind(internals)
     internals.invoke = async (command, args = {}, options) => {
+      if (command === 'authorize_sensitive_operation' || command === 'semantic_search') sessionStorage.setItem('unexpected-search-operation',command)
       if (command === 'indexer_search') return [{ path: 'Methodology.md', title: 'Methodology', snippet: 'Surrounding context [Methodology] <script>literal()</script> after.', score: 1 }]
       return original(command, args, options)
     }
@@ -15,6 +16,7 @@ test('search results visibly emphasize a literal match and preserve inert surrou
   const results = page.locator('#dock-panel-search')
   await expect(results).toBeVisible()
   await expect(results.locator('small mark')).toHaveText('Methodology')
+  expect(await page.evaluate(() => sessionStorage.getItem('unexpected-search-operation'))).toBeNull()
   await expect(results.locator('small')).toContainText('Surrounding context')
   await expect(results.locator('small')).toContainText('<script>literal()</script>')
   await expect(results.locator('small script')).toHaveCount(0)

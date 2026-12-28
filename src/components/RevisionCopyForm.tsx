@@ -76,7 +76,7 @@ export function RevisionCopyForm({ sourcePath, revisionId, vaultId, reviewedMark
     <section className="note-history-copy-section" aria-label="Non-destructive revision recovery">
       <details>
         <summary>Keep a separate recovered copy</summary>
-        <p className="health-subtitle">Save the selected revision as a new Markdown note. Your current note is preserved, and an existing destination is never replaced.</p>
+        <p className="health-subtitle">Save as a new note. Existing files stay unchanged.</p>
         <label className="settings-field">
           Destination Markdown path
           <input

@@ -109,6 +109,7 @@ function harness(withCoordinator, { delayList = false, pagedList = false } = {})
       isMissingDatabasePreset: (error) => error?.code === 'NOT_FOUND',
       matchesMetadataFilters: () => true,
     },
+    '../lib/knowledge/inbox': loadRealDomainModule('src/lib/knowledge/inbox.ts'),
     '../lib/databaseQueryCoverage': loadRealDomainModule('src/lib/databaseQueryCoverage.ts'),
     '../lib/databasePagination': loadRealDomainModule('src/lib/databasePagination.ts'),
     './database/DatabaseStudioBuilder': { DatabaseStudioBuilder: builderComponent },
@@ -315,7 +316,8 @@ test('Database Studio pages beyond 200 indexed candidates without promoting them
   const first = await h.load()
   assert.equal(first.rows.length, 200)
   assert.match(h.statusText(), /candidate page 1/i)
-  assert.match(h.statusText(), /full-vault completeness has not been verified/i)
+  assert.match(h.statusText(), /loaded notes only/i)
+  assert.ok(h.statusText().length < 100)
   h.clickButton('Next candidates')
   await h.settle()
   assert.equal(h.results().rows.length, 40)

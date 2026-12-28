@@ -10,7 +10,7 @@ test('reconciliation suggestions distinguish local, provider and unresolved conf
   assert.match(plannerReviewDirectionLabel('missing event','en'), /missing/)
 })
 test('every possible review state is localized in English, German and Persian', () => {
-  const states = ['create','pull','push','conflict','duplicate mapping','missing event','equal'] as const
+  const states = ['create','pull','push','conflict','duplicate mapping','missing event','missing task','equal'] as const
   for (const language of ['en','de','fa'] as const) {
     for (const direction of states) {
       const text = plannerReviewDirectionLabel(direction,language)

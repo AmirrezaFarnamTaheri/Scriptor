@@ -80,7 +80,7 @@ export function DocsContribution({ account, vaultId, folderId, fileId, busy, run
 
   return <details>
     <summary>Add text to a shared Google Doc</summary>
-    <p>Write a new paragraph at the end of a tab. Everyone with access can see it. Existing text stays in place.</p>
+    <p>Append a paragraph visible to everyone with access.</p>
     <button type="button" disabled={busy} onClick={() => void refresh()}>Review latest document</button>
     <label><input type="checkbox" checked={watching} onChange={event => {
       if (!event.target.checked) poll.stop()
@@ -89,7 +89,7 @@ export function DocsContribution({ account, vaultId, folderId, fileId, busy, run
     {watching && <SyncMonitor monitor={poll.monitor} />}
     {watching && poll.error && <p role="alert">{poll.error}</p>}
     {watching && poll.status && <p role="status">{poll.status}</p>}
-    {needsReview && !busy && <p role="status">Check whether your paragraph was added before retrying. Choose Review latest document. Your draft is preserved.</p>}
+    {needsReview && !busy && <p role="status">Review the latest document before retrying to avoid duplicates. Your draft is saved here.</p>}
     {notice && !busy && <p role="status">{notice}</p>}
     {target && <>
       <h4 dir="auto">{target.title}</h4>

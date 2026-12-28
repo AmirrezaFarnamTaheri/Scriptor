@@ -1,9 +1,9 @@
 //! Reviewed single-file repairs with immutable recovery records and source CAS.
 use crate::{
-    authorization::{SensitiveOperation, require_sensitive_operation},
-    state::{AppState, active_session},
+    authorization::{require_sensitive_operation, SensitiveOperation},
+    state::{active_session, AppState},
 };
-use scriptor_vault::{RelativeVaultPath, VaultSession, content_hash, content_hash_bytes};
+use scriptor_vault::{content_hash, content_hash_bytes, RelativeVaultPath, VaultSession};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
@@ -350,7 +350,31 @@ fn plan(session: &VaultSession, request: RepairRequest) -> Result<RepairPlan, St
             (content_hash(&before), before, after.clone(), after.len())
         }
         RepairRequest::PruneAsset { path: relative } => {
-            if relative.ends_with(".md") || !path.is_file() {
+            let extension = path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if matches!(
+                extension.as_str(),
+                "bib"
+                    | "bibtex"
+                    | "tex"
+                    | "ltx"
+                    | "latex"
+                    | "sty"
+                    | "cls"
+                    | "bst"
+                    | "bbl"
+                    | "ris"
+                    | "csl"
+                    | "typ"
+                    | "qmd"
+                    | "rmd"
+            ) {
+                return Err("Research sources require a separate dependency review".into());
+            }
+            if extension == "md" || !path.is_file() {
                 return Err("Pruning requires an existing non-Markdown asset".into());
             }
             scan = Some(asset_scan(session, relative)?);
@@ -731,6 +755,15 @@ mod tests {
     }
 
     #[test]
+    fn research_sources_are_never_pruned_by_a_markdown_scan() {
+        let (dir, s) = session();
+        for path in ["paper.tex", "References.BIB", "data.bibtex", "paper.qmd"] {
+            fs::write(dir.path().join(path), b"source").unwrap();
+            assert!(plan(&s, RepairRequest::PruneAsset { path: path.into() }).is_err());
+        }
+    }
+
+    #[test]
     fn prune_rechecks_new_references_and_restores_without_overwriting() {
         let (dir, s) = session();
         fs::write(dir.path().join("asset.png"), b"image").unwrap();
@@ -755,15 +788,13 @@ mod tests {
         let (dir, s) = session();
         fs::write(dir.path().join("asset.png"), b"image").unwrap();
         fs::write(dir.path().join("bad.md"), [255]).unwrap();
-        assert!(
-            plan(
-                &s,
-                RepairRequest::PruneAsset {
-                    path: "asset.png".into()
-                }
-            )
-            .is_err()
-        );
+        assert!(plan(
+            &s,
+            RepairRequest::PruneAsset {
+                path: "asset.png".into()
+            }
+        )
+        .is_err());
     }
 
     #[test]

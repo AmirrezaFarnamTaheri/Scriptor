@@ -24,11 +24,11 @@ test('all note-exploration entry points share one short localized name', () => {
 test('prominent help text favors actions over implementation jargon in every locale', () => {
   const paths = [
     'settingsPanel.subtitle', 'settings.vaultConfig',     'settings.enableInboxTriage',
-    'knowledge.subtitle', 'knowledge.discoverDescription',
+    'knowledge.subtitle',
     'inspector.preset.balanced.description', 'inspector.previewSyncActive',
     'inspector.publishingHint', 'integrations.google.resourceHelp',
     'integrations.gmail.subtitle', 'integrations.gmail.connectionStatus',
-    'mcp.authorizationSubtitle', 'mcp.recipesDescription',
+    'mcp.authorizationSubtitle', 'mcp.showRecipeDescriptions',
     'graph.computingLayout', 'graph.pausedDescription',
     'store.pluginManagement',     'pluginManager.installerProfile', 'themeCustomizer.title',
     'themeCustomizer.livePreview', 'themeCustomizer.loadPreset',
@@ -74,7 +74,7 @@ test('note link problems explain what is missing, not use insider jargon', () =>
   assert.equal(get('en', 'knowledge.filters.startTriage'), 'Review {{count}} notes')
   assert.equal(get('en', 'knowledge.filters.triageProgress'), 'Reviewing {{current}} of {{count}}: {{title}}')
   assert.equal(get('en', 'inspector.noWikilinks'), 'No links to other notes')
-  assert.equal(get('en', 'editor.empty.tagline'), 'Your Markdown files stay in your folder.')
+  assert.match(get('en', 'editor.empty.openBody'), /Your files stay there/)
 })
 
 test('dense graph canvas instructions follow the active interface language', () => {

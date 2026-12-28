@@ -44,6 +44,7 @@ test('Vault search zero matches stays an actual empty result with one clear acti
   const empty = sidebar.locator('.vault-search-feedback .search-hint')
   await expect(empty).toContainText('No matching notes')
   await expect(sidebar.getByRole('button', { name: 'Clear search' })).toBeEnabled()
+  await expect(sidebar.getByText('No notes yet.', { exact: false })).toHaveCount(0)
   await captureCore(page, 'visual-core-vault-search-zero-matches.png', empty)
   await sidebar.getByRole('button', { name: 'Clear search' }).click()
   await expect(query).toHaveValue('')
@@ -56,6 +57,10 @@ test('Knowledge Graph captures keyboard focus and no-match search without losing
   await expect(dialog).toBeVisible({ timeout: 15_000 })
   const graph = dialog.locator('svg[role="application"], canvas[role="img"], .graph-canvas').first()
   await expect(graph).toBeVisible()
+  const controls = await dialog.locator('.graph-controls').boundingBox()
+  const close = await dialog.getByRole('button', { name: 'Close graph' }).boundingBox()
+  if (!controls || !close) throw new Error('Missing graph controls')
+  expect(controls.x + controls.width).toBeLessThanOrEqual(close.x)
   await graph.focus()
   await page.keyboard.press('ArrowRight')
   await expect(dialog.locator('[aria-live="polite"]')).toContainText('Field Notes, 2 connections')
@@ -117,7 +122,7 @@ test('Lost native note-history restore reply is a visible one-attempt recovery h
   await expect(confirmation).toBeVisible()
   await confirmation.getByRole('button', { name: 'Restore revision' }).click()
   const warning = history.getByRole('alert').filter({
-    hasText: 'The previous native history restore result is unconfirmed',
+    hasText: 'Restore outcome unconfirmed.',
   })
   await expect(warning).toContainText('Reopen this vault')
   await expect(restore).toBeDisabled()
@@ -144,6 +149,7 @@ test('Publishing exclusion is explained before review and confirmed after explic
     hasText: 'Note excluded from the next publication plan',
   })
   await expect(status).toBeVisible()
+  await expect(studio.getByText(/^Rendering preview/)).toHaveCount(0)
   await captureCore(page, 'visual-core-publishing-exclusion-confirmed.png', status)
   const writes = await page.evaluate(() =>
     (JSON.parse(sessionStorage.getItem('e2e:research-calls') ?? '[]') as Array<{
@@ -226,6 +232,7 @@ test('Diagram Studio shows a rendered graph and an actionable invalid-source vie
   await render.click()
   const error = studio.getByText(/Graphviz:.*syntax error/)
   await expect(error).toBeVisible()
+  await expect(error).toHaveCSS('display', 'block')
   await expect(studio.getByRole('region', { name: 'Diagram viewport' }))
     .toContainText('digraph { broken -> }')
   await captureCore(page, 'visual-core-diagram-invalid-source-fallback.png', error)
@@ -297,6 +304,7 @@ test('Search results emphasize literal match without interpreting neighboring HT
   await expect(dock.locator('small mark')).toHaveText('Methodology')
   await expect(dock.locator('small')).toContainText('<script>literal()</script>')
   await expect(dock.locator('small script')).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Editor content' })).toBeVisible()
   await captureCore(page, 'visual-core-search-literal-markup-highlighted.png',
     dock.locator('.dock-list > li').first())
 })
@@ -324,4 +332,22 @@ test('a failed publication refresh retires the previous plan and exposes recover
   await folder.fill('C:/other')
   await folder.fill('C:/reviewed-site')
   await expect(build).toHaveCount(0)
+})
+
+test('History cells align with their weekday rows', async ({ page }) => {
+  await openPanel(page, 'Note history timeline')
+  const days = page.locator('.revision-heatmap-weekdays li')
+  await expect(days).toHaveCount(7)
+  const cell = page.locator('.revision-heatmap li').first()
+  await expect(cell).toBeVisible()
+  expect(await cell.evaluate(el => el.getBoundingClientRect().top))
+    .toBeCloseTo(await days.first().evaluate(el => el.getBoundingClientRect().top), 0)
+})
+
+test('Cheatsheet shows copyable math and preserves line breaks', async ({ page }) => {
+  await openPanel(page, 'Markdown cheatsheet')
+  const sheet = page.getByRole('dialog', { name: 'Markdown cheatsheet' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet).not.toContainText('${1:equation}')
+  await expect(sheet.locator('code').filter({ hasText: 'Callout text' })).toHaveCSS('white-space', 'pre-wrap')
 })

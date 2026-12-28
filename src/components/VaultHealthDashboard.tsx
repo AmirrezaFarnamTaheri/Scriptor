@@ -100,7 +100,6 @@ export const VaultHealthDashboard = memo(function VaultHealthDashboard({
   return (
     <UnifiedPanelShell
       title="Vault health"
-      subtitle="Find broken links, missing assets, and other problems in this vault."
       icon={<Activity size={18} />}
       ariaLabel="Vault health dashboard"
       helpTopic="diagnostics"

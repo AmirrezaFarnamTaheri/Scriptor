@@ -408,7 +408,14 @@ mod tests {
         let session = open_vault(dir.path()).unwrap();
         let from = RelativeVaultPath::parse("Field Notes.md").unwrap();
         let to = RelativeVaultPath::parse("Field Notes Renamed.md").unwrap();
+        crate::record_recent_note(&session.root, to.as_str()).unwrap();
+        crate::record_recent_note(&session.root, from.as_str()).unwrap();
+        crate::record_recent_note(&session.root, "Research Plan.md").unwrap();
         rename_apply(&session.descriptor.id, &session.root, &from, &to, true).unwrap();
+        let recents = crate::list_recent_notes(&session.root, 10).unwrap();
+        assert_eq!(recents.len(), 2);
+        assert_eq!(recents[0].path, "Research Plan.md");
+        assert_eq!(recents[1].path, to.as_str());
 
         let updated = read_note(
             &session.descriptor.id,

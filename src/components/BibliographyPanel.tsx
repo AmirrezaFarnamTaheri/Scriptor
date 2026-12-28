@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, X } from 'lucide-react'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
 import { useFocusTrap } from '../hooks/useFocusTrap'
+import { ReviewList } from './ReviewList'
 import { useCiteprocPreview } from '../hooks/useCiteprocPreview'
 import { isBibliographyFile } from '../lib/importVaultFiles'
 import { reviewBibtexImport, type BibliographyImportReview } from '../lib/reviewBibtexImport'
@@ -38,25 +39,20 @@ export const BibliographyPanel=memo(function BibliographyPanel({entries,bibliogr
     <div className="reference-desk-filter"><label>Filter references<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Key, title, author, abstract, DOI"/></label></div>
     {zoteroOpen&&onSaveBibliography?<ReferenceImportReview onSave={onSaveBibliography} onClose={()=>setZoteroOpen(false)}/>:null}
     {importFile && onSaveBibliography ? (
-      <section aria-label="Review bibliography file">
-        <h3>Review {importFile.name}</h3>
-        <p>Compare the incoming citation keys with the current indexed bibliography. This checks entry structure and key collisions, not full BibTeX field validity.</p>
+      <section className="bib-review" aria-label="Review bibliography file">
+        <h3><bdi>{importFile.name}</bdi></h3>
         {importReview.error ? <p role="alert">{importReview.error}</p> : importReview.report ? <>
-          <p>{importReview.report.added.length} new citation key{importReview.report.added.length === 1 ? '' : 's'}; {importReview.report.collisions.length} existing citation-key collision{importReview.report.collisions.length === 1 ? '' : 's'}.</p>
           {importReview.report.collisions.length > 0 ? <>
-            <p>Resolve the existing keys before saving a new bibliography; existing manuscript citations are never renamed automatically.</p>
-            <ul aria-label="Existing citation-key collisions">
-              {importReview.report.collisions.slice(0, 10).map(item => (
-                <li key={item.key}>{item.key} · {item.sourcePaths.slice(0, 3).join(', ') || 'existing indexed reference'}</li>
-              ))}
-            </ul>
-            {importReview.report.collisions.length > 10 ? <p>Showing 10 of {importReview.report.collisions.length} collisions.</p> : null}
-          </> : null}
+            <strong>{importReview.report.collisions.length} duplicate key{importReview.report.collisions.length === 1 ? '' : 's'} · Fix before importing</strong>
+            <ReviewList key={importFile.name} label="Existing citation-key collisions" items={importReview.report.collisions}
+              render={item => <><bdi>{item.key}</bdi> · {item.sourcePaths.join(', ') || 'existing indexed reference'}</>} />
+          </> : <span>{importReview.report.added.length} new citation key{importReview.report.added.length === 1 ? '' : 's'}</span>}
         </> : null}
-        <pre>{importFile.content}</pre>
-        <label>New vault bibliography path<input value={importPath} disabled={busy} onChange={event => setImportPath(event.target.value)}/></label>
-        <p>Saving creates a new file and preserves existing bibliographies. Native create-only checks remain authoritative if the vault changes after this preview.</p>
-        <button type="button" disabled={busy || !importReview.report || importReview.report.collisions.length > 0}
+        <details key={importFile.name}><summary>View BibTeX source</summary><pre>{importFile.content}</pre></details>
+        {importReview.report?.collisions.length === 0 && <label>Save as<input aria-label="New vault bibliography path" value={importPath} disabled={busy} onChange={event => setImportPath(event.target.value)}/></label>
+        }
+        <div className="bib-actions">
+        <button type="button" aria-label="Save reviewed bibliography" disabled={busy || !importReview.report || importReview.report.collisions.length > 0}
           onClick={() => void operation(async () => {
             // Re-evaluate from the current indexed rows at the action boundary;
             // UI disabled states alone must not authorize a conflicting import.
@@ -66,9 +62,10 @@ export const BibliographyPanel=memo(function BibliographyPanel({entries,bibliogr
             await onSaveBibliography(importPath, importFile.content)
             if (generation.current === request) setImportFile(null)
           }, 'Saved bibliography to ' + importPath + '.')}>
-          Save reviewed bibliography
+          Import
         </button>
-        <button type="button" onClick={() => setImportFile(null)}>Cancel file import</button>
+        <button type="button" aria-label="Cancel file import" onClick={() => setImportFile(null)}>Cancel</button>
+        </div>
       </section>
     ) : null}
     <p role="status">{status}</p>{error?<p role="alert">{error}</p>:null}

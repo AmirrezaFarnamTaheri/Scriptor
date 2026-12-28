@@ -168,7 +168,7 @@ fn filter_inbox_notes(
 }
 
 pub fn is_inbox_candidate(note: &NoteIndexSummary) -> bool {
-    if note.archived {
+    if note.archived || !scriptor_vault::is_markdown_note_path(&note.path) {
         return false;
     }
     if note.note_type.as_deref() == Some("Type") {
@@ -180,6 +180,13 @@ pub fn is_inbox_candidate(note: &NoteIndexSummary) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inbox_accepts_only_markdown_notes() {
+        for (path, expected) in [("doc.MD", true), ("refs.bib", false), ("main.tex", false)] {
+            assert_eq!(is_inbox_candidate(&summary(path, "2026-01-01")), expected);
+        }
+    }
 
     fn summary(path: &str, modified_at: &str) -> NoteIndexSummary {
         NoteIndexSummary {

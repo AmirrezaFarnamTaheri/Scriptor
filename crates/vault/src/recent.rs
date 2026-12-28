@@ -45,6 +45,34 @@ pub fn record_recent_note(
     Ok(entries)
 }
 
+/// Rename is already durable. A damaged history file must not cause another move.
+pub(crate) fn remap_recent_note(root: &VaultRoot, from: &str, to: &str) {
+    let update = || -> Result<(), VaultError> {
+        let absolute = root.root().join(RECENT_PATH);
+        let _lock = lock_vault_update(&absolute)?;
+        let mut entries = read_recent_file_at(&absolute)?;
+        if !entries.iter().any(|entry| entry.path == from) {
+            return Ok(());
+        }
+        let mut seen = false;
+        entries.retain_mut(|entry| {
+            if entry.path != from && entry.path != to {
+                return true;
+            }
+            if seen {
+                return false;
+            }
+            seen = true;
+            entry.path = to.to_owned();
+            true
+        });
+        write_recent_file_at(&absolute, &entries)
+    };
+    if let Err(error) = update() {
+        tracing::warn!(%error, "Note renamed but recent notes could not be refreshed");
+    }
+}
+
 fn read_recent_file(root: &VaultRoot) -> Result<Vec<RecentNoteEntry>, VaultError> {
     let absolute = root.root().join(RECENT_PATH);
     read_recent_file_at(&absolute)

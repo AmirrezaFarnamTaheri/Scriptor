@@ -53,10 +53,25 @@
   gap: 6px;
 }
 
+.git-panel .unified-panel-body {
+  container: git-body / inline-size;
+}
+
 .git-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+@container git-body (max-width: 580px) {
+  .git-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .git-actions > :is(.health-subtitle, .git-pull-strategy) { grid-column: 1 / -1; }
+  .git-actions .git-pull-strategy select { flex: 1 1 150px; }
 }
 
 .git-confirm-actions {

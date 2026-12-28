@@ -59,8 +59,8 @@
 /* Task and Kanban intentionally use narrower/taller modal geometry than the
  * generic wide shell. Their inner chrome still follows the shared contract. */
 .task-panel.unified-panel-shell {
-  width: min(720px, calc(var(--app-viewport-width, 100vw) - 32px));
-  max-height: min(calc(var(--app-viewport-height, 100dvh) * 0.8), 720px);
+  width: min(1140px, calc(var(--app-viewport-width, 100vw) - 48px));
+  max-height: calc(var(--app-viewport-height, 100dvh) - 64px);
 }
 
 .kanban-panel.unified-panel-shell {
@@ -418,4 +418,110 @@ html[dir='rtl'] .unified-panel-docked .unified-panel-header-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+}
+.review-pagination { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.review-pagination [role="status"] { font-variant-numeric:tabular-nums; }
+ul[aria-label="Existing citation-key collisions"], .obsidian-import-result-errors li { overflow-wrap:anywhere; }
+
+
+.bib-review, .task-batch-review, .ai-access {
+  max-inline-size: 42rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.bib-review, .task-batch-review {
+  display: grid;
+  gap: 12px;
+  padding-block: 12px;
+  border-block: 1px solid var(--border);
+}
+.bib-review :is(h3,ul), .task-batch-review :is(p,ul) { margin: 0; }
+.bib-review ul, .task-batch-review ul { list-style: none; padding: 0; }
+.bib-review li, .task-batch-review li { padding-block: 5px; }
+.bib-review li + li, .task-batch-review li + li { border-top: 1px solid var(--border); }
+.bib-review pre { max-height: 14rem; overflow: auto; white-space: pre-wrap; }
+.bib-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ai-access dl { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:10px; max-width:24rem; }
+.ai-access dd { margin:0; text-align:end; font-weight:600; }
+.ai-access summary, .bib-review summary { cursor:pointer; padding-block:4px; }
+
+/* The workspace tab already identifies the panel. Keep its semantic heading. */
+.workspace-embedded-panel > :is(.research-studio, .asset-deck-workspace, .semantic-inspector-panel, .publishing-studio, :has(> .unified-panel-body > :is(.collaboration-panel, .runtime-console))) > .unified-panel-header[data-workspace-header-only='true']:not(:has(button)),
+.database-studio-header[data-workspace-header-only='true'] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+}
+
+.research-studio pre > strong:has(~ code:is(.language-dot, .language-graphviz)) {
+  display: block;
+  margin-block-end: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kanban-panel .kanban-task-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 12px;
+}
+.kanban-task-search input[type='search'] {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.backup-list {
+  list-style: none;
+  padding-inline-start: 0;
+}
+.backup-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.backup-entry .backup-name { font-weight: 600; }
+.backup-entry .backup-meta { margin: 0; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.reference-import-review > form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reference-import-review > form label { flex: 1 1 16rem; min-width: 0; }
+.reference-import-review > ul { list-style: none; padding-inline-start: 0; }
+.mcp-recipe-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.mcp-recipes .mcp-recipe-card {
+  min-height: 44px;
+  align-content: center;
+  text-align: start;
+}
+.mcp-recipes .mcp-recipe-card em {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-style: normal;
 }

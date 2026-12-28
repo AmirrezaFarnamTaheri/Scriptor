@@ -78,7 +78,6 @@ export const KnowledgeWorkbench = memo(function KnowledgeWorkbench({
   return (
     <UnifiedPanelShell
       title={t('knowledge.title')}
-      subtitle={t('knowledge.subtitle')}
       icon={<BookOpen size={18} />}
       ariaLabel={t('knowledge.title')}
       helpTopic="workbench"
@@ -131,9 +130,6 @@ export const KnowledgeWorkbench = memo(function KnowledgeWorkbench({
 
       {tab === 'discover' ? (
         <div className="knowledge-workbench-embed knowledge-discover-pane">
-          <p className="health-subtitle">
-            {t('knowledge.discoverDescription')}
-          </p>
           <div className="knowledge-discover-actions">
             <button
               type="button"
@@ -146,15 +142,6 @@ export const KnowledgeWorkbench = memo(function KnowledgeWorkbench({
             >
               <Network size={14} />
               {t('knowledge.openGraph')}
-            </button>
-            <button type="button" className="toolbar-button" onClick={() => setTab('repair')}>
-              {t('knowledge.unresolvedInbox')}
-            </button>
-            <button type="button" className="toolbar-button" onClick={() => setTab('collections')}>
-              {t('knowledge.smartCollections')}
-            </button>
-            <button type="button" className="toolbar-button" onClick={() => setTab('tags')}>
-              {t('knowledge.tagBrowser')}
             </button>
           </div>
           {activePath ? (

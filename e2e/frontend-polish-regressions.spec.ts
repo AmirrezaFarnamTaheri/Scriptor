@@ -721,6 +721,7 @@ test('Portal copies pinned text together, shows access failures and retains the 
   await openCommandPalette(page)
   await runCommand(page, 'Open portal clipboard')
   const portal = page.locator('.portal-panel')
+  await portal.getByRole('button', { name: 'New item' }).click()
   await portal.getByLabel('Title', { exact: true }).fill('Reference')
   await portal.getByLabel('Body', { exact: true }).fill('Second entry')
   await portal.getByLabel(/Pin for quick/).check()

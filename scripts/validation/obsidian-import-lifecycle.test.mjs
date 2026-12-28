@@ -83,6 +83,7 @@ function harness(importCommand, { vaultId = 'vault-test', importInFlightByVault 
   const jsx = (type, props, key) => ({ type, props: props ?? {}, key })
   const icon = () => null
   const dependencies = {
+    './ReviewList': { ReviewList: 'review-list' },
     react,
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     'lucide-react': { CheckCircle2: icon, FolderOpen: icon, ShieldAlert: icon, X: icon },

@@ -3,7 +3,7 @@ function record(value: unknown): RecordValue {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Unsupported Google Docs content shape')
   return value as RecordValue
 }
-const baselineWarnings = ['Comments, suggestions, revision history, page layout and access permissions are not imported.', 'Headers, footers, footnote text and tab navigation are not imported.', 'Rich fonts, colors, links, lists and positioning are flattened; review the extracted text before applying.']
+export const baselineWarnings: readonly string[] = ['Comments, suggestions, revision history, page layout and access permissions are not imported.', 'Headers, footers, footnote text and tab navigation are not imported.', 'Rich fonts, colors, links, lists and positioning are flattened; review the extracted text before applying.']
 /** Loss-aware translation is a reviewed copy, never a round-trip fidelity claim. */
 export function translateGoogleDoc(value: unknown) {
   return extractDocument(value, false)

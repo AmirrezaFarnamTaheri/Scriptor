@@ -26,12 +26,14 @@ export function HelpRuntime() {
   const [store] = useState(createStore)
   const [session, setSession] = useState<HelpSession | null>(null)
   const [invitation, setInvitation] = useState<HelpGuide | null>(null)
+  const invitationOwner = useRef<HTMLElement | null>(null)
   const lastInteraction = useRef<Element | null>(null)
   const highlightCleanup = useRef<(() => void) | null>(null)
   const open = useCallback((request: HelpRequest) => {
     highlightCleanup.current?.()
     const guide = HELP_BY_ID.get(request.id)
     if (guide?.policy === 'first-open') store.dispatch({ type: 'introduce', id: guide.id })
+    invitationOwner.current = null
     setInvitation(null)
     const returnFocus = toFocusRestorer(document.activeElement)
     setSession((current) => ({
@@ -65,8 +67,9 @@ export function HelpRuntime() {
       const guide = HELP_BY_ID.get(id)
       if (!guide || guide.policy !== 'first-open') continue
       const progress = getProgress(store.getSnapshot().preferences, guide.id)
-      if (progress.introduced || progress.completed || invitation?.id === guide.id) continue
-      if (invitation && !activeModal) return false
+      if (progress.introduced || progress.completed || (invitation?.id === guide.id && invitationOwner.current === element)) continue
+      if (invitationOwner.current && !activeModal) return false
+      invitationOwner.current = element
       setInvitation(guide)
       return true
     }
@@ -74,16 +77,33 @@ export function HelpRuntime() {
   }, [invitation, session, store])
 
   useEffect(() => {
+    // A lazy dialog can mount before the observer or while the palette still owns focus.
+    const offerActiveDialog = () => {
+      const dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'))
+        .filter(isVisibleHelpTarget).at(-1)
+      if (dialog) maybeOffer(dialog)
+    }
+    let frame = requestAnimationFrame(offerActiveDialog)
     const observer = new MutationObserver((records) => {
       if (session) return
+      const owner = invitationOwner.current
+      if (owner && (!isVisibleHelpTarget(owner) || (invitation && owner.dataset.helpTopic !== invitation.id))) {
+        invitationOwner.current = null
+        setInvitation(null)
+      }
       for (const record of records) {
+        if (record.type === 'attributes' && maybeOffer(record.target)) return
         for (const node of record.addedNodes) {
           if (maybeOffer(node)) return
         }
       }
+      if (!invitationOwner.current && records.some(record => record.removedNodes.length)) {
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(offerActiveDialog)
+      }
     })
-    observer.observe(document.body, { childList: true, subtree: true })
-    return () => observer.disconnect()
+    observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['hidden', 'aria-hidden', 'data-help-topic'] })
+    return () => { cancelAnimationFrame(frame); observer.disconnect() }
   }, [invitation, maybeOffer, session])
 
   useEffect(() => {
@@ -160,7 +180,7 @@ export function HelpRuntime() {
         labels={labels}
         onGuide={() => { acknowledge(); open({ id: invitation.id, view: 'guide' }) }}
         onTour={() => { acknowledge(); open({ id: invitation.id, view: 'tour' }) }}
-        onDismiss={() => { acknowledge(); setInvitation(null) }}
+        onDismiss={() => { acknowledge(); invitationOwner.current = null; setInvitation(null) }}
       />
     )
   }

@@ -112,6 +112,7 @@ test('export profiles do not print their format twice', () => {
   // The badge is dropped exactly when it would only repeat the name, and kept
   // when it carries information the name does not.
   assert.equal(formatBadgeFor({ id: 'html-standalone', label: 'HTML', format: 'html' }), null)
+  assert.equal(formatBadgeFor({ id: 'pdf-offline', label: 'PDF · Offline', format: 'pdf' }), null)
   assert.equal(formatBadgeFor({ id: 'pdf-print', label: 'PDF', format: 'pdf' }), null)
   assert.equal(formatBadgeFor({ id: 'latex-draft', label: 'LaTeX', format: 'latex' }), null)
   // Casing differences are not information: `LaTeX` and `LATEX` are the same name.

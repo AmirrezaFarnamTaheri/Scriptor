@@ -7,6 +7,10 @@ test('offline weekly planner maps tasks to time blocks, retains them after resta
   await runCommand(page, 'Open tasks panel')
   const planner = page.getByRole('region', { name: 'Weekly planner', exact: true })
   await expect(planner).toBeVisible()
+  await page.setViewportSize({ width: 840, height: 810 })
+  const start = await planner.getByLabel('Start', { exact: true }).boundingBox()
+  const end = await planner.getByLabel('End', { exact: true }).boundingBox()
+  expect(start!.y).toBe(end!.y)
   await planner.getByLabel('Week containing').fill('2026-10-01')
   await planner.getByRole('combobox', { name: 'Vault task', exact: true }).selectOption({ label: 'Collect sources' })
   await planner.getByLabel('Start', { exact: true }).fill('2026-10-01T09:00')
@@ -51,8 +55,13 @@ for (const scenario of [
     await search.fill('Collect')
     await expect(planner.getByRole('combobox', { name: scenario.locale === 'fa' ? 'وظیفهٔ مخزن' : 'Tresoraufgabe' })).toContainText('Collect sources')
     await expect(planner.getByRole('button', { name: scenario.review })).toBeVisible()
-    await page.setViewportSize({ width: 375, height: 800 })
-    const overflow = await planner.evaluate(element => element.scrollWidth - element.clientWidth)
-    expect(overflow).toBeLessThanOrEqual(1)
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      const days = planner.locator('.planner-day h4 button')
+      await expect(days).toHaveCount(7)
+      const overflow = await planner.evaluate(element => element.scrollWidth - element.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(1)
+      expect(await days.evaluateAll(buttons => Math.max(...buttons.map(button => button.scrollWidth - button.clientWidth)))).toBeLessThanOrEqual(1)
+    }
   })
 }
