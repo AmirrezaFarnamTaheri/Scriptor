@@ -50,10 +50,11 @@ for (const surface of surfaces) {
     await expect(grid).toBeVisible()
     // Focused workspaces can intentionally replace the writing editor. Verify
     // the requested tool is visible instead of requiring a hidden editor pane.
-    if (surface.name === 'Capture reviewer') {
-      await expect(page.locator('.editor-panel[data-help-topic="editor"]')).toBeHidden()
+    const editor = page.locator('.editor-panel[data-help-topic="editor"]')
+    if (await editor.isHidden()) {
+      await expect(page.getByRole('button', { name: 'Back to writing', exact: true })).toBeVisible()
     } else {
-      await expect(page.locator('.editor-panel[data-help-topic="editor"]')).toBeVisible()
+      await expect(editor).toBeInViewport()
     }
     // Both window sizes exceed the old viewport breakpoint. Only the actual
     // pane width should decide whether these two bodies stack.

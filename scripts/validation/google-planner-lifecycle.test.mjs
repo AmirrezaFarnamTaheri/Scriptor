@@ -44,6 +44,7 @@ function harness() {
     vm.runInNewContext(source, { module, exports: module.exports, require, localStorage, TextEncoder, crypto: { randomUUID: () => '11111111-1111-4111-8111-111111111111' } })
     return module.exports
   }
+  const identity = loadModule(compile('../../src/lib/workspace/taskMirrorIdentity.ts'), () => ({}))
   const planner = loadModule(plannerSource, () => ({}))
   const ownership = loadModule(ownershipSource, () => planner)
   const reviewLabels = loadModule(labelsSource, () => ({}))
@@ -67,6 +68,7 @@ function harness() {
           slots[index] = typeof next === 'function' ? next(slots[index]) : next
         }]
       },
+      useImperativeHandle(ref, create) { if (ref) ref.current = create() },
       useRef(initial) { return slots[cursor++] ??= { current: initial } },
       useMemo: callback => callback(),
       useLayoutEffect(callback) { const index = cursor++; if (!(index in slots)) { slots[index] = {}; effects.push(() => { slots[index].cleanup = callback() }) } },
@@ -74,6 +76,7 @@ function harness() {
     }
     const jsx = (type, props) => ({ type, props })
     const component = loadModule(componentSource, id => {
+      if (id.includes('taskMirrorIdentity')) return identity
       if (id === 'react') return react
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'fragment' }
       if (id.includes('plannerGoogleOwnership')) return ownership

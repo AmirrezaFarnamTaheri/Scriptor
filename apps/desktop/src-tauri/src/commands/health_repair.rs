@@ -1,9 +1,9 @@
 //! Reviewed single-file repairs with immutable recovery records and source CAS.
 use crate::{
-    authorization::{require_sensitive_operation, SensitiveOperation},
-    state::{active_session, AppState},
+    authorization::{SensitiveOperation, require_sensitive_operation},
+    state::{AppState, active_session},
 };
-use scriptor_vault::{content_hash, content_hash_bytes, RelativeVaultPath, VaultSession};
+use scriptor_vault::{RelativeVaultPath, VaultSession, content_hash, content_hash_bytes};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
@@ -788,13 +788,15 @@ mod tests {
         let (dir, s) = session();
         fs::write(dir.path().join("asset.png"), b"image").unwrap();
         fs::write(dir.path().join("bad.md"), [255]).unwrap();
-        assert!(plan(
-            &s,
-            RepairRequest::PruneAsset {
-                path: "asset.png".into()
-            }
-        )
-        .is_err());
+        assert!(
+            plan(
+                &s,
+                RepairRequest::PruneAsset {
+                    path: "asset.png".into()
+                }
+            )
+            .is_err()
+        );
     }
 
     #[test]

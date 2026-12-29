@@ -113,7 +113,12 @@ for (const viewport of viewports) {
 
   test(`toolbar customizer keeps controls and actions contained at restored 200 percent zoom at ${dimensions}`, async ({ page }, testInfo) => {
     await prepare(page, viewport)
-    await page.locator('.editor-toolbar .customize-trigger').click()
+    const customize = page.locator('.editor-toolbar .customize-trigger')
+    if (await customize.isVisible()) await customize.click()
+    else {
+      await page.locator('.editor-toolbar .tools-trigger').click()
+      await page.getByRole('menuitem', { name: 'Customize toolbar', exact: true }).click()
+    }
     const dialog = page.getByRole('dialog', { name: /Customize toolbar/i })
     await expectFullBounds(dialog)
     const close = dialog.locator('.toolbar-customizer-close')

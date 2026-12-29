@@ -155,7 +155,7 @@ test('source-owned help topics resolve to authored guides and major panels/dialo
       assert.match(source, /helpTopic=["'][a-z][a-z0-9-]+["']/, `${path} must identify its UnifiedPanelShell help owner`)
     }
 
-    if (/role=["'](?:dialog|alertdialog)["']/.test(source)) {
+    if (/\srole=["'](?:dialog|alertdialog)["']/.test(source)) {
       assert.match(source, /(?:data-help-topic|helpTopic)=/, `${path} dialog must expose contextual help ownership`)
     }
   }

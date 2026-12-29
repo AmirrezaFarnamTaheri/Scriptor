@@ -207,7 +207,12 @@ for (const width of [1440, 320]) {
   test(`toolbar customizer uses themed fields and contained controls at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await prepare(page)
-    await page.locator('.editor-toolbar .customize-trigger').click()
+    const customize = page.locator('.editor-toolbar .customize-trigger')
+    if (await customize.isVisible()) await customize.click()
+    else {
+      await page.locator('.editor-toolbar .tools-trigger').click()
+      await page.getByRole('menuitem', { name: 'Customize toolbar', exact: true }).click()
+    }
     const dialog = page.getByRole('dialog', { name: /Customize toolbar/i })
     const close = dialog.locator('.toolbar-customizer-close')
     await expect(close.locator('svg')).toHaveCount(1)

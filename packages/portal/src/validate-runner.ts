@@ -80,6 +80,7 @@ test('number row shortcuts work with Shift and invalid chords are rejected', () 
 })
 
 test('workspace caches isolate vaults, unscoped drafts and corrupt backups', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 29) })
   const values = new Map<string, string>()
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   t.after(() => {

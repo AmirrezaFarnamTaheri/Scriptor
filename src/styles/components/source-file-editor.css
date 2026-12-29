@@ -103,6 +103,7 @@ html[data-ui-zoom='high'] .source-file-editor .source-file-content {
  * "File content" heading can be visually hidden in this one narrow band. */
 .source-file-editor { container: source-file / inline-size; }
 @container source-file (max-width: 220px) {
+  .source-file-toolbar > label:has(input:disabled),
   .source-file-status-detail,
   .source-file-mode-toolbar > span {
     position: absolute;
