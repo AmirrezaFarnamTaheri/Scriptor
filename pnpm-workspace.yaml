@@ -2,6 +2,7 @@
 # no longer reads (it warns "The 'pnpm' field in package.json is no longer read").
 # See https://pnpm.io/settings
 overrides:
+  minimatch@11: 11.0.25
   parse5: 8.1.1
   browserslist: 4.28.7
   baseline-browser-mapping: 2.11.0
