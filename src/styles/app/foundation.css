@@ -11,7 +11,7 @@
 @import '../components/buttons.css';
 
 .compact-list button small {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--faint);
   font-size: 11px;
 }
@@ -21,7 +21,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-left: 2px;
+  margin-inline-start: 2px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -202,6 +202,7 @@
 }
 
 .rename-actions {
+  flex-wrap: wrap;
   display: flex;
   gap: 10px;
   justify-content: flex-end;
@@ -216,7 +217,7 @@
 
 .rename-preview ul {
   margin: 8px 0 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
 }
 
 button,
@@ -236,6 +237,7 @@ input[type='radio'] {
 }
 
 button:focus-visible,
+textarea:focus-visible,
 input:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--primary);
@@ -247,6 +249,15 @@ svg.lucide {
   width: 17px;
   height: 17px;
   stroke-width: 1.9;
+}
+
+button > svg.lucide, input:is([type="checkbox"], [type="radio"]) {
+  flex-shrink: 0;
+}
+
+.markup-underline {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
 }
 
 .topbar,
@@ -307,7 +318,6 @@ svg.lucide {
 
 .history-controls,
 .top-actions,
-.editor-status,
 .repo-state {
   display: flex;
   align-items: center;
@@ -320,7 +330,7 @@ svg.lucide {
 }
 
 .top-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
   min-width: 0;
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -651,7 +661,7 @@ html[dir='rtl'] .has-custom-tooltip:focus-visible .custom-tooltip {
 
 .vault-recent-notes button {
   width: 100%;
-  text-align: left;
+  text-align: start;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -699,7 +709,7 @@ html[dir='rtl'] .has-custom-tooltip:focus-visible .custom-tooltip {
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: border-color 120ms ease, background 120ms ease;
 }

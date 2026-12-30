@@ -1,3 +1,4 @@
+import { isolateHistory } from '@codemirror/commands'
 import { TASK_CHECKBOX_CLASS_SOURCE } from '@scriptor/core/task'
 import { syntaxTree } from '@codemirror/language'
 import { EditorSelection, type Line } from '@codemirror/state'
@@ -62,7 +63,11 @@ function toggleBlockWithMarks(
     if (startTestPos >= 0 && endTestPos <= state.doc.length) {
       const leftTest = state.sliceDoc(startTestPos, startTestPos + leftMark.length)
       const rightTest = state.sliceDoc(endTestPos - rightMark.length, endTestPos)
-      if (leftTest === leftMark && rightTest === rightMark) {
+      const boldOnly = leftMark === '*' &&
+        state.sliceDoc(Math.max(0, from - 3), from).endsWith('**') &&
+        state.sliceDoc(to, to + 3).startsWith('**') &&
+        !(state.sliceDoc(Math.max(0, from - 3), from) === '***' && state.sliceDoc(to, to + 3) === '***')
+      if (!boldOnly && leftTest === leftMark && rightTest === rightMark) {
         return {
           range: EditorSelection.range(startTestPos, startTestPos + selectedText.length),
           changes: { from: startTestPos, to: endTestPos, insert: selectedText },
@@ -77,7 +82,7 @@ function toggleBlockWithMarks(
     }
   })
 
-  view.dispatch(updates)
+  view.dispatch({ ...updates, annotations: isolateHistory.of('full') })
   view.focus()
 }
 

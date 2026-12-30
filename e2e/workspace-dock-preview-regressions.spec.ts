@@ -59,6 +59,7 @@ test.describe('Workspace dock, tab and live-preview regressions', () => {
     // The active CodeMirror line shows the authored Markdown. Put the caret
     // on another line before asserting an inactive-line task widget.
     await live.locator('.cm-line', { hasText: 'Outline' }).first().click()
+    await expect(live.locator('.cm-line', { hasText: 'Research Plan' }).first()).toHaveText(/^Research Plan$/)
     const task = live.locator('.cm-wysiwyg-task-toggle').first()
     await expect(task).toBeVisible()
     await expect(task).toHaveAttribute('aria-checked', 'false')
@@ -70,6 +71,18 @@ test.describe('Workspace dock, tab and live-preview regressions', () => {
       }).__scriptorE2eEditor
       return editor?.getModel?.()?.getValue?.() ?? ''
     })).toContain('- [x] Collect sources')
+    for (const zoom of ['1', '1.25', '2']) {
+      const centered = await task.evaluate((button, scale) => {
+        button.style.zoom = scale
+        const box = button.getBoundingClientRect()
+        const icon = button.querySelector('svg')?.getBoundingClientRect()
+        button.style.removeProperty('zoom')
+        return icon && icon.width < box.width && icon.height < box.height &&
+          Math.abs(icon.left + icon.right - box.left - box.right) <= 2 &&
+          Math.abs(icon.top + icon.bottom - box.top - box.bottom) <= 2
+      }, zoom)
+      expect(centered).toBe(true)
+    }
     // The same control must remain keyboard-focusable after its decoration updates.
     await task.focus()
     await task.press('Space')

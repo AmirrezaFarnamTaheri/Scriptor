@@ -166,7 +166,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--primary-soft);
@@ -200,7 +200,7 @@
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--surface);
-  text-align: left;
+  text-align: start;
 }
 
 .diagnostics-section-header > .toolbar-button {
@@ -368,7 +368,7 @@
   min-height: 30px;
   background: transparent;
   color: var(--ink);
-  text-align: left;
+  text-align: start;
 }
 
 .compact-list button {

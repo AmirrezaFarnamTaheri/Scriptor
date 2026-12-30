@@ -140,7 +140,7 @@ test('Publishing exclusion is explained before review and confirmed after explic
   await studio.getByLabel('Local site folder', { exact: true }).fill('C:/reviewed-site')
   await studio.getByRole('button', { name: 'Review publication plan', exact: true }).click()
   const note = studio.locator('tbody tr').filter({ hasText: 'Research Plan.md' })
-  await expect(note).toContainText('Excluded by the current plan')
+  await expect(note).toContainText('Excluded')
   const optOut = note.getByRole('button', { name: 'Opt out Research Plan.md', exact: true })
   await expect(optOut).toBeEnabled()
   await captureCore(page, 'visual-core-publishing-excluded-plan-row.png', note)

@@ -64,6 +64,11 @@ test.describe('top bar customization and support', () => {
     await launchApp(page)
     await settleLayout(page)
 
+    await expect(page.locator('.topbar-secondary-status, .topbar-status-mcp')).toHaveCount(0)
+    await page.locator('.topbar-customize-toggle').click()
+    await page.locator('.topbar-customize').getByRole('checkbox', { name: /git/i }).check()
+    await page.keyboard.press('Escape')
+
     for (const [buttonSelector, panelName] of [
       ['.topbar-secondary-status', 'Git'],
       ['.topbar-secondary-action', 'Quick capture'],

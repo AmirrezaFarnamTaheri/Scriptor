@@ -435,7 +435,7 @@ export const TaskPanel = memo(function TaskPanel({
             <div>
               <h3>{t('tasks.google.title')}</h3>
               <p className="health-subtitle">
-                {calendarSync.authedEmail ? `${calendarStatusLabel} · ${calendarSync.authedEmail}` : calendarStatusLabel}
+                {calendarSync.authedEmail && !currentReview ? `${calendarStatusLabel} · ${calendarSync.authedEmail}` : calendarStatusLabel}
               </p>
             </div>
             <div className="calendar-sync-actions">

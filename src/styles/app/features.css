@@ -194,7 +194,7 @@
 .knowledge-target-refs button {
   display: block;
   width: 100%;
-  text-align: left;
+  text-align: start;
   border: 0;
   background: transparent;
   padding: 0;
@@ -233,7 +233,7 @@
 
 .bibliography-list button {
   width: 100%;
-  text-align: left;
+  text-align: start;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -306,7 +306,7 @@
 
 .typography-menu-panel button {
   width: 100%;
-  text-align: left;
+  text-align: start;
   padding: 0.35rem 0.75rem;
   border: none;
   background: transparent;
@@ -372,7 +372,7 @@
 .panel-menu-popover button {
   border: 0;
   background: transparent;
-  text-align: left;
+  text-align: start;
   padding: 8px 10px;
   border-radius: 8px;
 }
@@ -408,13 +408,13 @@
   padding: 0;
 }
 
-.toc-sidebar li[data-level='2'] button { padding-left: 12px; }
-.toc-sidebar li[data-level='3'] button { padding-left: 24px; }
-.toc-sidebar li[data-level='4'] button { padding-left: 36px; }
+.toc-sidebar li[data-level='2'] button { padding-inline-start: 12px; }
+.toc-sidebar li[data-level='3'] button { padding-inline-start: 24px; }
+.toc-sidebar li[data-level='4'] button { padding-inline-start: 36px; }
 
 .toc-sidebar button {
   width: 100%;
-  text-align: left;
+  text-align: start;
   background: transparent;
   border: none;
   padding: 4px 0;
@@ -438,7 +438,7 @@
 .scriptor-table-context-menu button {
   display: block;
   width: 100%;
-  text-align: left;
+  text-align: start;
   border: none;
   background: transparent;
   padding: 6px 8px;
@@ -605,7 +605,7 @@
 .insert-menu-panel button,
 .typography-menu-panel button {
   width: 100%;
-  text-align: left;
+  text-align: start;
   padding: 0.35rem 0.75rem;
   border: none;
   background: transparent;
@@ -702,7 +702,14 @@
   font-size: 12px;
 }
 
-.saved-views-form input,
+.saved-views-form .saved-view-inbox {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.saved-views-form input:not([type='checkbox']),
 .saved-views-form textarea,
 .saved-views-form select {
   width: 100%;
@@ -732,7 +739,7 @@
 
 .saved-views-results button {
   width: 100%;
-  text-align: left;
+  text-align: start;
 }
 
 .dql-results-table {
@@ -745,7 +752,7 @@
 .dql-results-table td {
   border: 1px solid var(--border);
   padding: 6px 8px;
-  text-align: left;
+  text-align: start;
 }
 
 .scriptor-distraction-free .workspace-header,
@@ -1252,7 +1259,7 @@
 .mcp-recipe-card {
   display: grid;
   gap: 4px;
-  text-align: left;
+  text-align: start;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -1341,7 +1348,7 @@
 
 .note-quality-issues {
   margin: 8px 0 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -1454,7 +1461,7 @@
   align-items: center;
   flex: 0 0 auto;
   gap: 6px;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding-left: 8px;
   border-right: 0;
   margin-right: 0;

@@ -508,7 +508,8 @@ body.is-split-resizing .editor-preview-pane {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 16px;
+  gap: 4px clamp(8px, 1vw, 16px);
+  flex-wrap: wrap;
   min-height: 32px;
   padding: 0 16px;
   border-top: 1px solid var(--border);

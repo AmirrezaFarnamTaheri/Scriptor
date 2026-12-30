@@ -61,7 +61,7 @@ export const DEFAULT_WORKSPACE_CHROME: WorkspaceChromePrefs = {
   showQuickActions: true,
   // Workspace-mode destinations remain available in the command palette and
   // customizer without competing with the default writing controls.
-  topBarHiddenActions: ['workbench', 'publish', 'portal', 'graph', 'canvas', 'paletteStore'],
+  topBarHiddenActions: ['workbench', 'publish', 'portal', 'graph', 'canvas', 'paletteStore', 'git', 'mcp'],
   topBarHiddenActionsMigrationVersion: 1,
   topBarGroupOrder: ['history', 'modes', 'command', 'actions'],
   topBarHiddenGroups: [],

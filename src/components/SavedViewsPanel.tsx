@@ -286,6 +286,19 @@ export const SavedViewsPanel = memo(function SavedViewsPanel({
               placeholder="7"
             />
           </label>
+          <label className="saved-view-inbox">
+            <input type="checkbox" checked={inboxOnly} onChange={event => setInboxOnly(event.target.checked)} />
+            Inbox only
+          </label>
+          {(titleContains || tagHas || pathMatches || modifiedWithinDays || inboxOnly) && (
+            <button type="button" className="toolbar-button" onClick={() => {
+              setTitleContains('')
+              setTagHas('')
+              setPathMatches('')
+              setModifiedWithinDays('')
+              setInboxOnly(false)
+            }}>Clear filters</button>
+          )}
           <button type="submit" className="primary-button" disabled={!canQuery}>
             <Search size={16} />
             Run view

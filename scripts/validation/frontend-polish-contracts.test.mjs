@@ -103,7 +103,8 @@ test('MCP empty states are localized and keep non-tool tabs available', () => {
 
   assert.match(source, /<Server aria-hidden="true" size=\{32\} className="text-muted" \/>/)
   assert.match(source, /t\('mcp\.noToolsRegistered'\)/)
-  assert.match(source, /t\('mcp\.enableReadOnly'\)/)
+  assert.match(source, /role="radiogroup"/)
+  assert.doesNotMatch(source, /t\('mcp\.enableReadOnly'\)/)
   assert.doesNotMatch(source, /mode === 'off' \|\| tools\.length === 0/)
   assert.match(source, /tab === 'drafts'/)
   assert.match(source, /tab === 'audit'/)

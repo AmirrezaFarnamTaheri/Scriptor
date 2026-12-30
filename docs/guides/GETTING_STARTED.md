@@ -55,6 +55,8 @@ available from the command palette when the row is hidden.
 |------|---------|--------------------------|
 | Browse notes | Vault sidebar | `j` / `k` |
 | Search | Sidebar search or `Ctrl+K` | `/` then query |
+| Bold, italic, underline | Select text and press `Ctrl+B`, `Ctrl+I`, or `Ctrl+U` | — |
+| Insert link | `Ctrl+Shift+K`, then type the URL | — |
 | Command palette | `Ctrl+K` or top bar search | — |
 | Preview | Editor **Split** or **Preview** mode | `p` |
 | Backlinks | Inspector rail | `b` |

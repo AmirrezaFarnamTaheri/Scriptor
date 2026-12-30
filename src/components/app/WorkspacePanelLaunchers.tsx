@@ -279,7 +279,7 @@ function WorkspacePanelLaunchersImpl({
               bibliographyPath={workspace.vaultConfig.export.bibliography_path}
               onClose={() => setBibliographyOpen(false)}
               onInsertCitation={(key) => {
-                workspace.insertSnippet(`[@${key}] `)
+                workspace.insertSnippet(`[@${key}]`)
                 setBibliographyOpen(false)
               }}
               onSaveBibliography={nativeReady && workspace.vault ? async (path, content) => {

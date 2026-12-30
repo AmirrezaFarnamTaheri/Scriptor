@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from 'react'
 
 import { useKeyboardShortcuts, isValidShortcut } from '../hooks/useKeyboardShortcuts'
 import { COMMAND_SHORTCUT_REGISTRY } from '../lib/commandShortcutRegistry'
+import { writingShortcuts } from '../lib/writingShortcuts'
 import { formatShortcut } from '../lib/keyboardShortcuts'
 
 interface DraftShortcut {
@@ -22,6 +23,11 @@ export const KeyboardShortcutsSettingsSection = memo(function KeyboardShortcutsS
       `${entry.label} ${entry.id}`.toLowerCase().includes(normalized),
     )
   }, [query])
+
+  const search = query.trim().toLowerCase()
+  const writingMatches = writingShortcuts.filter(item =>
+    (item.label + ' ' + formatShortcut(item.shortcut)).toLowerCase().includes(search),
+  )
 
   const effectiveValue = (commandId: string, defaultShortcut?: string) => {
     const draft = drafts[commandId]
@@ -92,6 +98,18 @@ export const KeyboardShortcutsSettingsSection = memo(function KeyboardShortcutsS
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
+
+      {writingMatches.length > 0 && (
+        <details key={search ? 'filtered' : 'all'} open={Boolean(search)}>
+          <summary>Writing shortcuts</summary>
+          {writingMatches.map(item => (
+            <div key={item.action} className="settings-section-heading-row">
+              <span>{item.label}</span>
+              <kbd>{formatShortcut(item.shortcut)}</kbd>
+            </div>
+          ))}
+        </details>
+      )}
 
       <div className={`shortcut-table${hasAnyOverride ? '' : ' shortcut-table--no-actions'}`} role="table" aria-label="Keyboard shortcuts">
         <div className="shortcut-table-header" role="row">
@@ -175,7 +193,7 @@ export const KeyboardShortcutsSettingsSection = memo(function KeyboardShortcutsS
           )
         })}
       </div>
-      {visibleEntries.length === 0 ? (
+      {visibleEntries.length === 0 && writingMatches.length === 0 ? (
         <div className="shortcut-no-results">
           <p className="empty-state">No commands match this search.</p>
           <button type="button" className="toolbar-button" onClick={() => setQuery('')}>Clear search</button>

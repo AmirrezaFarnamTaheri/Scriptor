@@ -164,11 +164,14 @@ export function PluginManagerCenter({
   })
 
   const pluginManifests = [...new Map([...BUILTIN_PLUGIN_MANIFESTS, ...registeredPluginManifests].map(manifest => [manifest.id, manifest])).values()]
-  const filteredPlugins = pluginManifests.filter(
-    (plugin) =>
-      plugin.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      plugin.description.toLowerCase().includes(searchQuery.toLowerCase()),
-  )
+  const terms = searchQuery.trim().toLowerCase().split(/\s+/)
+  const filteredPlugins = pluginManifests.filter(plugin => {
+    const text = [
+      plugin.name, plugin.id, plugin.description,
+      ...(plugin.contributes?.workspaces ?? []).map(view => view.id),
+    ].join(' ').toLowerCase()
+    return terms.every(term => text.includes(term))
+  })
   const activeProfile = getMatchingInstallerProfile(enabledPluginIds, knownPluginIds)
 
   const handleTogglePlugin = async (id: string, enable: boolean) => {

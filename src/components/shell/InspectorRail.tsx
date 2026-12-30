@@ -344,7 +344,7 @@ function InspectorRailImpl({
                       key={key}
                       className={resolved ? 'resolved' : 'unresolved'}
                       onClick={() => {
-                        insertSnippet(`[@${key}] `)
+                        insertSnippet(`[@${key}]`)
                         logActivity(
                           resolved ? 'success' : 'error',
                           resolved ? t('inspector.citationResolved') : t('inspector.citationUnresolved'),

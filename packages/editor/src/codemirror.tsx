@@ -1,8 +1,8 @@
 import { liveSelectionField, setLiveSelections } from './live-selections.ts'
 import { autocompletion } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory, redo } from '@codemirror/commands'
 import { syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language'
-import { Compartment, EditorState, Transaction } from '@codemirror/state'
+import { Compartment, EditorState, Prec, Transaction } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 
@@ -131,6 +131,15 @@ class CodeMirrorAdapter implements EditorAdapter {
       history(),
       scriptorMarkdownExtension(),
       syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      // Some layouts emit lowercase z even with Shift. Handle redo before Mod-z can undo again.
+      Prec.highest(EditorView.domEventHandlers({
+        keydown(event, view) {
+          if (event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) ||
+              !event.shiftKey || event.key.toLowerCase() !== 'z' || view.state.readOnly) return false
+          redo(view)
+          return true
+        },
+      })),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       vimModeCompartment.of(options.vimMode ? vimModeExtension() : []),
       themeCompartment.of(editorThemeExtension(options.editorTheme ?? 'light')),
@@ -454,6 +463,7 @@ class CodeMirrorAdapter implements EditorAdapter {
     }
 
     this.view.dispatch({
+      annotations: isolateHistory.of('full'),
       changes: { from: range.from, to: range.to, insert: text },
       selection: { anchor: range.from + text.length },
     })

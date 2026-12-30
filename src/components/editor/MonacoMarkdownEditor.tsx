@@ -233,7 +233,9 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
 
       const selection = editor.getSelection()
       const range = selection ?? model.getFullModelRange()
+      editor.pushUndoStop()
       editor.executeEdits('scriptor-insert', [{ range, text, forceMoveMarkers: true }])
+      editor.pushUndoStop()
       editor.focus()
       return true
     }, [])
@@ -246,6 +248,19 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
 
       const selection = editor.getSelection()
       if (!selection) return false
+
+      editor.pushUndoStop()
+      const replaceInline = (range: IRange, text: string, offset: number, length: number) => {
+        const start = model.getOffsetAt({ lineNumber: range.startLineNumber, column: range.startColumn }) + offset
+        const monaco = monacoRef.current
+        if (!monaco) return
+        // Store the inner selection with the edit so redo restores it too.
+        editor.executeEdits('scriptor-transform', [{ range, text, forceMoveMarkers: true }], () => {
+          const from = model.getPositionAt(start)
+          const to = model.getPositionAt(start + length)
+          return [new monaco.Selection(from.lineNumber, from.column, to.lineNumber, to.column)]
+        })
+      }
 
       const wrapSelection = (prefix: string, suffix = prefix) => {
         let range: IRange = selection
@@ -266,12 +281,13 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
         }
 
         if (
+          !(prefix === '*' && /^\*{2}[^*]/.test(selectedText) && selectedText.endsWith('**')) &&
           selectedText.startsWith(prefix) &&
           selectedText.endsWith(suffix) &&
           selectedText.length >= prefix.length + suffix.length
         ) {
           const unwrapped = selectedText.slice(prefix.length, selectedText.length - suffix.length)
-          editor.executeEdits('scriptor-transform', [{ range, text: unwrapped, forceMoveMarkers: true }])
+          replaceInline(range, unwrapped, 0, unwrapped.length)
           return
         }
 
@@ -296,20 +312,23 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
           const beforeText = model.getValueInRange(beforeRange)
           const afterText = model.getValueInRange(afterRange)
 
-          if (beforeText === prefix && afterText === suffix) {
+          const boldOnly = prefix === '*' &&
+            model.getLineContent(startPos.lineNumber).slice(Math.max(0, startPos.column - 4), startPos.column - 1).match(/\*+$/)?.[0] === '**' &&
+            model.getLineContent(endPos.lineNumber).slice(endPos.column - 1).startsWith('**')
+          if (!boldOnly && beforeText === prefix && afterText === suffix) {
             const fullRange = {
               startLineNumber: beforeRange.startLineNumber,
               startColumn: beforeRange.startColumn,
               endLineNumber: afterRange.endLineNumber,
               endColumn: afterRange.endColumn,
             }
-            editor.executeEdits('scriptor-transform', [{ range: fullRange, text: selectedText, forceMoveMarkers: true }])
+            replaceInline(fullRange, selectedText, 0, selectedText.length)
             return
           }
         }
 
         const wrapped = `${prefix}${selectedText}${suffix}`
-        editor.executeEdits('scriptor-transform', [{ range, text: wrapped, forceMoveMarkers: true }])
+        replaceInline(range, wrapped, prefix.length, selectedText.length)
       }
 
       const toggleHeading = (level: 1 | 2 | 3) => {
@@ -370,6 +389,9 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
         case 'italic':
           wrapSelection('*')
           break
+        case 'underline':
+          wrapSelection('++')
+          break
         case 'strikethrough':
           wrapSelection('~~')
           break
@@ -378,11 +400,8 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
           break
         case 'link': {
           const text = model.getValueInRange(selection) || 'link'
-          editor.executeEdits('scriptor-transform', [{
-            range: selection,
-            text: `[${text}](https://example.com)`,
-            forceMoveMarkers: true,
-          }])
+          const url = 'https://example.com'
+          replaceInline(selection, '[' + text + '](' + url + ')', text.length + 3, url.length)
           break
         }
         case 'h1':
@@ -453,6 +472,7 @@ export const MonacoMarkdownEditor = forwardRef<MarkdownEditorHandle, MonacoMarkd
         }
       }
 
+      editor.pushUndoStop()
       editor.focus()
       return true
     }, [])

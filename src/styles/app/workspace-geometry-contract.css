@@ -469,7 +469,28 @@
 
 /* Vault dock owns its scrolling independently of the document viewport. */
 .vault-panel > .vault-sidebar-scroll { min-width: 0; }
-.vault-sidebar-footer { flex: none; position: relative; z-index: 1; background: var(--surface); border-top: 1px solid var(--border); }
+.editor-toolbar :is(.typography-menu, .insert-menu) > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.editor-toolbar svg.toolbar-menu-trigger-chevron {
+  width: 14px;
+  height: 14px;
+}
+
+.vault-sidebar-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  flex: none;
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
 .vault-recent-notes button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Use both usable columns when no command has a Reset action. */

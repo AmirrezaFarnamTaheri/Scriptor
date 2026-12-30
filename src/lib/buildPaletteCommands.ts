@@ -284,7 +284,7 @@ export function buildPaletteCommands(context: PaletteCommandContext): PaletteCom
     ...(setNoteHistoryOpen && workspace.activePath
       ? [{ id: 'open-note-history', label: 'Note history timeline', shortcut: 'Ctrl+Alt+H', run: () => setNoteHistoryOpen(true) } satisfies AppCommandDefinition]
       : []),
-    { id: 'open-bibliography', label: 'Browse bibliography', run: () => setBibliographyOpen(true) },
+    { id: 'open-bibliography', label: 'Browse bibliography', keywords: ['citation', 'cite', 'references', 'BibTeX', 'Zotero'], run: () => setBibliographyOpen(true) },
     ...(setGmailManagerOpen
       ? [
           {

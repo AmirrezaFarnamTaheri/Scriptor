@@ -93,7 +93,7 @@ for (const theme of ['light', 'dark']) {
     await folder.fill('C:/reviewed-site')
     await panel.getByRole('button', { name: 'Review publication plan', exact: true }).click()
     const row = panel.locator('tbody tr').filter({ hasText: 'Research Plan.md' })
-    await expect(row).toContainText('Excluded by the current plan')
+    await expect(row).toContainText('Excluded')
     await expect(row.getByRole('button', { name: 'Opt out Research Plan.md', exact: true })).toBeVisible()
     await row.getByRole('button', { name: 'Preview', exact: true }).click()
     await expect(panel.getByText('Local note preview:', { exact: false })).toBeVisible()

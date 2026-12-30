@@ -32,6 +32,8 @@ test('settings exposes and persists keyboard shortcut editing', async ({ page })
   // An unmodified keymap should not show a pointless global reset button.
   await expect(settings.getByRole('button', { name: 'Reset all' })).toHaveCount(0)
   const shortcutSearch = settings.getByRole('searchbox', { name: 'Search commands' })
+  await shortcutSearch.fill('italic')
+  await expect(settings.locator('details[open] kbd')).toContainText('Ctrl+I')
   await shortcutSearch.fill('no-matching-commands-zzq')
   await expect(settings.getByText('No commands match this search.')).toBeVisible()
   await settings.getByRole('button', { name: 'Clear search' }).click()

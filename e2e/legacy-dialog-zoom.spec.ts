@@ -332,6 +332,11 @@ for (const viewport of viewports) {
       const close = dialog.getByRole('button', { name: 'Close Explore notes', exact: true })
       await expectFullBounds(close)
       if (command === 'Saved views') {
+        await dialog.getByRole('button', { name: 'Inbox (unorganized)' }).click()
+        const inbox = dialog.getByRole('checkbox', { name: 'Inbox only' })
+        await expect(inbox).toBeChecked()
+        await dialog.getByRole('button', { name: 'Clear filters' }).click()
+        await expect(inbox).not.toBeChecked()
         await expect(dialog.getByRole('tab', { name: 'Views', exact: true })).toHaveAttribute('aria-selected', 'true')
       }
       const control = command === 'Saved views'

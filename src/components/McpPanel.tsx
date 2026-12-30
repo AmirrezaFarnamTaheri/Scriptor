@@ -272,15 +272,7 @@ export function McpPanel({
       {vaultRoot && (tab === 'recipes' || tab === 'tools') && <ExternalMcpSetup vault={vaultRoot} enabled={mode !== 'off'} />}
       {tab === 'sharing' ? (
         <ResourceSyncPanel />
-      ) : mode === 'off' ? (
-        <div className="plugin-empty-graphic">
-          <Server aria-hidden="true" size={32} className="text-muted" />
-          <p>{t('mcp.disabledMessage')}</p>
-          <button type="button" className="primary-button" onClick={() => onModeChange('read-only')}>
-            {t('mcp.enableReadOnly')}
-          </button>
-        </div>
-      ) : (
+      ) : mode === 'off' ? null : (
         <>
           {tab === 'recipes' ? (
             tools.length === 0 ? noToolsState : availableRecipes.length === 0 ? noRecipesState : (

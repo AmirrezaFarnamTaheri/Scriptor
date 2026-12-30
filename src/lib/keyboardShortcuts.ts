@@ -32,6 +32,7 @@ const NAMED_KEYS = new Set([
   'ArrowRight',
   'Space',
   'Backslash',
+  'Backquote',
 ])
 
 function isMacPlatform(platform?: string): boolean {
@@ -79,6 +80,7 @@ export function isValidShortcut(shortcut: string): boolean {
 }
 
 function eventKey(eventKey: string): string {
+  if (eventKey === String.fromCharCode(96)) return 'Backquote'
   if (eventKey === ' ') return 'Space'
   if (eventKey === '\\') return 'Backslash'
   return normalizeShortcutKey(eventKey) ?? eventKey
@@ -108,6 +110,7 @@ export function matchesShortcut(
 }
 
 function displayKey(key: string): string {
+  if (key === 'Backquote') return String.fromCharCode(96)
   return key === 'Backslash' ? '\\' : key
 }
 

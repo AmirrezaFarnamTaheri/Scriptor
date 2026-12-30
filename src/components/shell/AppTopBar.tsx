@@ -172,7 +172,7 @@ function AppTopBarImpl({
     { id: 'canvas', label: t('topBar.canvas'), icon: <Box />, onClick: onOpenCanvas, emphasized: false, className: 'topbar-secondary-action' },
   ]
   const statusActions = [
-    { id: 'git', label: gitTitle, icon: <GitBranch />, onClick: onOpenGit },
+    { id: 'git', label: 'Git', icon: <GitBranch />, onClick: onOpenGit },
     { id: 'mcp', label: mcpLabel, icon: <Lock />, onClick: onOpenMcp },
     { id: 'plugins', label: t('topBar.plugins'), icon: <Puzzle />, onClick: onOpenPlugins },
     { id: 'support', label: t('topBar.supportScriptor'), icon: <Heart />, onClick: onOpenSupport },

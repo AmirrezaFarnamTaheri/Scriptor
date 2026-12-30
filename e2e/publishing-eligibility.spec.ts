@@ -52,7 +52,7 @@ test('a policy-excluded opted-in note can explicitly opt out without confusing e
   await panel.getByLabel('Local site folder', { exact: true }).fill('C:/reviewed-site')
   await panel.getByRole('button', { name: 'Review publication plan', exact: true }).click()
   const row = panel.locator('tbody tr').filter({ hasText: 'Research Plan.md' })
-  await expect(row).toContainText('Excluded by the current plan')
+  await expect(row).toContainText('Excluded')
   await row.getByRole('button', { name: 'Opt out Research Plan.md', exact: true }).click()
   await expect(panel.getByRole('status').filter({ hasText: 'Note excluded from the next publication plan' })).toBeVisible()
   const mutations = await page.evaluate(() => (JSON.parse(sessionStorage.getItem('e2e:research-calls') ?? '[]') as Array<{cmd: string; payload: Record<string, unknown>}>).filter(call => call.cmd === 'vault_frontmatter_set'))

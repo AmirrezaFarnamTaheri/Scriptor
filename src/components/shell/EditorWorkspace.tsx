@@ -1,3 +1,5 @@
+import { matchesShortcut } from '../../lib/keyboardShortcuts'
+import { writingShortcuts } from '../../lib/writingShortcuts'
 import {
   lazy,
   memo,
@@ -6,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   type CSSProperties,
+  type KeyboardEvent,
   type PointerEventHandler,
   type RefObject,
 } from 'react'
@@ -276,6 +279,23 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
     return editorRef.current
   }, [activePath, editorRef, previewEditorRef, showSplitPreview, sourceReadOnly])
 
+  function handleWritingShortcut(event: KeyboardEvent<HTMLElement>) {
+    const target = event.target
+    if (!activePath || sourceReadOnly || event.defaultPrevented || event.nativeEvent.isComposing ||
+        event.keyCode === 229 || event.altKey || !(event.ctrlKey || event.metaKey) ||
+        !(target instanceof HTMLElement) ||
+        !target.closest('.cm-content[contenteditable="true"], .monaco-editor .inputarea, .monaco-editor .native-edit-context') ||
+        target.closest('.find-widget, .suggest-input-container, [role="dialog"]')) return
+
+    const binding = writingShortcuts.find(item => matchesShortcut(event, item.shortcut))
+    if (!binding) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.repeat) return
+    if (binding.action === 'save') saveActiveNoteNow()
+    else applyEditorTransform(binding.action)
+  }
+
   if (openingVault && !activePath) return (
     <section className="editor-panel" aria-label={t('editor.ariaLabel')}>
       <div className="editor-empty" role="status">{t('statusDock.openingVault')}</div>
@@ -350,6 +370,7 @@ function EditorWorkspaceImpl(props: EditorWorkspaceProps) {
       <div
         className={`editor-workspace ${showSplitPreview ? 'is-split' : ''}`}
         ref={editorWorkspaceRef}
+        onKeyDownCapture={handleWritingShortcut}
         style={showSplitPreview ? ({ '--split-editor-width': splitEditorWidth } as CSSProperties) : undefined}
       >
         <article

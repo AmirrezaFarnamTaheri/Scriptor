@@ -34,7 +34,7 @@ export async function requestAiDraft(request: DraftRequest): Promise<boolean> {
   verifyTarget()
   const result = await request.send(prompt, markdown)
   verifyTarget()
-  if (!result.trim()) throw new Error('The provider returned an empty draft.')
+  if (typeof result !== 'string' || !result.trim()) throw new Error('The provider returned an empty draft.')
   const proposal = await request.propose(result, `AI draft: ${prompt}`)
   if (!proposal?.ok) throw new Error('Could not create a proposal. Check MCP access and the note revision.')
   return true

@@ -40,7 +40,22 @@ class TaskCheckboxWidget extends WidgetType {
     button.dataset.markerFrom = String(this.markerFrom)
     button.setAttribute('aria-checked', String(this.checked))
     button.setAttribute('aria-label', this.checked ? 'Mark task incomplete' : 'Mark task complete')
-    button.textContent = this.checked ? '✓' : ''
+    button.replaceChildren()
+    if (this.checked) {
+      const ns = 'http://www.w3.org/2000/svg'
+      const icon = document.createElementNS(ns, 'svg')
+      icon.setAttribute('viewBox', '0 0 16 16')
+      icon.setAttribute('aria-hidden', 'true')
+      const path = document.createElementNS(ns, 'path')
+      path.setAttribute('d', 'M2.5 8 6.5 12 13.5 4')
+      path.setAttribute('fill', 'none')
+      path.setAttribute('stroke', 'currentColor')
+      path.setAttribute('stroke-width', '2')
+      path.setAttribute('stroke-linecap', 'round')
+      path.setAttribute('stroke-linejoin', 'round')
+      icon.append(path)
+      button.append(icon)
+    }
   }
 
   // Keep the same native button focused after changing the Markdown marker.
@@ -156,7 +171,18 @@ function buildDecorations(view: EditorView): DecorationSet {
   const ranges: Range<Decoration>[] = []
   const activeLine = view.state.doc.lineAt(view.state.selection.main.head).number
   for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
+    const tree = syntaxTree(view.state)
+    for (const match of view.state.sliceDoc(from, to).matchAll(/\+\+([^+\n]+)\+\+/g)) {
+      const start = from + match.index
+      const end = start + match[0].length
+      const node = tree.resolveInner(start, 1)
+      if (node.name === 'Escape' || node.name === 'URL' || node.name.includes('Code') || node.name.includes('HTML')) continue
+      ranges.push(Decoration.mark({ class: 'cm-wysiwyg-underline' }).range(start + 2, end - 2))
+      if (view.state.doc.lineAt(start).number !== activeLine) {
+        ranges.push(hiddenSyntax.range(start, start + 2), hiddenSyntax.range(end - 2, end))
+      }
+    }
+    tree.iterate({
       from,
       to,
       enter(node) {
@@ -174,7 +200,11 @@ function buildDecorations(view: EditorView): DecorationSet {
             node.name === 'LinkMark' ||
             (node.name === 'URL' && parentName === 'Link')
           if (hide) {
-            ranges.push(hiddenSyntax.range(node.from, node.to))
+            const line = view.state.doc.lineAt(node.from)
+            const separator = node.name === 'HeaderMark' && node.from === line.from
+              ? line.text.slice(node.to - line.from).match(/^[ \t]+/)?.[0].length ?? 0
+              : 0
+            ranges.push(hiddenSyntax.range(node.from, node.to + separator))
             return
           }
         }
@@ -269,21 +299,23 @@ export function wysiwygDecorationExtension(): Extension {
         padding: '0 2px',
       },
       '.cm-wysiwyg-blockquote': {
-        borderLeft: '3px solid var(--border, #ccc)',
-        paddingLeft: '8px',
+        borderInlineStart: '3px solid var(--border, #ccc)',
+        paddingInlineStart: '8px',
         color: 'var(--muted, #666)',
       },
       '.cm-wysiwyg-task': { listStyle: 'none' },
+      '.cm-wysiwyg-underline': { textDecoration: 'underline', textUnderlineOffset: '0.12em' },
+      '.cm-wysiwyg-task-toggle > svg': { display: 'block', width: '14px', height: '14px', pointerEvents: 'none' },
       '.cm-wysiwyg-task-toggle': {
         display: 'inline-grid', placeItems: 'center', width: '18px', height: '18px',
-        padding: '0', marginRight: '6px', verticalAlign: 'middle',
+        padding: '0', marginInlineEnd: '6px', verticalAlign: 'middle', boxSizing: 'border-box',
         border: '1px solid var(--border-strong)', borderRadius: '4px',
         color: 'var(--ink-strong)', backgroundColor: 'var(--surface-raised)', cursor: 'pointer',
       },
       '.cm-wysiwyg-task-toggle[aria-checked="true"]': { backgroundColor: 'var(--primary-soft)', borderColor: 'var(--primary)' },
       '.cm-wysiwyg-task-status': {
         display: 'inline-grid', placeItems: 'center', width: '18px', height: '18px',
-        padding: '0', marginRight: '6px', verticalAlign: 'middle',
+        padding: '0', marginInlineEnd: '6px', verticalAlign: 'middle', boxSizing: 'border-box',
         border: '1px solid var(--border-strong)', borderRadius: '4px',
         color: 'var(--primary-strong)', backgroundColor: 'var(--primary-soft)',
         fontSize: '13px', fontWeight: '700', lineHeight: '1',

@@ -28,6 +28,7 @@ export function wrapText(editor: EditorView, prefix: string, suffix = prefix): v
   const text = editor.state.sliceDoc(from, to)
 
   const shouldUnwrap =
+    from >= prefix.length && to + suffix.length <= editor.state.doc.length &&
     editor.state.sliceDoc(from - prefix.length, from) === prefix &&
     editor.state.sliceDoc(to, to + suffix.length) === suffix
 
@@ -96,6 +97,9 @@ export function applyEditorTransform(editor: EditorView, action: EditorTransform
     case 'italic':
       toggleItalic(editor)
       return
+    case 'underline':
+      wrapText(editor, '++')
+      return
     case 'strikethrough':
       toggleStrikethrough(editor)
       return
@@ -103,8 +107,18 @@ export function applyEditorTransform(editor: EditorView, action: EditorTransform
       wrapText(editor, '`')
       return
     case 'link':
-      wrapText(editor, '[', '](https://example.com)')
-      return
+      {
+        const { from, to } = editor.state.selection.main
+        const label = editor.state.sliceDoc(from, to) || 'link'
+        const url = 'https://example.com'
+        const anchor = from + label.length + 3
+        editor.dispatch({
+          changes: { from, to, insert: '[' + label + '](' + url + ')' },
+          selection: { anchor, head: anchor + url.length },
+        })
+        editor.focus()
+        return
+      }
     case 'h1':
       toggleHeading(editor, 1)
       return

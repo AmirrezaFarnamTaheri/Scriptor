@@ -4,6 +4,7 @@ import type { TypographyAction } from './typography-actions.ts'
 export type EditorTransformAction =
   | 'bold'
   | 'italic'
+  | 'underline'
   | 'strikethrough'
   | 'h1'
   | 'h2'

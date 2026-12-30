@@ -124,9 +124,6 @@ function StatusDockPanelImpl({
 
       {activeTab === 'output' && expanded ? (
         <section className="dock-panel" id="dock-panel-output" data-help-topic="activity-output" role="tabpanel" aria-labelledby="dock-tab-output">
-          <header>
-            <strong>{t('statusDock.output')}</strong>
-          </header>
           {activity.length === 0 && !exportResult ? (
             <p className="empty-state">{t('statusDock.noOutput')}</p>
           ) : (
@@ -158,10 +155,7 @@ function StatusDockPanelImpl({
 
       {activeTab === 'search' && expanded ? (
         <section className="dock-panel" id="dock-panel-search" data-help-topic="search" role="tabpanel" aria-labelledby="dock-tab-search">
-          <header>
-            <strong>{t('statusDock.searchResults')}</strong>
-            {searchQuery ? <span>for “{searchQuery}”</span> : null}
-          </header>
+          {searchQuery ? <header><bdi>{searchQuery}</bdi></header> : null}
           {isSearching ? <p className="empty-state">{t('statusDock.searching')}</p> : null}
           {!isSearching && searchError ? (
             <div role="alert" className="empty-state">Search failed: {searchError} <button type="button" onClick={onRetrySearch}>Retry search</button></div>
@@ -188,9 +182,6 @@ function StatusDockPanelImpl({
 
       {activeTab === 'jobs' && expanded ? (
         <section className="dock-panel jobs-panel" id="dock-panel-jobs" data-help-topic="export-jobs" role="tabpanel" aria-labelledby="dock-tab-jobs">
-          <header>
-            <strong>{t('statusDock.backgroundJobs')}</strong>
-          </header>
           <ul className="dock-list">
             <li className={isIndexing ? 'activity-job' : 'activity-success'}>
               <strong>{t('statusDock.indexRebuild')}</strong>

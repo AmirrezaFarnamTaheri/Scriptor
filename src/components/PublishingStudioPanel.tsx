@@ -110,7 +110,7 @@ export function PublishingStudioPanel({ exportHistory = [], vaultId, onClose, on
     } finally { currentJob.current = null; if (mounted.current) { setRunningJob(null); if (deploy) setApiToken('') } }
   }
   return <UnifiedPanelShell title="Publishing studio" ariaLabel="Publishing studio" helpTopic="export" onClose={onClose} wide className="publishing-studio">
-    <p dir="auto">Mark notes with <code>publish: true</code>, then review which ones the site includes.</p>
+    {!site && <p dir="auto">Use <code>publish: true</code> to include a note.</p>}
     <div className="research-controls">
       <label>Local site folder<input dir="ltr" value={output} disabled={busy} maxLength={4096} placeholder="Absolute folder path" onChange={event => {
         setOutput(event.target.value)
@@ -130,8 +130,8 @@ export function PublishingStudioPanel({ exportHistory = [], vaultId, onClose, on
     </div>}
     {site && <>
       <label>Find a note<input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} /></label>
-      <table><caption dir="auto">Opt in changes the note’s publish setting. Site filters may still exclude it.</caption><thead><tr><th>Note</th><th>Included in plan</th><th>Review</th></tr></thead><tbody>{visible.map(row => <tr key={row.path}>
-        <td><bdi>{row.path}</bdi></td><td><p>{row.eligible ? 'Included in the current plan' : 'Excluded by the current plan'}</p><button aria-label={`Opt in ${row.path}`} disabled={busy} onClick={() => void action(() => toggle(row.path, true, row.contentHash))}>Opt in</button><button aria-label={`Opt out ${row.path}`} disabled={busy} onClick={() => void action(() => toggle(row.path, false, row.contentHash))}>Opt out</button></td>
+      <table><caption dir="auto">Site filters can exclude opted-in notes.</caption><thead><tr><th>Note</th><th>Included in plan</th><th>Review</th></tr></thead><tbody>{visible.map(row => <tr key={row.path}>
+        <td><bdi>{row.path}</bdi></td><td><p>{row.eligible ? 'Included' : 'Excluded'}</p><button aria-label={`Opt in ${row.path}`} disabled={busy} onClick={() => void action(() => toggle(row.path, true, row.contentHash))}>Opt in</button><button aria-label={`Opt out ${row.path}`} disabled={busy} onClick={() => void action(() => toggle(row.path, false, row.contentHash))}>Opt out</button></td>
         <td><button disabled={busy} onClick={() => void action(async () => { const document = await read(row.path); if (mounted.current) setPreview(document) })}>Preview</button><button onClick={() => onOpenNote(row.path)}>Open note</button></td>
       </tr>)}</tbody></table>
       <div className="research-controls">
@@ -166,7 +166,7 @@ export function PublishingStudioPanel({ exportHistory = [], vaultId, onClose, on
         </div>
       </details>
     </>}
-    {logs && <details open><summary>Bounded build or deployment output</summary><pre>{logs}</pre></details>}
+    {logs && <details open><summary>Build and deployment log</summary><pre>{logs}</pre></details>}
     <OutputHistory vaultId={vaultId} exports={exportHistory} onReview={busy ? undefined : folder => {
       setOutput(folder)
       setReview(null)

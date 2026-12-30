@@ -37,6 +37,7 @@ import { INSERT_TOOLS, TYPOGRAPHY_LABELS } from './toolbar-catalog'
 import { InlineEditorAssist } from './InlineEditorAssist'
 import { TypographyMenu } from '../TypographyMenu'
 import { InsertMenu } from '../InsertMenu'
+import { writingHint } from '../../lib/writingShortcuts'
 import { useI18n } from '../../lib/i18n'
 
 export interface EditorFormatToolbarProps {
@@ -221,13 +222,13 @@ export const EditorFormatToolbar = memo(function EditorFormatToolbar({
         </div>
 
         <div className="format-group" aria-label={t('editor.toolbar.styleAndInsert')}>
-          <button key="bold" type="button" disabled={!canTransform} title={t('editor.transforms.bold')} aria-label={t('editor.transforms.bold')} onClick={() => handleApplyEditorTransform('bold')}>
+          <button key="bold" type="button" disabled={!canTransform} title={writingHint(t('editor.transforms.bold'), 'bold')} aria-label={t('editor.transforms.bold')} onClick={() => handleApplyEditorTransform('bold')}>
             <Bold />
           </button>
-          <button key="italic" type="button" disabled={!canTransform} title={t('editor.transforms.italic')} aria-label={t('editor.transforms.italic')} onClick={() => handleApplyEditorTransform('italic')}>
+          <button key="italic" type="button" disabled={!canTransform} title={writingHint(t('editor.transforms.italic'), 'italic')} aria-label={t('editor.transforms.italic')} onClick={() => handleApplyEditorTransform('italic')}>
             <Italic />
           </button>
-          <button key="link" type="button" disabled={!canTransform} title={t('editor.transforms.link')} aria-label={t('editor.transforms.link')} onClick={() => handleApplyEditorTransform('link')}>
+          <button key="link" type="button" disabled={!canTransform} title={writingHint(t('editor.transforms.link'), 'link')} aria-label={t('editor.transforms.link')} onClick={() => handleApplyEditorTransform('link')}>
             <Link />
           </button>
           <TypographyMenu key="typography" disabled={!canTransform} onSelect={handleApplyEditorTypography} />

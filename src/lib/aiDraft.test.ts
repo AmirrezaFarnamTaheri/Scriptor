@@ -48,3 +48,9 @@ test('a stale note blocks dispatch and stale results never become proposals', as
   assert.ok(!calls.includes('Late'))
   await assert.rejects(requestAiDraft({ ...input, propose: async () => ({ ok: false }) }), /proposal/)
 })
+
+test('a null response never creates a proposal', async () => {
+  const { input, calls } = fixture()
+  await assert.rejects(requestAiDraft({ ...input, send: async () => null as unknown as string }), /empty draft/)
+  assert.deepEqual(calls, ['prompt'])
+})
