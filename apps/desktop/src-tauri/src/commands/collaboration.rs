@@ -523,7 +523,7 @@ pub async fn collaboration_connect(
     }
     start_google_auth(
         client_id,
-        "openid email https://www.googleapis.com/auth/drive",
+        super::google_calendar::DRIVE_OAUTH_SCOPES,
         ACCOUNT,
     )
     .await

@@ -62,9 +62,11 @@ const GOOGLE_RESOURCE_MAX_ITEMS: usize = 1000;
 const GOOGLE_PROVIDER_PAGE_MAX_BYTES: u64 = 2 * 1024 * 1024;
 
 /// `openid`/`email` are appended so the authed email can be resolved.
+pub(super) const DRIVE_OAUTH_SCOPES: &str =
+    "openid email https://www.googleapis.com/auth/drive.file";
 const OAUTH_SCOPES: &str = "openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/tasks";
-/// Gmail scopes are requested only from the dedicated Gmail manager flow.
-const GMAIL_OAUTH_SCOPES: &str = "openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send";
+/// Gmail access covers mailbox actions and sending, including opt-in shared sign-in.
+const GMAIL_OAUTH_SCOPES: &str = "openid email https://www.googleapis.com/auth/gmail.modify";
 
 const HTTP_TIMEOUT_SECS: u64 = 30;
 /// Serializes token refreshes process-wide: two concurrent commands hitting
@@ -255,14 +257,15 @@ const SERVICES: [&str; 3] = [
 
 fn workspace_scopes() -> String {
     format!(
-        "{} https://www.googleapis.com/auth/drive {}",
+        "{} {} {}",
         OAUTH_SCOPES,
+        DRIVE_OAUTH_SCOPES.trim_start_matches("openid email "),
         GMAIL_OAUTH_SCOPES.trim_start_matches("openid email ")
     )
 }
 
-fn complete_grant(granted: &str) -> bool {
-    workspace_scopes().split_whitespace().all(|scope| {
+fn complete_grant(requested: &str, granted: &str) -> bool {
+    requested.split_whitespace().all(|scope| {
         granted.split_whitespace().any(|value| {
             value == scope
                 || (scope == "email" && value == "https://www.googleapis.com/auth/userinfo.email")
@@ -1246,11 +1249,19 @@ fn run_google_auth(
     let code = capture_authorization_code(&listener, &csrf_state)?;
     let client = http_client()?;
     let token = exchange_code_for_tokens(&client, &client_id, &code, &verifier, &redirect_uri)?;
-    let email = fetch_email(&client, &token.access_token)?;
-    if unified
-        && (!complete_grant(token.scope.as_deref().unwrap_or_default())
-            || token.refresh_token.is_none())
+    // OAuth permits omission when the granted scopes match the request.
+    if token
+        .scope
+        .as_deref()
+        .is_some_and(|grant| !complete_grant(scopes, grant))
     {
+        return Err(
+            "Google did not grant all requested permissions. Review permissions and reconnect."
+                .into(),
+        );
+    }
+    let email = fetch_email(&client, &token.access_token)?;
+    if unified && (token.scope.is_none() || token.refresh_token.is_none()) {
         return Err("Google did not grant persistent access to all services. Connect individual services instead.".into());
     }
     let tokens = StoredTokens {
@@ -3206,14 +3217,17 @@ mod tests {
     #[test]
     fn workspace_requires_every_permission() {
         let scopes = workspace_scopes();
-        assert!(complete_grant(&scopes.replace(
-            " email ",
-            " https://www.googleapis.com/auth/userinfo.email "
-        )));
+        assert!(complete_grant(
+            &scopes,
+            &scopes.replace(
+                " email ",
+                " https://www.googleapis.com/auth/userinfo.email "
+            )
+        ));
         for permission in scopes.split_whitespace() {
-            assert!(!complete_grant(&scopes.replace(permission, "")));
+            assert!(!complete_grant(&scopes, &scopes.replace(permission, "")));
         }
-        assert!(!complete_grant(""));
+        assert!(!complete_grant(&scopes, ""));
     }
 
     #[test]
@@ -3669,7 +3683,10 @@ mod tests {
             CALENDAR_TOKEN_KEYCHAIN_ACCOUNT
         );
         assert!(GMAIL_OAUTH_SCOPES.contains("gmail.modify"));
-        assert!(GMAIL_OAUTH_SCOPES.contains("gmail.send"));
+        assert!(!GMAIL_OAUTH_SCOPES.contains("gmail.send"));
+        assert!(!complete_grant(DRIVE_OAUTH_SCOPES, "openid email"));
+        assert!(!complete_grant(GMAIL_OAUTH_SCOPES, DRIVE_OAUTH_SCOPES));
+        assert!(complete_grant(DRIVE_OAUTH_SCOPES, DRIVE_OAUTH_SCOPES));
         assert!(!GMAIL_OAUTH_SCOPES.contains("calendar"));
         assert!(!GMAIL_OAUTH_SCOPES.contains("tasks"));
     }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New Drive connections request per-file access. Older documents may no longer be listed. Gmail uses one permission for mail management and sending.
+- Show the Inbox filter in saved views, simplify MCP permissions and keep Git and MCP available through toolbar customization.
+
+- Toggle bold, italic, underline and strikethrough in the focused Markdown editor. Link insertion selects the URL for replacement.
+- Preserve spacing around inserted citations and handle empty AI draft responses.
+- Center live task checkmarks at different zoom levels, separate toolbar labels from icons and improve right-to-left spacing.
+
 ## 1.5.0 — 2026-12-29
 
 - Discover now opens the note graph without repeating neighboring tabs. Compact toolbars leave Support in the command palette. Gmail hides search until sign-in, and Help keeps setup details expandable.

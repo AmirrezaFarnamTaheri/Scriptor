@@ -56,7 +56,7 @@ test('unsigned release remains the default without signing credentials while nat
   assert.equal(fs.existsSync(path.join(root, 'scripts/release/sign-installers.ps1')), false)
 })
 
-test('release quality keeps E2E Google OAuth separate while production permits missing publisher identity', () => {
+test('release quality keeps E2E Google OAuth separate while production requires its own publisher identity', () => {
   const workflow = read('.github/workflows/release.yml')
   const globalSetup = workflow.split('\n jobs:')[0]?.split('\njobs:')[0] ?? workflow.split('\njobs:')[0]
   const quality = workflow.split('\n  quality:\n')[1]?.split('\n  build:\n')[0]
@@ -65,9 +65,11 @@ test('release quality keeps E2E Google OAuth separate while production permits m
   assert.doesNotMatch(globalSetup, /VITE_GOOGLE_OAUTH_CLIENT_ID:/)
   assert.doesNotMatch(quality, /VITE_GOOGLE_OAUTH_CLIENT_ID:/)
   assert.ok(build.includes('VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID || secrets.VITE_GOOGLE_OAUTH_CLIENT_ID || secrets.GOOGLE_OAUTH_CLIENT_ID || secrets.GOOGLE_CLIENT_ID || vars.SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID }}'))
-  assert.ok(!build.includes("SCRIPTOR_RELEASE_CHANNEL -eq 'production' -and -not $env:VITE_GOOGLE_OAUTH_CLIENT_ID"))
-  assert.match(build, /Google connection unavailable in this build/)
-  assert.doesNotMatch(build, /throw "Configure repository variable SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID/)
+  assert.ok(build.includes("SCRIPTOR_RELEASE_CHANNEL -eq 'production'"))
+  assert.match(build, /vars\.SCRIPTOR_PRODUCTION_GOOGLE_CLIENT_ID/)
+  assert.match(build, /throw "Production requires/)
+  assert.match(build, /VITE_GOOGLE_OAUTH_CLIENT_ID -eq \$env:PRODUCTION_GOOGLE_CLIENT_ID/)
+  assert.match(build, /VITE_GOOGLE_OAUTH_CLIENT_ID = \$env:PRODUCTION_GOOGLE_CLIENT_ID/)
   assert.match(read('.env.e2e'), /^VITE_GOOGLE_OAUTH_CLIENT_ID=desktop\.apps\.googleusercontent\.com$/m)
 })
 
@@ -401,4 +403,14 @@ test('immutable release tags are created only after a passing same-commit pre-ta
   assert.doesNotMatch(validation, /contents: write|actions: write/)
   assert.match(publication, /needs: validate-release/)
   assert.match(publication, /git tag -a/, 'only the succeeding downstream job can create an immutable tag')
+})
+
+test('Google scopes stay service-specific and Gmail requires an enabled plugin', () => {
+  const commands = 'apps/desktop/src-tauri/src/commands/'
+  const auth = read(commands + 'google_calendar.rs')
+  const drive = read(commands + 'collaboration.rs')
+  assert.match(auth, /auth\/drive\.file"/)
+  assert.match(drive, /DRIVE_OAUTH_SCOPES/)
+  assert.doesNotMatch(auth + drive, /auth\/drive(?:\s|")|auth\/gmail\.send/)
+  assert.match(read('src/components/GoogleIntegrationSettingsSection.tsx'), /gmailEnabled = false/)
 })

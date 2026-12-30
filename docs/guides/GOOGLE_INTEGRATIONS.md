@@ -11,8 +11,7 @@ Choose **Keep local version** to dismiss the proposal without writing either
 copy. You can reopen it from the revision list. **Share saved version** sends
 the saved text, so save your current draft first.
 
-Google grants broad Drive access. Scriptor limits revision transfers to the
-folder you select.
+New connections use `drive.file`. Create a folder from Scriptor and use files the app created or Google has authorized for this app. Existing documents and other authors’ files may be missing even if you have the folder ID. Scriptor does not currently include Google Picker. Keep local copies before changing accounts. To retire an older broad grant, remove Scriptor from [Google account connections](https://myaccount.google.com/connections), then reconnect the services you use.
 If your browser blocks local storage, automatic transfers stay off.
 
 ## Set up and connect
@@ -31,11 +30,9 @@ Return to Scriptor after the browser receives the sign-in response. Check the
 account shown in Integrations. The browser cannot confirm that Scriptor has
 finished exchanging credentials.
 
-Scriptor installs and runs without a publisher Google Desktop OAuth client ID;
-its local writing and organization features remain available. **Google account
-connection is unavailable in unconfigured release builds.** To enable one-click
-Google connection, the publisher registers an OAuth Desktop client and supplies
-its public ID at build time. The installer workflow checks Actions secrets
+Production installers require a public Desktop OAuth client ID in the repository variable `SCRIPTOR_PRODUCTION_GOOGLE_CLIENT_ID`. Use a separate Google Cloud project for development and previews. [Publisher submission checklist](../GOOGLE_SUBMISSION.md).
+
+Preview builds check Actions secrets
 `SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID`, `VITE_GOOGLE_OAUTH_CLIENT_ID`,
 `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_CLIENT_ID` in order, then the
 `SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID` variable. Use a public desktop client ID only. Unconfigured development builds expose an

@@ -476,7 +476,7 @@ function SettingsPanelImpl({
         style={activeTab !== 'integrations' ? { display: 'none' } : undefined}
       >
         {vaultOpen && nativeReady && configReady ? (
-          <GoogleIntegrationSettingsSection key={`${vaultId}:${gmailEnabled !== false}`} config={config} setConfig={setConfig} vaultId={vaultId!} onOpenGoogleWorkspace={onOpenGoogleWorkspace} gmailEnabled={gmailEnabled} workspaceLaunchDisabled={configDirty} />
+          <GoogleIntegrationSettingsSection key={`${vaultId}:${Boolean(gmailEnabled)}`} config={config} setConfig={setConfig} vaultId={vaultId!} onOpenGoogleWorkspace={onOpenGoogleWorkspace} gmailEnabled={gmailEnabled} workspaceLaunchDisabled={configDirty} />
         ) : vaultOpen && nativeReady ? (
           <p className="empty-state" role="status">{t('settingsPanel.integrationsNeedConfig')}</p>
         ) : (

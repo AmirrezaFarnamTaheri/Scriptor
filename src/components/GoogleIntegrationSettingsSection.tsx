@@ -20,7 +20,7 @@ interface GoogleIntegrationSettingsSectionProps {
 }
 
 /** A shared public client ID never implies shared credentials or permission. */
-export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationSettingsSection({ config, setConfig, vaultId, onOpenGoogleWorkspace, gmailEnabled = true, workspaceLaunchDisabled = false }: GoogleIntegrationSettingsSectionProps) {
+export const GoogleIntegrationSettingsSection = memo(function GoogleIntegrationSettingsSection({ config, setConfig, vaultId, onOpenGoogleWorkspace, gmailEnabled = false, workspaceLaunchDisabled = false }: GoogleIntegrationSettingsSectionProps) {
   const { locale, t } = useI18n()
   const calendarSync = useGoogleCalendarSync({ config: config.calendar_sync, vaultId })
   const sync = config.calendar_sync ?? DEFAULT_VAULT_CONFIG.calendar_sync!
