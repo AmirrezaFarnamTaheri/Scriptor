@@ -593,6 +593,9 @@ test.describe('Frontend polish regressions', () => {
     await launchApp(page)
     await settleLayout(page)
 
+    await page.locator('.topbar-customize-toggle').click()
+    await page.locator('.topbar-customize').getByRole('checkbox', { name: /git/i }).check()
+    await page.keyboard.press('Escape')
     const gitButton = page.getByRole('button', { name: /(?:⌘⌥G|Ctrl\+Alt\+G)/i })
     await expect(gitButton).toBeVisible()
     await expect(gitButton).toHaveAttribute('title', /changed file|clean|Git/i)

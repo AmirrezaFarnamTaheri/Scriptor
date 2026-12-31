@@ -40,7 +40,8 @@ test('graph view select matches toolbar sizing', async ({ page }) => {
 
 test('Git pull strategy is a sized themed control', async ({ page }) => {
   await launchApp(page)
-  await page.locator('.top-actions .status-button').first().click()
+  await openCommandPalette(page)
+  await runCommand(page, 'Open Git panel')
   const select = page.locator('.git-panel').getByRole('combobox', { name: 'Pull strategy', exact: true })
   await expect(select).toBeVisible()
   const themed = await select.evaluate((element) => {
@@ -82,7 +83,8 @@ test('settings AI provider select matches the other settings fields', async ({ p
 test('conflict close button stays beside the heading', async ({ page }) => {
   await page.addInitScript(() => window.sessionStorage.setItem('e2e:git-conflicts', '1'))
   await launchApp(page)
-  await page.locator('.top-actions .status-button').first().click()
+  await openCommandPalette(page)
+  await runCommand(page, 'Open Git panel')
   await page.locator('.git-panel').getByRole('button', { name: /resolve/i }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Resolve merge conflicts' })
   await expect(dialog).toBeVisible()
