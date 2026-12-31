@@ -812,26 +812,80 @@ fn parse_token_body(body: &[u8]) -> Result<TokenResponse, String> {
     Ok(tokens)
 }
 
+fn token_request(
+    client_id: &str,
+    fields: &[(&str, &str)],
+    json: Option<&str>,
+) -> Result<reqwest::blocking::RequestBuilder, String> {
+    let invalid = "Check that the Google desktop client file matches this build.";
+    let mut form = fields.to_vec();
+    form.push(("client_id", client_id));
+    let config: serde_json::Value;
+    if let Some(raw) = json {
+        config = serde_json::from_str(raw).map_err(|_| invalid)?;
+        let installed = &config["installed"];
+        if installed["client_id"].as_str() != Some(client_id)
+            || installed["token_uri"].as_str() != Some(TOKEN_ENDPOINT)
+        {
+            return Err(invalid.into());
+        }
+        let secret = installed["client_secret"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty() && s.len() <= 4096 && !s.chars().any(char::is_control))
+            .ok_or(invalid)?;
+        form.push(("client_secret", secret));
+    }
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(HTTP_TIMEOUT_SECS))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "Could not initialize Google sign-in.")?;
+    Ok(client.post(TOKEN_ENDPOINT).form(&form))
+}
+
+fn desktop_token_request(
+    client_id: &str,
+    fields: &[(&str, &str)],
+) -> Result<reqwest::blocking::RequestBuilder, String> {
+    let raw = std::env::var_os("SCRIPTOR_GOOGLE_DESKTOP_CLIENT_FILE")
+        .map(|path| {
+            std::fs::read_to_string(path)
+                .map_err(|_| "Could not read the Google desktop client file.")
+        })
+        .transpose()?;
+    token_request(client_id, fields, raw.as_deref())
+}
+
 fn exchange_code_for_tokens(
-    client: &reqwest::blocking::Client,
     client_id: &str,
     code: &str,
     verifier: &str,
     redirect_uri: &str,
 ) -> Result<TokenResponse, String> {
-    let response = client
-        .post(TOKEN_ENDPOINT)
-        .form(&[
-            ("client_id", client_id),
+    let response = desktop_token_request(
+        client_id,
+        &[
             ("code", code),
             ("code_verifier", verifier),
             ("grant_type", "authorization_code"),
             ("redirect_uri", redirect_uri),
-        ])
-        .send()
-        .map_err(|error| format!("Google token exchange failed: {error}"))?;
+        ],
+    )?
+    .send()
+    .map_err(|error| format!("Google token exchange failed: {error}"))?;
     if !response.status().is_success() {
         let status = response.status();
+        if read_token_body(response)
+            .ok()
+            .and_then(|body| serde_json::from_slice::<serde_json::Value>(&body).ok())
+            .is_some_and(|body| {
+                body["error_description"]
+                    .as_str()
+                    .is_some_and(|s| s.trim_end_matches('.') == "client_secret is missing")
+            })
+        {
+            return Err("Google requires a desktop client file. Set SCRIPTOR_GOOGLE_DESKTOP_CLIENT_FILE and restart Scriptor.".into());
+        }
         return Err(format!(
             "Google token exchange failed ({status}). Check the account configuration and try again."
         ));
@@ -860,7 +914,7 @@ fn fetch_email(client: &reqwest::blocking::Client, access_token: &str) -> Result
 }
 
 pub(super) fn refresh_if_needed(
-    client: &reqwest::blocking::Client,
+    _client: &reqwest::blocking::Client,
     keychain_account: &str,
 ) -> Result<String, String> {
     let tokens = require_tokens(keychain_account)?;
@@ -877,15 +931,15 @@ pub(super) fn refresh_if_needed(
         .clone()
         .ok_or_else(|| google_auth_required("Google session expired. Reconnect the account."))?;
 
-    let response = client
-        .post(TOKEN_ENDPOINT)
-        .form(&[
-            ("client_id", tokens.client_id.as_str()),
+    let response = desktop_token_request(
+        tokens.client_id.as_str(),
+        &[
             ("refresh_token", refresh_token.as_str()),
             ("grant_type", "refresh_token"),
-        ])
-        .send()
-        .map_err(|error| format!("Google token refresh failed: {error}"))?;
+        ],
+    )?
+    .send()
+    .map_err(|error| format!("Google token refresh failed: {error}"))?;
     if !response.status().is_success() {
         let status = response.status();
         let body = read_token_body(response)?;
@@ -1248,7 +1302,7 @@ fn run_google_auth(
     open_in_browser(&auth_url)?;
     let code = capture_authorization_code(&listener, &csrf_state)?;
     let client = http_client()?;
-    let token = exchange_code_for_tokens(&client, &client_id, &code, &verifier, &redirect_uri)?;
+    let token = exchange_code_for_tokens(&client_id, &code, &verifier, &redirect_uri)?;
     // OAuth permits omission when the granted scopes match the request.
     if token
         .scope
@@ -3180,6 +3234,36 @@ pub fn google_calendar_delete_task(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_credentials_are_bound_to_google_and_client() {
+        let json = r#"{"installed":{"client_id":"test","client_secret":"dummy","token_uri":"https://oauth2.googleapis.com/token"}}"#;
+        for grant in ["authorization_code", "refresh_token"] {
+            let req = token_request("test", &[("grant_type", grant)], Some(json))
+                .unwrap()
+                .build()
+                .unwrap();
+            assert_eq!(req.url().as_str(), TOKEN_ENDPOINT);
+            let body = std::str::from_utf8(req.body().unwrap().as_bytes().unwrap()).unwrap();
+            assert!(body.contains("client_secret=dummy"));
+            assert!(body.contains(&format!("grant_type={grant}")));
+        }
+        for bad in [
+            json.replace("installed", "web"),
+            json.replace("test", "other"),
+            json.replace("googleapis.com", "example.org"),
+            json.replace("dummy", ""),
+            "dummy".into(),
+        ] {
+            let err = token_request("test", &[], Some(&bad)).unwrap_err();
+            assert!(!err.contains("dummy"));
+        }
+        let public = token_request("test", &[], None).unwrap().build().unwrap();
+        assert_eq!(
+            public.body().unwrap().as_bytes().unwrap(),
+            b"client_id=test"
+        );
+    }
 
     #[test]
     fn resource_discovery_validates_access_and_complete_pagination() {

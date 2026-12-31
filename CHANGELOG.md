@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.5.1 — 2026-12-31
+
+- Update the collaboration relay WebSocket dependency and lint tooling.
+
+- Known limitation: Google sign-in and refresh require a matching Desktop OAuth client file for this build. The public installer does not include that file.
+
 - New Drive connections request per-file access. Older documents may no longer be listed. Gmail uses one permission for mail management and sending.
 - Show the Inbox filter in saved views, simplify MCP permissions and keep Git and MCP available through toolbar customization.
 
