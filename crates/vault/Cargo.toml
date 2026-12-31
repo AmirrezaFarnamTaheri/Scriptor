@@ -26,7 +26,7 @@ uuid = { version = "1", features = ["v4"] }
 unicode-normalization = "0.1"
 walkdir = "2"
 zeroize = { version = "1", features = ["derive"] }
-notify-debouncer-mini = "0.7"
+notify-debouncer-mini = "0.8"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tempfile = "3"
 
