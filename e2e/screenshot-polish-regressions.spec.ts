@@ -96,9 +96,10 @@ test('expanded desktop footer reserves space for every status control and vault 
   await page.locator('html').evaluate(element => { element.dir = 'ltr' })
   const output = page.locator('#dock-tab-output')
   if (await output.getAttribute('aria-expanded') !== 'true') await output.click()
-  const header = page.locator('#dock-panel-output > header')
-  await expect(header).toBeVisible()
-  await expect.poll(() => header.evaluate(element => {
+  await expect(output).toHaveAttribute('aria-selected', 'true')
+  const outputPanel = page.locator('#dock-panel-output')
+  await expect(outputPanel).toBeVisible()
+  await expect.poll(() => outputPanel.evaluate(element => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     const context = canvas.getContext('2d')!
