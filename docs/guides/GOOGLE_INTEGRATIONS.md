@@ -32,7 +32,7 @@ finished exchanging credentials.
 
 For local publisher testing, set `SCRIPTOR_GOOGLE_DESKTOP_CLIENT_FILE` to the absolute path of the original Desktop OAuth JSON before starting Scriptor. Keep it outside the repository and vault. The native app reads it for sign-in and refresh, so keep it available across launches. A mismatched client ID or token endpoint stops the request.
 
-Production installers require a public Desktop OAuth client ID in the repository variable `SCRIPTOR_PRODUCTION_GOOGLE_CLIENT_ID`. Use a separate Google Cloud project for development and previews. [Publisher submission checklist](../GOOGLE_SUBMISSION.md).
+Production installers require a public Desktop OAuth client ID in the repository variable `SCRIPTOR_PRODUCTION_GOOGLE_CLIENT_ID`. Use a separate Google Cloud project for development and previews. [Publisher submission checklist](../../scripts/release/GOOGLE_SUBMISSION.md).
 
 Preview builds check Actions secrets
 `SCRIPTOR_GOOGLE_OAUTH_CLIENT_ID`, `VITE_GOOGLE_OAUTH_CLIENT_ID`,
